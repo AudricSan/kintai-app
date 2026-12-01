@@ -27,6 +27,9 @@ abstract class TenancyTestCase extends TestCase
         config([
             'tenancy.database.sqlite_directory' => $this->dossierTenants,
             'kintai.mode' => 'saas',
+            // Fichiers des organisations dans le même dossier temporaire (nettoyé au tearDown).
+            'tenancy.filesystem.root_override.local' => $this->dossierTenants.'/fichiers/%tenant%/private',
+            'tenancy.filesystem.root_override.public' => $this->dossierTenants.'/fichiers/%tenant%/public',
         ]);
     }
 

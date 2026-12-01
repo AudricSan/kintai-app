@@ -33,7 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Route storage/{path} désactivée : elle serait centrale (hors tenant) et ne verrait
+            // jamais les fichiers des organisations. Un service de fichiers passera par une route tenant.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

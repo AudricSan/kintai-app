@@ -5,9 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Table des sessions (base centrale). Inutilisée tant que le pilote de session
- * est `file` (voir docs/dev.md). Les utilisateurs vivent dans la base de chaque
- * organisation : voir database/migrations/tenant.
+ * Sessions de l'organisation : la table vit dans sa base, une session n'existe
+ * donc que chez elle (le pilote `database` utilise la connexion par défaut,
+ * celle du tenant au moment de StartSession).
  */
 return new class extends Migration
 {

@@ -4,6 +4,11 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * Cache de la base centrale : contexte hors organisation uniquement (signal de
+ * redémarrage du worker, verrous du planificateur). Le cache des organisations
+ * est dans leur base : voir database/migrations/tenant.
+ */
 return new class extends Migration
 {
     /**

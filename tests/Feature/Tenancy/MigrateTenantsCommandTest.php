@@ -25,6 +25,9 @@ final class MigrateTenantsCommandTest extends TenancyTestCase
         // Beta : schéma remis à zéro, la migration a du travail à faire.
         $b->run(function (): void {
             Schema::dropIfExists('settings');
+            Schema::dropIfExists('sessions');
+            Schema::dropIfExists('cache');
+            Schema::dropIfExists('cache_locks');
             Schema::dropIfExists('password_reset_tokens');
             Schema::dropIfExists('users');
             DB::table('migrations')->delete();

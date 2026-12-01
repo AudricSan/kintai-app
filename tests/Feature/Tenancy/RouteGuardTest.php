@@ -13,7 +13,6 @@ final class RouteGuardTest extends TestCase
     /** URIs des routes centrales déclarées (sans résolution d'organisation). */
     private const ROUTES_CENTRALES = [
         'up', // sonde de santé, exemptée dans le middleware
-        'storage/{path}', // service des fichiers du disque local (hors tenant)
     ];
 
     /** Toute route qui n'est pas déclarée centrale doit passer par ResolveOrganization. */

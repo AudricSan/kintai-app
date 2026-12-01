@@ -1,22 +1,33 @@
 # Notes de développement
 
-## Dette : isolation cache, sessions, fichiers, queue
+## Isolation par organisation : où vit chaque donnée
 
-Ticket à ouvrir : « isolation cache, sessions, fichiers, queue ».
+Pilotes par défaut : `SESSION_DRIVER=database`, `CACHE_STORE=database`, `QUEUE_CONNECTION=database`
+(`.env.example`). `phpunit.xml` garde le cache en `array` ; les tests de cache et de queue passent en `database`.
 
-Tant que cette isolation n'est pas faite, la configuration impose
-`SESSION_DRIVER=file`, `CACHE_STORE=file` et `QUEUE_CONNECTION=sync`
-(`.env.example`, `phpunit.xml`) : les tables `sessions`, `cache` et `jobs`
-n'existent que dans la base centrale, pas dans celle des organisations.
+| Donnée | Où | Comment |
+|---|---|---|
+| Sessions | table `sessions` de la base de l'organisation | `ResolveOrganization` initialise le tenant avant `StartSession` ; le nom du cookie porte en plus l'identifiant de l'organisation (défense en profondeur) |
+| Cache et verrous | tables `cache` et `cache_locks` de la base de l'organisation | `StoresTenancyBootstrapper` oublie le magasin à chaque bascule (sinon il resterait collé à la connexion du tenant précédent) ; les tags de stancl ne sont pas utilisés |
+| File d'attente | tables `jobs`, `job_batches`, `failed_jobs` de la base **centrale** | `config/queue.php` désigne la connexion centrale ; `QueueTenancyBootstrapper` ajoute `tenant_id` au job et le worker initialise ce tenant avant de l'exécuter |
+| Fichiers | `storage/app/tenants/{id}/private` (disque `local`) et `.../public` (disque `public`) | `FilesystemTenancyBootstrapper`, uniquement le root des disques ; `storage_path()` n'est pas suffixé (sinon les logs bougent) |
 
-- Cache : le bootstrapper de cache de stancl exige des tags (absents du driver
-  `database`) ; les clés ne sont donc pas préfixées par organisation.
-- Sessions : fichiers partagés, mais le cookie de session porte l'identifiant de l'organisation
-  (`ResolveOrganization`, avant `StartSession`) : une session d'une organisation n'est jamais lue par
-  une autre (test `SessionIsolationTest`). Reste à isoler le stockage lui-même (dossier ou table par tenant).
-- Fichiers : le bootstrapper de fichiers suffixe `storage_path()` et casse les logs ;
-  disques par organisation à prévoir.
-- Queue : `sync` uniquement, jobs non tenant-aware en production.
+- Worker : `php artisan queue:work` (un seul pour toutes les organisations, hors tenant). Il lit le signal de
+  redémarrage dans le cache central : la base centrale garde donc des tables `cache`/`cache_locks`, uniquement pour
+  le contexte hors organisation (worker, planificateur).
+- Dispatch : un job lancé pendant qu'un tenant est initialisé porte son identifiant. Attention à
+  `Job::dispatch()` renvoyé par une closure de `$organisation->run(...)` : l'envoi est fait à la destruction de l'objet,
+  donc après la fin du tenant (job sans `tenant_id`). Ne pas renvoyer la valeur.
+- Ne pas mettre `'central' => true` sur la connexion de queue : ce drapeau de stancl retire le tenant du job.
+- Un objet qui garde une connexion (verrou de cache, magasin de session) ne doit pas survivre à une bascule de tenant :
+  on le recrée dans le contexte courant.
+- Pas de service de fichiers : la route `storage/{path}` du disque `local` est désactivée (`serve => false`), car
+  centrale elle ne verrait jamais les fichiers d'une organisation. Un téléchargement passera par une route tenant.
+  L'URL publique du disque `public` (lien `public/storage`) n'est pas non plus servie par organisation : à traiter
+  avec la première fonctionnalité qui publie des fichiers.
+- Les bases d'organisations créées avant cette évolution doivent recevoir les nouvelles tables :
+  `php artisan kintai:tenants:migrate`.
+- Dette restante : les logs (`storage/logs`) sont communs à toutes les organisations (voir « Logs et CI »).
 - MySQL en production : l'utilisateur de la connexion centrale doit avoir le droit
   `CREATE DATABASE` (une base par organisation).
 
@@ -104,6 +115,6 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
 
 - Dette « logs partagés » : le fichier de logs est commun à toutes les organisations. `ResolveOrganization` ajoute
   `organization` au `Context` de Laravel (nettoyé en fin de requête) pour tracer l'organisation, mais les logs
-  ne sont ni séparés ni filtrés par organisation ; à traiter avec l'isolation des fichiers.
+  ne sont ni séparés ni filtrés par organisation (l'isolation des fichiers ne touche pas `storage_path()`).
 - La CI ne teste que SQLite. Prévoir un job MySQL (une base par organisation, droit `CREATE DATABASE`) avant la
   mise en production SaaS.

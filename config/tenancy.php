@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Models\Organization;
 use App\Tenancy\SqliteDatabaseManager;
+use App\Tenancy\StoresTenancyBootstrapper;
 use Stancl\Tenancy\Bootstrappers\DatabaseTenancyBootstrapper;
+use Stancl\Tenancy\Bootstrappers\FilesystemTenancyBootstrapper;
 use Stancl\Tenancy\Bootstrappers\QueueTenancyBootstrapper;
 use Stancl\Tenancy\TenantDatabaseManagers\MySQLDatabaseManager;
 use Stancl\Tenancy\TenantDatabaseManagers\PostgreSQLDatabaseManager;
@@ -32,6 +34,8 @@ return [
      */
     'bootstrappers' => [
         DatabaseTenancyBootstrapper::class,
+        StoresTenancyBootstrapper::class, // après la base : le cache `database` suit la connexion du tenant
+        FilesystemTenancyBootstrapper::class,
         // Cache et fichiers non isolés pour l'instant : le cache par tags n'existe pas
         // sur le driver `database`, et le suffixe de storage_path() casse les logs.
         QueueTenancyBootstrapper::class,
@@ -87,7 +91,7 @@ return [
     ],
 
     /**
-     * Cache tenancy config. Used by CacheTenancyBootstrapper.
+     * Cache tenancy config. Used by StoresTenancyBootstrapper.
      *
      * This works for all Cache facade calls, cache() helper
      * calls and direct calls to injected cache stores.
@@ -123,8 +127,9 @@ return [
          */
         'root_override' => [
             // Disks whose roots should be overridden after storage_path() is suffixed.
-            'local' => '%storage_path%/app/',
-            'public' => '%storage_path%/app/public/',
+            // Un dossier par organisation : storage/app/tenants/{id}/private et /public.
+            'local' => '%storage_path%/app/tenants/%tenant%/private',
+            'public' => '%storage_path%/app/tenants/%tenant%/public',
         ],
 
         /**
@@ -136,7 +141,9 @@ return [
          * edge cases, it can cause issues (like using Passport with Vapor - see #196), so
          * you may want to disable this if you are experiencing these edge case issues.
          */
-        'suffix_storage_path' => true,
+        // Désactivé : suffixer storage_path() déplacerait aussi les logs et le cache de vues.
+        // L'isolation passe par le root des disques local et public (root_override).
+        'suffix_storage_path' => false,
 
         /**
          * By default, asset() calls are made multi-tenant too. You can use global_asset() and mix()
@@ -145,7 +152,8 @@ return [
          * disable asset() helper tenancy and explicitly use tenant_asset() calls in places
          * where you want to use tenant-specific assets (product images, avatars, etc).
          */
-        'asset_helper_tenancy' => true,
+        // Désactivé : exige la route d'assets de stancl (routes => false).
+        'asset_helper_tenancy' => false,
     ],
 
     /**
@@ -188,7 +196,7 @@ return [
      * enabled. But it may be useful to disable them if you use external
      * storage (e.g. S3 / Dropbox) or have a custom asset controller.
      */
-    'routes' => false, // pas d'assets par tenant (fichiers non isolés pour l'instant)
+    'routes' => false, // pas de route d'assets par tenant
 
     /**
      * Parameters used by the tenants:migrate command.
