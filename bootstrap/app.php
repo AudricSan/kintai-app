@@ -28,6 +28,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', SetLocale::class);
         $middleware->appendToPriorityList(SubstituteBindings::class, SetLocale::class);
 
+        // Auto-hébergé : seul l'hôte d'APP_URL est accepté (pas d'empoisonnement par en-tête Host forgé).
+        // SaaS : les hôtes sont les domaines des organisations, déjà filtrés par ResolveOrganization (404).
+        // Inactif en environnement local et en tests (comportement de Laravel).
+        $middleware->trustHosts(
+            at: function (): array {
+                $hote = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+                return config('kintai.mode') === 'selfhosted' && is_string($hote) ? ['^'.preg_quote($hote).'$'] : [];
+            },
+            subdomains: false,
+        );
+
         // Nonce CSP sur toutes les réponses, pages d'erreur comprises.
         $middleware->append(ContentSecurityPolicy::class);
     })

@@ -23,8 +23,9 @@ final class RouteGuardTest extends TestCase
         $sansMiddleware = [];
 
         foreach ($router->getRoutes()->getRoutes() as $route) {
-            // Assets statiques de Livewire (URI hachée `livewire-<hash>/...`) : pas de tenant.
-            if (in_array($route->uri(), self::ROUTES_CENTRALES, true) || str_starts_with($route->uri(), 'livewire-')) {
+            // Assets statiques de Livewire (scripts, cartes, CSS/JS de composants) : pas de tenant.
+            // Update, upload-file et preview-file restent soumis à la règle (ils touchent aux données).
+            if (in_array($route->uri(), self::ROUTES_CENTRALES, true) || $this->estAssetLivewire($route->uri())) {
                 continue;
             }
 
@@ -36,5 +37,32 @@ final class RouteGuardTest extends TestCase
         }
 
         $this->assertSame([], $sansMiddleware, 'Routes sans résolution d\'organisation : '.implode(', ', $sansMiddleware));
+    }
+
+    /** Les endpoints Livewire qui exécutent du code ou lisent des fichiers doivent être tenant. */
+    public function test_livewire_data_endpoints_are_tenant_routes(): void
+    {
+        $router = $this->app->make(Router::class);
+        $trouves = [];
+
+        foreach ($router->getRoutes()->getRoutes() as $route) {
+            foreach (['/update', '/upload-file', '/preview-file/'] as $fin) {
+                if (str_starts_with($route->uri(), 'livewire-') && str_contains($route->uri(), $fin)) {
+                    $trouves[$fin] = in_array(
+                        ResolveOrganization::class,
+                        $router->resolveMiddleware($route->gatherMiddleware(), $route->excludedMiddleware()),
+                        true,
+                    );
+                }
+            }
+        }
+
+        $this->assertSame(['/update' => true, '/upload-file' => true, '/preview-file/' => true], $trouves);
+    }
+
+    private function estAssetLivewire(string $uri): bool
+    {
+        return str_starts_with($uri, 'livewire-')
+            && (preg_match('/\.(js|map|css)$/', $uri) === 1 || str_contains($uri, '/css/') || str_contains($uri, '/js/'));
     }
 }

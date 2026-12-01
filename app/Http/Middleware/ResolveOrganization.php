@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use App\Models\Organization;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Context;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -46,6 +47,9 @@ final class ResolveOrganization
 
         tenancy()->initialize($organization);
 
+        // Trace l'organisation dans tous les logs de la requête (les logs eux-mêmes restent partagés).
+        Context::add('organization', $organization->getTenantKey());
+
         // Cookie de session propre à l'organisation (revue d'isolation) : le nom entre dans
         // la signature du cookie chiffré, donc un cookie d'une autre organisation est
         // illisible ici, même renommé. Ce middleware doit passer avant StartSession : ordre imposé par
@@ -59,6 +63,7 @@ final class ResolveOrganization
         } finally {
             config(['session.cookie' => $cookieInitial]);
             $this->reinitialiserSession();
+            Context::forget('organization');
             tenancy()->end();
         }
     }

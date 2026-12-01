@@ -32,7 +32,7 @@ Les domaines centraux se règlent avec `KINTAI_CENTRAL_DOMAINS` (liste séparée
 Les utilisateurs (`users`, `password_reset_tokens`) vivent dans la base de chaque organisation
 (`database/migrations/tenant`). Connexion par e-mail ou code employé, 5 essais puis blocage de 60 s
 (clé : organisation + identifiant + IP). Pages en Livewire (`app/Livewire/Auth`), textes dans `lang/fr.json`.
-Le lien de réinitialisation envoyé par e-mail utilise le domaine de l'organisation.
+Le lien de réinitialisation envoyé par e-mail n'est jamais construit depuis l'en-tête Host (`ResetPassword::createUrlUsing`, `AppServiceProvider::baseUrlPublique()`) : domaine de l'organisation en SaaS, `APP_URL` en auto-hébergé. En auto-hébergé, `trustHosts` restreint aussi les hôtes à celui d'`APP_URL` (inactif en environnement local et en tests : `APP_ENV=production` et un `APP_URL` exact sont donc requis en production).
 
 ### Dette connue de l'authentification (à traiter, non codée)
 
@@ -89,3 +89,21 @@ Contrainte : les assets compilés doivent fonctionner sans Node chez le client. 
 5. Suspendre une organisation (`statut` = `suspended`) : la connexion répond 403.
 
 Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation, sessions, suspension, domaine inconnu) couvrent les mêmes cas.
+
+## Règles pour le jalon 2 (composants Livewire métier)
+
+- Un snapshot Livewire n'est pas lié à l'organisation : son checksum repose sur l'`APP_KEY`, partagée par toutes
+  les organisations. Seul garde-fou actuel : Livewire inscrit l'origine (schéma + hôte) dans le snapshot signé et
+  refuse (404) un rejeu depuis un autre hôte. Ce n'est pas une liaison à l'organisation (test `SnapshotReplayTest`) ;
+  les composants d'authentification n'ont aucun état d'organisation, donc rien à craindre pour eux.
+- Règle : ré-autoriser à chaque action (méthode appelée), et ne jamais faire confiance à un identifiant verrouillé
+  (`#[Locked]`) ou public hydraté depuis le snapshot : recharger l'enregistrement par la base de l'organisation
+  courante et vérifier les droits à chaque appel. Pas de hook global prévu.
+
+## Logs et CI
+
+- Dette « logs partagés » : le fichier de logs est commun à toutes les organisations. `ResolveOrganization` ajoute
+  `organization` au `Context` de Laravel (nettoyé en fin de requête) pour tracer l'organisation, mais les logs
+  ne sont ni séparés ni filtrés par organisation ; à traiter avec l'isolation des fichiers.
+- La CI ne teste que SQLite. Prévoir un job MySQL (une base par organisation, droit `CREATE DATABASE`) avant la
+  mise en production SaaS.
