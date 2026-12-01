@@ -18,8 +18,9 @@ use Illuminate\Notifications\Notifiable;
  * @property string $nom
  * @property string $email
  * @property string|null $code_employe
+ * @property string|null $locale Langue préférée (code de config('kintai.locales')), null = défaut
  */
-#[Fillable(['nom', 'email', 'code_employe', 'password'])]
+#[Fillable(['nom', 'email', 'code_employe', 'password', 'locale'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {

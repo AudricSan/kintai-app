@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Middleware\ContentSecurityPolicy;
 use App\Http\Middleware\ResolveOrganization;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,6 +22,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // Toute route web est tenant par défaut ; une route centrale doit
         // s'exclure explicitement (->withoutMiddleware) et être listée dans le test de garde.
         $middleware->appendToGroup('web', ResolveOrganization::class);
+
+        // La langue dépend de la session et de l'utilisateur : après StartSession et l'authentification.
+        $middleware->appendToGroup('web', SetLocale::class);
+        $middleware->appendToPriorityList(SubstituteBindings::class, SetLocale::class);
+
+        // Nonce CSP sur toutes les réponses, pages d'erreur comprises.
+        $middleware->append(ContentSecurityPolicy::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

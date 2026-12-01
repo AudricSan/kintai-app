@@ -31,5 +31,9 @@
     "validation.string": "Le champ :attribute doit être une chaîne de caractères.",
     "auth.attr.identifiant": "identifiant",
     "auth.attr.password": "mot de passe",
-    "auth.attr.email": "adresse e-mail"
+    "auth.attr.email": "adresse e-mail",
+    "ui.language": "Langue",
+    "ui.theme_toggle": "Changer de thème",
+    "ui.skip_to_content": "Aller au contenu",
+    "ui.main_nav": "Navigation principale"
 }

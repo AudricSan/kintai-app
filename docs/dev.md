@@ -43,3 +43,37 @@ Le lien de réinitialisation envoyé par e-mail utilise le domaine de l'organisa
 - `Password::defaults()` n'est pas utilisé : longueur minimale 8, aucun contrôle de mots de passe compromis.
 - Le cookie « se souvenir de moi » garde le nom commun (`remember_web_<hash>`), non lié à l'organisation.
 - Le throttle du mot de passe oublié se limite à celui du broker (60 s par adresse), sans plafond par IP.
+
+## Layout, CSP, langues et assets
+
+- Layout unique : `resources/views/layouts/app.blade.php` (enveloppe les pages Livewire et `welcome`).
+  Il charge Vite (`@vite`) et Livewire (`@livewireStyles` / `@livewireScripts`) et affiche le sélecteur de langue
+  (`<x-language-switcher>`, sans JavaScript) et la bascule de thème.
+- CSP : `ContentSecurityPolicy` (middleware global) génère un nonce par requête, l'expose via `csp_nonce()` et
+  `Vite::useCspNonce()`. `script-src 'self' 'nonce-…'`, jamais `'unsafe-inline'` ni `'unsafe-eval'` : Livewire tourne
+  en mode `csp_safe` (`config/livewire.php`), donc les expressions des directives `wire:` doivent rester simples
+  (pas de logique JavaScript complexe dans les vues). Un script inline n'est permis qu'avec `nonce="{{ csp_nonce() }}"` ;
+  aucun `style=` ni `onclick=` dans les vues (testé). En développement (`public/hot`), l'origine du serveur Vite est
+  ajoutée à la politique (environnement local uniquement).
+- Tokens CSS : toutes les valeurs (couleurs, espacements, rayons, typographie) sont dans `resources/css/tokens.css` ;
+  les autres feuilles n'utilisent que `var(--…)` (une couleur en dur ailleurs fait échouer un test). Thème clair par
+  défaut, sombre via `prefers-color-scheme`, forçable avec `data-theme="light|dark"` sur `<html>` (bouton de bascule,
+  choix gardé dans `localStorage`). Polices système, aucune ressource distante.
+- Langues : `lang/{fr,en,ja}.json`, `fr` est la référence et la langue de repli. Laravel ne replie pas les clés JSON
+  manquantes tout seul : `AppServiceProvider` branche `Lang::handleMissingKeysUsing` pour afficher le français.
+  La langue est lue dans l'ordre : colonne `users.locale` (migration tenant), session, cookie `kintai_locale`,
+  langue par défaut (`SetLocale`). Le changement passe par `POST /langue` (`LocaleController`).
+  `composer check-lang` (`php artisan lang:check`) échoue si une clé de `fr` manque en `en` ou `ja` ; il est aussi
+  lancé par `composer test`. Nouvelle langue : l'ajouter à `config/kintai.php` (`locales`) et créer son fichier.
+- Tests : `tests/TestCase.php` pointe Vite vers un manifeste factice (`tests/fixtures/vite`), donc les tests ne
+  demandent pas de `npm run build`.
+
+### Livraison des assets (à implémenter)
+
+Contrainte : les assets compilés doivent fonctionner sans Node chez le client. `public/build` n'est pas versionné
+(`.gitignore`). Prévu, non codé :
+
+1. La CI exécute `npm ci && npm run build` (déjà le cas pour vérifier le build) ;
+2. le workflow de release produit une archive (code PHP + `vendor` de production + `public/build`) attachée à la
+   release ; le client déploie cette archive, sans Node ni Composer de développement ;
+3. `public/build/manifest.json` est lu par `@vite` côté PHP : aucun serveur Node n'est nécessaire à l'exécution.
