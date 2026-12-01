@@ -77,3 +77,15 @@ Contrainte : les assets compilés doivent fonctionner sans Node chez le client. 
 2. le workflow de release produit une archive (code PHP + `vendor` de production + `public/build`) attachée à la
    release ; le client déploie cette archive, sans Node ni Composer de développement ;
 3. `public/build/manifest.json` est lu par `@vite` côté PHP : aucun serveur Node n'est nécessaire à l'exécution.
+
+## Parcours manuel du jalon 1 (isolation de deux organisations)
+
+À jouer une fois en local (mode `KINTAI_MODE=saas`, hosts : `alpha.kintai.test` et `beta.kintai.test` vers 127.0.0.1) :
+
+1. `php artisan serve --host=127.0.0.1 --port=8000`, puis `php artisan tinker`.
+2. Créer deux organisations : `Organization::create(['nom' => 'Alpha', 'slug' => 'alpha', 'domaine' => 'alpha.kintai.test']);` puis la même pour `beta`. Chaque création crée sa base et lance ses migrations.
+3. Créer un utilisateur par organisation : `Organization::where('slug','alpha')->first()->run(fn () => User::create(['nom' => 'Alice', 'email' => 'alice@alpha.test', 'password' => 'motdepasse-test']));` (idem pour beta).
+4. Ouvrir `http://alpha.kintai.test:8000/connexion` : Alice se connecte, pas l'utilisateur de beta ; l'inverse sur beta.
+5. Suspendre une organisation (`statut` = `suspended`) : la connexion répond 403.
+
+Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation, sessions, suspension, domaine inconnu) couvrent les mêmes cas.
