@@ -33,3 +33,13 @@ Les utilisateurs (`users`, `password_reset_tokens`) vivent dans la base de chaqu
 (`database/migrations/tenant`). Connexion par e-mail ou code employé, 5 essais puis blocage de 60 s
 (clé : organisation + identifiant + IP). Pages en Livewire (`app/Livewire/Auth`), textes dans `lang/fr.json`.
 Le lien de réinitialisation envoyé par e-mail utilise le domaine de l'organisation.
+
+### Dette connue de l'authentification (à traiter, non codée)
+
+- Pas de plafond par IP seule : la clé de limitation inclut l'identifiant, donc un « password
+  spraying » (un mot de passe sur beaucoup de comptes) passe. Prévoir un second limiteur organisation + IP.
+- `trustProxies` n'est pas configuré : derrière un proxy, `request()->ip()` est l'IP du proxy
+  (limitation inefficace ou trop large).
+- `Password::defaults()` n'est pas utilisé : longueur minimale 8, aucun contrôle de mots de passe compromis.
+- Le cookie « se souvenir de moi » garde le nom commun (`remember_web_<hash>`), non lié à l'organisation.
+- Le throttle du mot de passe oublié se limite à celui du broker (60 s par adresse), sans plafond par IP.

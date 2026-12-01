@@ -48,7 +48,8 @@ final class ResolveOrganization
 
         // Cookie de session propre à l'organisation (revue d'isolation) : le nom entre dans
         // la signature du cookie chiffré, donc un cookie d'une autre organisation est
-        // illisible ici, même renommé. Le middleware passe avant StartSession (priorité).
+        // illisible ici, même renommé. Ce middleware doit passer avant StartSession : ordre imposé par
+        // prependToMiddlewarePriority() dans TenancyServiceProvider, vérifié par LoginTest.
         $cookieInitial = config('session.cookie');
         config(['session.cookie' => $cookieInitial.'_'.$organization->getTenantKey()]);
         $this->reinitialiserSession();

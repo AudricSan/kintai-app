@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
+use App\Http\Middleware\ResolveOrganization;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Logout;
@@ -11,6 +12,8 @@ use App\Livewire\Auth\ResetPassword;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Mail\Transport\ArrayTransport;
+use Illuminate\Routing\Router;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -100,6 +103,134 @@ final class LoginTest extends TenancyTestCase
         $composant->set('password', 'secret-123')->call('login')->assertHasErrors(['identifiant']);
         $this->assertGuest();
         $this->assertStringContainsString('Trop de tentatives', (string) $composant->errors()->first('identifiant'));
+    }
+
+    /** Échoue MAX_TENTATIVES fois avec l'identifiant donné (composant frais, comme une nouvelle requête). */
+    private function echouer(string $identifiant, int $fois = Login::MAX_TENTATIVES): void
+    {
+        for ($i = 0; $i < $fois; $i++) {
+            Livewire::test(Login::class)
+                ->set('identifiant', $identifiant)
+                ->set('password', 'mauvais')
+                ->call('login')
+                ->assertHasErrors(['identifiant']);
+        }
+    }
+
+    /** La casse et les espaces de l'identifiant ne contournent pas la limitation. */
+    public function test_throttle_ignores_case_and_spaces_of_the_identifier(): void
+    {
+        $this->utilisateur($this->alpha);
+        tenancy()->initialize($this->alpha);
+
+        $this->echouer('Jean@Example.test');
+
+        Livewire::test(Login::class)
+            ->set('identifiant', '  jean@example.test ')
+            ->set('password', 'secret-123')
+            ->call('login');
+
+        $this->assertGuest();
+    }
+
+    /** L'IP fait partie de la clé : requêtes HTTP réelles (Livewire::test ne permet pas de fixer l'IP). */
+    public function test_throttle_does_not_block_another_ip(): void
+    {
+        $this->utilisateur($this->alpha);
+
+        $page = $this->get('http://alpha.example.test/connexion')->assertOk();
+        preg_match('/wire:snapshot="([^"]+)"/', (string) $page->getContent(), $m);
+        $this->assertNotEmpty($m, 'Snapshot Livewire introuvable.');
+        $snapshot = html_entity_decode($m[1]);
+
+        $tenter = fn (string $ip, string $motDePasse): string => (string) $this
+            ->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('http://alpha.example.test'.Livewire::getUpdateUri(), [
+                '_token' => 'x',
+                'components' => [[
+                    'snapshot' => $snapshot,
+                    'updates' => ['identifiant' => 'jean@example.test', 'password' => $motDePasse],
+                    'calls' => [['path' => '', 'method' => 'login', 'params' => []]],
+                ]],
+            ], ['X-Livewire' => 'true'])
+            ->assertOk()
+            ->getContent();
+
+        for ($i = 0; $i < Login::MAX_TENTATIVES; $i++) {
+            $this->assertStringNotContainsString('Trop de tentatives', $tenter('10.0.0.1', 'mauvais'));
+        }
+
+        // Même identifiant, même organisation, IP bloquée : refusé même avec le bon mot de passe.
+        $this->assertStringContainsString('Trop de tentatives', $tenter('10.0.0.1', 'secret-123'));
+
+        // Autre IP : non bloquée (le bon mot de passe passe, redirection vers l'accueil).
+        $reponse = $tenter('10.0.0.2', 'secret-123');
+        $this->assertStringNotContainsString('Trop de tentatives', $reponse);
+        $this->assertStringContainsString('redirect', $reponse);
+    }
+
+    public function test_throttle_does_not_block_same_identifier_on_another_tenant(): void
+    {
+        $this->utilisateur($this->alpha);
+        $this->utilisateur($this->beta);
+
+        tenancy()->initialize($this->alpha);
+        $this->echouer('jean@example.test');
+        tenancy()->end();
+
+        tenancy()->initialize($this->beta);
+        Livewire::test(Login::class)
+            ->set('identifiant', 'jean@example.test')
+            ->set('password', 'secret-123')
+            ->call('login')
+            ->assertHasNoErrors();
+
+        $this->assertAuthenticated();
+    }
+
+    /** Une connexion réussie remet le compteur à zéro. */
+    public function test_successful_login_resets_the_counter(): void
+    {
+        $this->utilisateur($this->alpha);
+        tenancy()->initialize($this->alpha);
+
+        $this->echouer('jean@example.test', Login::MAX_TENTATIVES - 1);
+
+        Livewire::test(Login::class)
+            ->set('identifiant', 'jean@example.test')
+            ->set('password', 'secret-123')
+            ->call('login')
+            ->assertHasNoErrors();
+
+        Auth::logout();
+
+        // Sans remise à zéro, ces 4 échecs (4 + 4 = 8 > 5) bloqueraient dès le 2e ; avec, le 5e passe encore.
+        $this->echouer('jean@example.test', Login::MAX_TENTATIVES - 1);
+
+        Livewire::test(Login::class)
+            ->set('identifiant', 'jean@example.test')
+            ->set('password', 'secret-123')
+            ->call('login')
+            ->assertHasNoErrors();
+
+        $this->assertAuthenticated();
+    }
+
+    /** ResolveOrganization doit précéder StartSession dans la pile (cookie de session par organisation). */
+    public function test_tenant_middleware_runs_before_session_start(): void
+    {
+        $router = $this->app->make(Router::class);
+        $route = $router->getRoutes()->getByName('login');
+        $this->assertNotNull($route);
+
+        $pile = $router->resolveMiddleware($route->gatherMiddleware(), $route->excludedMiddleware());
+
+        $tenant = array_search(ResolveOrganization::class, $pile, true);
+        $session = array_search(StartSession::class, $pile, true);
+
+        $this->assertNotFalse($tenant);
+        $this->assertNotFalse($session);
+        $this->assertLessThan($session, $tenant);
     }
 
     /** Un utilisateur du tenant A ne peut pas se connecter dans le tenant B. */
