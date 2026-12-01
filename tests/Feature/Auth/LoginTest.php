@@ -336,13 +336,13 @@ final class LoginTest extends TenancyTestCase
 
         Livewire::test(ResetPassword::class, ['token' => $token])
             ->set('email', 'jean@example.test')
-            ->set('password', 'nouveau-mdp-1')
-            ->set('password_confirmation', 'nouveau-mdp-1')
+            ->set('password', 'Nouveau-Mdp-2026')
+            ->set('password_confirmation', 'Nouveau-Mdp-2026')
             ->call('reinitialiser')
             ->assertHasNoErrors()
             ->assertRedirect(route('login'));
 
-        $this->assertTrue(Hash::check('nouveau-mdp-1', $this->alpha->run(fn () => User::query()->findOrFail($user->id)->password)));
+        $this->assertTrue(Hash::check('Nouveau-Mdp-2026', $this->alpha->run(fn () => User::query()->findOrFail($user->id)->password)));
     }
 
     public function test_reset_password_with_invalid_token_is_refused(): void
@@ -352,8 +352,8 @@ final class LoginTest extends TenancyTestCase
 
         Livewire::test(ResetPassword::class, ['token' => 'faux'])
             ->set('email', 'jean@example.test')
-            ->set('password', 'nouveau-mdp-1')
-            ->set('password_confirmation', 'nouveau-mdp-1')
+            ->set('password', 'Nouveau-Mdp-2026')
+            ->set('password_confirmation', 'Nouveau-Mdp-2026')
             ->call('reinitialiser')
             ->assertHasErrors(['email']);
 

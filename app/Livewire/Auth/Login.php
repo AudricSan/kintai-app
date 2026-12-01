@@ -35,9 +35,19 @@ class Login extends Component
 
         $cle = $this->cleLimitation();
 
+        $cleIp = $this->cleLimitationIp();
+        $maxIp = (int) config('kintai.auth.ip_max_echecs');
+
         if (RateLimiter::tooManyAttempts($cle, self::MAX_TENTATIVES)) {
             throw ValidationException::withMessages([
                 'identifiant' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($cle)]),
+            ]);
+        }
+
+        // Plafond par IP, tous identifiants confondus (password spraying).
+        if (RateLimiter::tooManyAttempts($cleIp, $maxIp)) {
+            throw ValidationException::withMessages([
+                'identifiant' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($cleIp)]),
             ]);
         }
 
@@ -48,6 +58,7 @@ class Login extends Component
 
         if (! Auth::attempt($credentials + ['password' => $this->password], $this->remember)) {
             RateLimiter::hit($cle, self::DUREE_BLOCAGE);
+            RateLimiter::hit($cleIp, (int) config('kintai.auth.ip_fenetre'));
 
             throw ValidationException::withMessages([
                 'identifiant' => __('auth.failed'),
@@ -71,7 +82,13 @@ class Login extends Component
         return view('livewire.auth.login')->layout('layouts.app', ['titre' => __('auth.login_title')]);
     }
 
-    /** Clé de limitation : organisation + identifiant + IP (le cache n'est pas isolé par tenant). */
+    /** Clé du plafond par IP : organisation + IP, sans l'identifiant. */
+    private function cleLimitationIp(): string
+    {
+        return 'ip|'.(string) tenant()?->getTenantKey().'|'.request()->ip();
+    }
+
+    /** Clé de limitation : organisation + identifiant + IP (préfixe d'organisation en plus de l'isolation du cache). */
     private function cleLimitation(): string
     {
         $organisation = (string) tenant()?->getTenantKey();

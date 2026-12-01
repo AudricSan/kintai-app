@@ -2,10 +2,14 @@
 
 namespace App\Providers;
 
+use App\Auth\TenantSessionGuard;
 use App\Models\Organization;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -31,6 +35,36 @@ class AppServiceProvider extends ServiceProvider
             $email = method_exists($user, 'getEmailForPasswordReset') ? (string) $user->getEmailForPasswordReset() : '';
 
             return self::baseUrlPublique().route('password.reset', ['token' => $token, 'email' => $email], false);
+        });
+
+        // Mots de passe : 12 caractères minimum, casse mixte et chiffre ; contrôle des mots de passe
+        // compromis (appel réseau à haveibeenpwned) seulement en production.
+        PasswordRule::defaults(function (): PasswordRule {
+            $regle = PasswordRule::min(12)->mixedCase()->numbers();
+
+            return app()->isProduction() ? $regle->uncompromised() : $regle;
+        });
+
+        // Garde de session dont le cookie « se souvenir de moi » est propre à l'organisation.
+        Auth::extend('session', function (Application $app, string $name, array $config): TenantSessionGuard {
+            $garde = new TenantSessionGuard(
+                $name,
+                Auth::createUserProvider($config['provider'] ?? null),
+                $app['session.store'],
+                rehashOnLogin: (bool) $app['config']->get('hashing.rehash_on_login', true),
+                timeboxDuration: (int) $app['config']->get('auth.timebox_duration', 200000),
+                hashKey: (string) $app['config']->get('app.key'),
+            );
+
+            $garde->setCookieJar($app['cookie']);
+            $garde->setDispatcher($app['events']);
+            $garde->setRequest($app->refresh('request', $garde, 'setRequest'));
+
+            if (isset($config['remember'])) {
+                $garde->setRememberDuration($config['remember']);
+            }
+
+            return $garde;
         });
 
         // Laravel ne replie pas les clés JSON manquantes sur la langue de repli (seuls les

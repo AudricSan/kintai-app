@@ -3,11 +3,13 @@
 use App\Http\Middleware\ContentSecurityPolicy;
 use App\Http\Middleware\ResolveOrganization;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\TrustProxies;
 use App\Tenancy\SchemaEnRetard;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\TrustProxies as BaseTrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 
@@ -22,6 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'organization' => ResolveOrganization::class,
         ]);
 
+        // Proxys de confiance : configurables (KINTAI_TRUSTED_PROXIES), aucun par défaut.
+        $middleware->replace(BaseTrustProxies::class, TrustProxies::class);
 
         // Toute route web est tenant par défaut ; une route centrale doit
         // s'exclure explicitement (->withoutMiddleware) et être listée dans le test de garde.
