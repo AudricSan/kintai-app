@@ -50,7 +50,7 @@
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test",
             "@php vendor/bin/phpstan analyse --memory-limit=1G --no-progress",
-            "@php vendor/bin/pint --test"
+            "@php -d opcache.enable_cli=0 vendor/bin/pint --test"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

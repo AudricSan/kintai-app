@@ -16,6 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'organization' => ResolveOrganization::class,
         ]);
+
+        // Toute route web est tenant par défaut ; une route centrale doit
+        // s'exclure explicitement (->withoutMiddleware) et être listée dans le test de garde.
+        $middleware->appendToGroup('web', ResolveOrganization::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

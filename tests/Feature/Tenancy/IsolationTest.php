@@ -63,12 +63,37 @@ final class IsolationTest extends TenancyTestCase
         $this->assertNull(tenant());
     }
 
-    /** Un domaine central passe sans tenant. */
-    public function test_central_domain_bypasses_tenant_resolution(): void
+    /** Une route tenant sur un domaine central répond 404, sans toucher à la base centrale. */
+    public function test_tenant_route_on_central_domain_returns_404(): void
     {
-        Route::middleware('organization')->get('/login', fn () => tenant() === null ? 'central' : 'tenant');
+        $this->organisation('alpha', 'alpha.example.test');
+        Route::middleware('organization')->get('/login', fn () => 'ok');
 
-        $this->get('http://localhost/login')->assertOk()->assertSee('central');
+        $this->get('http://localhost/login')->assertNotFound();
+    }
+
+    /** Les domaines centraux se lisent dans KINTAI_CENTRAL_DOMAINS (liste séparée par des virgules). */
+    public function test_central_domains_are_read_from_env(): void
+    {
+        putenv('KINTAI_CENTRAL_DOMAINS= app.example.test , admin.example.test');
+
+        try {
+            $config = require config_path('tenancy.php');
+        } finally {
+            putenv('KINTAI_CENTRAL_DOMAINS');
+        }
+
+        $this->assertSame(['app.example.test', 'admin.example.test'], $config['central_domains']);
+    }
+
+    /** Le statut vaut « active » par défaut. */
+    public function test_status_defaults_to_active(): void
+    {
+        $organization = Organization::create(['nom' => 'Alpha', 'slug' => 'alpha']);
+
+        $this->assertTrue($organization->isActive());
+        $this->assertSame('active', $organization->fresh()?->statut);
+        $organization->delete();
     }
 
     /** Le mode auto-hébergé démarre avec une seule organisation, sans domaine configuré. */

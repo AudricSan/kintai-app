@@ -30,6 +30,11 @@ class Organization extends Tenant implements TenantWithDatabase
 
     protected $table = 'organizations';
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'statut' => self::STATUT_ACTIVE,
+    ];
+
     protected static function booted(): void
     {
         // Mode auto-hébergé : une seule organisation autorisée.

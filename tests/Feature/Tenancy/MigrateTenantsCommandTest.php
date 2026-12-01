@@ -39,6 +39,8 @@ final class MigrateTenantsCommandTest extends TenancyTestCase
             touch($chemin);
         }
 
+        $this->assertNull(tenant());
+        $this->assertFalse(tenancy()->initialized);
         $b->run(fn () => $this->assertTrue(Schema::hasTable('settings')));
     }
 

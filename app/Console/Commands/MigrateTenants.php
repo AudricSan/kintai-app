@@ -40,6 +40,9 @@ class MigrateTenants extends Command
             } catch (Throwable $e) {
                 $echecs++;
                 $lignes[] = [$organization->slug, 'ÉCHEC', $e->getMessage()];
+            } finally {
+                // Ne jamais laisser un tenant initialisé pour l'organisation suivante.
+                tenancy()->end();
             }
         }
 

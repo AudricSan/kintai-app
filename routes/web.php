@@ -2,9 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 
-// Toutes les routes applicatives passent par la résolution de l'organisation.
-Route::middleware('organization')->group(function () {
-    Route::get('/', function () {
-        return view('welcome');
-    });
+// Le groupe `web` applique déjà la résolution de l'organisation (bootstrap/app.php).
+Route::get('/', function () {
+    return view('welcome');
 });

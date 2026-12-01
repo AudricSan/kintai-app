@@ -6,7 +6,6 @@ use App\Models\Organization;
 use App\Tenancy\SqliteDatabaseManager;
 use Stancl\Tenancy\Bootstrappers\DatabaseTenancyBootstrapper;
 use Stancl\Tenancy\Bootstrappers\QueueTenancyBootstrapper;
-use Stancl\Tenancy\Database\Models\Domain;
 use Stancl\Tenancy\TenantDatabaseManagers\MySQLDatabaseManager;
 use Stancl\Tenancy\TenantDatabaseManagers\PostgreSQLDatabaseManager;
 use Stancl\Tenancy\UUIDGenerator;
@@ -15,17 +14,15 @@ return [
     'tenant_model' => Organization::class,
     'id_generator' => UUIDGenerator::class,
 
-    'domain_model' => Domain::class,
-
     /**
      * The list of domains hosting your central app.
      *
      * Only relevant if you're using the domain or subdomain identification middleware.
      */
-    'central_domains' => [
-        '127.0.0.1',
-        'localhost',
-    ],
+    'central_domains' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('KINTAI_CENTRAL_DOMAINS', '127.0.0.1,localhost')),
+    ))),
 
     /**
      * Tenancy bootstrappers are executed when tenancy is initialized.
@@ -191,7 +188,7 @@ return [
      * enabled. But it may be useful to disable them if you use external
      * storage (e.g. S3 / Dropbox) or have a custom asset controller.
      */
-    'routes' => true,
+    'routes' => false, // pas d'assets par tenant (fichiers non isolés pour l'instant)
 
     /**
      * Parameters used by the tenants:migrate command.
