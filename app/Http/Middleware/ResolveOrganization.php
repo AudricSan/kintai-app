@@ -46,10 +46,31 @@ final class ResolveOrganization
 
         tenancy()->initialize($organization);
 
+        // Cookie de session propre à l'organisation (revue d'isolation) : le nom entre dans
+        // la signature du cookie chiffré, donc un cookie d'une autre organisation est
+        // illisible ici, même renommé. Le middleware passe avant StartSession (priorité).
+        $cookieInitial = config('session.cookie');
+        config(['session.cookie' => $cookieInitial.'_'.$organization->getTenantKey()]);
+        $this->reinitialiserSession();
+
         try {
             return $next($request);
         } finally {
+            config(['session.cookie' => $cookieInitial]);
+            $this->reinitialiserSession();
             tenancy()->end();
         }
+    }
+
+    /**
+     * Le Store de session mémorise son nom à sa création, et les gardes d'authentification
+     * mémorisent le Store : on les oublie pour qu'ils soient reconstruits avec le nom de cookie
+     * de l'organisation (indispensable en worker long, ex. Octane, comme dans les tests).
+     */
+    private function reinitialiserSession(): void
+    {
+        app('session')->forgetDrivers();
+        app()->forgetInstance('session.store');
+        app('auth')->forgetGuards();
     }
 }

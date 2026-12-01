@@ -32,12 +32,14 @@ abstract class TenancyTestCase extends TestCase
 
     protected function tearDown(): void
     {
+        // Fermer la connexion du tenant avant de supprimer son fichier (verrou Windows).
+        tenancy()->end();
+
         // Supprimer les organisations supprime aussi leur base (événement TenantDeleted).
         foreach (Organization::query()->get() as $organization) {
             $organization->delete();
         }
 
-        tenancy()->end();
         File::deleteDirectory($this->dossierTenants);
 
         parent::tearDown();

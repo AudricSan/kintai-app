@@ -1,8 +1,14 @@
 <?php
 
+use App\Livewire\Auth\ForgotPassword;
+use App\Livewire\Auth\Login;
+use App\Livewire\Auth\ResetPassword;
 use Illuminate\Support\Facades\Route;
 
-// Le groupe `web` applique déjà la résolution de l'organisation (bootstrap/app.php).
-Route::get('/', function () {
-    return view('welcome');
+Route::view('/', 'welcome')->name('home');
+
+Route::middleware('guest')->group(function (): void {
+    Route::livewire('/connexion', Login::class)->name('login');
+    Route::livewire('/mot-de-passe-oublie', ForgotPassword::class)->name('password.request');
+    Route::livewire('/reinitialisation/{token}', ResetPassword::class)->name('password.reset');
 });

@@ -11,7 +11,9 @@ n'existent que dans la base centrale, pas dans celle des organisations.
 
 - Cache : le bootstrapper de cache de stancl exige des tags (absents du driver
   `database`) ; les clés ne sont donc pas préfixées par organisation.
-- Sessions : à isoler par organisation (ordre session/tenancy à trancher avec l'authentification).
+- Sessions : fichiers partagés, mais le cookie de session porte l'identifiant de l'organisation
+  (`ResolveOrganization`, avant `StartSession`) : une session d'une organisation n'est jamais lue par
+  une autre (test `SessionIsolationTest`). Reste à isoler le stockage lui-même (dossier ou table par tenant).
 - Fichiers : le bootstrapper de fichiers suffixe `storage_path()` et casse les logs ;
   disques par organisation à prévoir.
 - Queue : `sync` uniquement, jobs non tenant-aware en production.
@@ -24,3 +26,10 @@ Le middleware `ResolveOrganization` est ajouté au groupe `web`. Une route centr
 s'exclut avec `->withoutMiddleware(ResolveOrganization::class)` et doit être listée
 dans `tests/Feature/Tenancy/RouteGuardTest.php`. `/up` est exempté dans le middleware.
 Les domaines centraux se règlent avec `KINTAI_CENTRAL_DOMAINS` (liste séparée par des virgules).
+
+## Authentification
+
+Les utilisateurs (`users`, `password_reset_tokens`) vivent dans la base de chaque organisation
+(`database/migrations/tenant`). Connexion par e-mail ou code employé, 5 essais puis blocage de 60 s
+(clé : organisation + identifiant + IP). Pages en Livewire (`app/Livewire/Auth`), textes dans `lang/fr.json`.
+Le lien de réinitialisation envoyé par e-mail utilise le domaine de l'organisation.

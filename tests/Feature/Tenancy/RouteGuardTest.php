@@ -23,7 +23,8 @@ final class RouteGuardTest extends TestCase
         $sansMiddleware = [];
 
         foreach ($router->getRoutes()->getRoutes() as $route) {
-            if (in_array($route->uri(), self::ROUTES_CENTRALES, true)) {
+            // Assets statiques de Livewire (URI hachée `livewire-<hash>/...`) : pas de tenant.
+            if (in_array($route->uri(), self::ROUTES_CENTRALES, true) || str_starts_with($route->uri(), 'livewire-')) {
                 continue;
             }
 
