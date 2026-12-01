@@ -15,6 +15,8 @@ return new class extends Migration
             $table->string('email')->unique();
             // Code employé optionnel : second identifiant de connexion, unique dans l'organisation.
             $table->string('code_employe')->nullable()->unique();
+            // Langue préférée (code de config('kintai.locales')) ; null = session, cookie ou langue par défaut.
+            $table->string('locale', 5)->nullable();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();

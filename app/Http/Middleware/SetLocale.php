@@ -19,6 +19,10 @@ final class SetLocale
 
     public function handle(Request $request, Closure $next): Response
     {
+        // Repart toujours de la langue par défaut : en worker long (Octane, tests), la langue
+        // d'une requête précédente ne doit pas fuiter sur celle-ci.
+        app()->setLocale((string) app('kintai.default_locale'));
+
         $user = $request->user();
         $candidates = [
             $user instanceof User ? $user->locale : null,

@@ -63,7 +63,7 @@ Le lien de réinitialisation envoyé par e-mail utilise le domaine de l'organisa
   manquantes tout seul : `AppServiceProvider` branche `Lang::handleMissingKeysUsing` pour afficher le français.
   La langue est lue dans l'ordre : colonne `users.locale` (migration tenant), session, cookie `kintai_locale`,
   langue par défaut (`SetLocale`). Le changement passe par `POST /langue` (`LocaleController`).
-  `composer check-lang` (`php artisan lang:check`) échoue si une clé de `fr` manque en `en` ou `ja` ; il est aussi
+  `composer check-lang` (`php artisan lang:check`) échoue si une clé de `fr` manque en `en` ou `ja`, si une clé y est orpheline, ou si les paramètres (`:nom`) divergent ; il est aussi
   lancé par `composer test`. Nouvelle langue : l'ajouter à `config/kintai.php` (`locales`) et créer son fichier.
 - Tests : `tests/TestCase.php` pointe Vite vers un manifeste factice (`tests/fixtures/vite`), donc les tests ne
   demandent pas de `npm run build`.

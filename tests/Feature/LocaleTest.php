@@ -8,6 +8,7 @@ use App\Http\Middleware\ResolveOrganization;
 use App\Http\Middleware\SetLocale;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Testing\PendingCommand;
 use Tests\Feature\Tenancy\TenancyTestCase;
 
 final class LocaleTest extends TenancyTestCase
@@ -142,22 +143,45 @@ final class LocaleTest extends TenancyTestCase
         $this->artisan('lang:check')->assertSuccessful();
     }
 
-    public function test_check_lang_fails_when_a_key_is_missing(): void
+    /** @param array<string, string> $fichiers locale => contenu JSON */
+    private function lancerCheckLang(array $fichiers): PendingCommand
     {
         $dossier = sys_get_temp_dir().DIRECTORY_SEPARATOR.'kintai-lang-'.uniqid('', true);
         mkdir($dossier);
-        file_put_contents($dossier.'/fr.json', '{"a": "A", "b": "B"}');
-        file_put_contents($dossier.'/en.json', '{"a": "A"}');
-        file_put_contents($dossier.'/ja.json', '{"a": "A", "b": "B"}');
+        foreach ($fichiers as $locale => $json) {
+            file_put_contents($dossier.'/'.$locale.'.json', $json);
+        }
         $this->app->useLangPath($dossier);
-
-        try {
-            $this->artisan('lang:check')
-                ->expectsOutputToContain('[en] clé manquante : b')
-                ->assertFailed();
-        } finally {
+        $this->beforeApplicationDestroyed(function () use ($dossier): void {
             array_map('unlink', glob($dossier.'/*.json') ?: []);
             rmdir($dossier);
-        }
+        });
+
+        return $this->artisan('lang:check');
+    }
+
+    public function test_check_lang_fails_when_a_key_is_missing(): void
+    {
+        $this->lancerCheckLang(['fr' => '{"a": "A", "b": "B"}', 'en' => '{"a": "A"}', 'ja' => '{"a": "A", "b": "B"}'])
+            ->expectsOutputToContain('[en] clé manquante : b')
+            ->assertFailed();
+    }
+
+    public function test_check_lang_fails_on_an_orphan_key(): void
+    {
+        $this->lancerCheckLang(['fr' => '{"a": "A"}', 'en' => '{"a": "A"}', 'ja' => '{"a": "A", "z": "Z"}'])
+            ->expectsOutputToContain('[ja] clé orpheline (absente de fr) : z')
+            ->assertFailed();
+    }
+
+    public function test_check_lang_fails_on_diverging_placeholders(): void
+    {
+        $this->lancerCheckLang([
+            'fr' => '{"a": "Bonjour :nom, :seconds s"}',
+            'en' => '{"a": "Hello :name, :seconds s"}',
+            'ja' => '{"a": "こんにちは、:nomさん、:seconds秒"}',
+        ])
+            ->expectsOutputToContain('[en] paramètres divergents pour a')
+            ->assertFailed();
     }
 }

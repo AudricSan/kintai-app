@@ -12,7 +12,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Langue par défaut figée au démarrage : app()->setLocale() réécrit config('app.locale'),
+        // on ne peut donc pas la relire plus tard (SetLocale la restaure à chaque requête).
+        $this->app->instance('kintai.default_locale', (string) config('app.locale'));
     }
 
     /**
