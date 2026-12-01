@@ -29,10 +29,12 @@ final class SchemaEnRetard
             || str_contains($e->getMessage(), 'no such table');
     }
 
-    public static function reponse(Request $request): SymfonyResponse
+    public static function reponse(Request $request, ?Throwable $e = null): SymfonyResponse
     {
         Log::warning('Schéma de la base de l\'organisation en retard : migrer avec kintai:tenants:migrate.', [
             'organization' => tenant()?->getTenantKey(),
+            // Le message contient la table manquante : indispensable pour distinguer un retard de migration d'un vrai bug.
+            'erreur' => $e?->getMessage(),
         ]);
 
         $message = __('tenancy.updating');

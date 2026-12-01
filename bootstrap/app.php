@@ -53,7 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Schéma d'une organisation en retard (table manquante) : 503 explicite pour elle, pas une 500.
         $exceptions->render(
-            fn (QueryException $e, Request $request) => SchemaEnRetard::concerne($e) ? SchemaEnRetard::reponse($request) : null,
+            fn (QueryException $e, Request $request) => SchemaEnRetard::concerne($e) ? SchemaEnRetard::reponse($request, $e) : null,
         );
 
         $exceptions->shouldRenderJsonWhen(
