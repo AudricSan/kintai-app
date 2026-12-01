@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Tenancy;
+
+use App\Models\Organization;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Tests\TestCase;
+
+/**
+ * Base des tests de tenancy : base centrale SQLite en mémoire, bases des
+ * organisations en fichiers dans un dossier temporaire supprimé après chaque test.
+ */
+abstract class TenancyTestCase extends TestCase
+{
+    use RefreshDatabase;
+
+    protected string $dossierTenants;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->dossierTenants = sys_get_temp_dir().DIRECTORY_SEPARATOR.'kintai-tenants-'.uniqid('', true);
+        config([
+            'tenancy.database.sqlite_directory' => $this->dossierTenants,
+            'kintai.mode' => 'saas',
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        // Supprimer les organisations supprime aussi leur base (événement TenantDeleted).
+        foreach (Organization::query()->get() as $organization) {
+            $organization->delete();
+        }
+
+        tenancy()->end();
+        File::deleteDirectory($this->dossierTenants);
+
+        parent::tearDown();
+    }
+
+    protected function organisation(string $slug, ?string $domaine = null, string $statut = Organization::STATUT_ACTIVE): Organization
+    {
+        return Organization::create([
+            'nom' => ucfirst($slug),
+            'slug' => $slug,
+            'domaine' => $domaine,
+            'statut' => $statut,
+        ]);
+    }
+
+    protected function cheminBase(Organization $organization): string
+    {
+        return $this->dossierTenants.DIRECTORY_SEPARATOR.$organization->database()->getName();
+    }
+}
