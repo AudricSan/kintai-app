@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Http\Middleware\ResolveOrganization;
+use App\Tenancy\IsolationGuard;
+use App\Tenancy\RequiresTenant;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use RuntimeException;
 use Stancl\JobPipeline\JobPipeline;
 use Stancl\Tenancy\Events;
 use Stancl\Tenancy\Jobs;
@@ -60,6 +63,27 @@ class TenancyServiceProvider extends ServiceProvider
                 Event::listen($event, $listener);
             }
         }
+
+        // Refuse de démarrer avec une configuration qui mélangerait les données des organisations.
+        IsolationGuard::verifier();
+
+        // Un job marqué RequiresTenant doit être envoyé dans le contexte d'une organisation. Piège classique :
+        // `$organisation->run(fn () => Job::dispatch())` renvoie le dispatch, qui part à sa destruction,
+        // donc après la fin du tenant. L'envoi échoue plutôt que de créer un job sans tenant_id.
+        $this->app->make('queue')->createPayloadUsing(function (string $connexion, ?string $file, array $payload): array {
+            // À ce stade, commandName est l'objet job (sérialisé plus tard) ; un nom de classe est aussi toléré.
+            $commande = $payload['data']['commandName'] ?? null;
+            $classe = is_object($commande) ? $commande::class : (string) $commande;
+
+            if (is_subclass_of($classe, RequiresTenant::class) && ! tenancy()->initialized) {
+                throw new RuntimeException(
+                    "Le job {$classe} exige une organisation : l'envoyer pendant qu'un tenant est initialisé "
+                    .'(attention à ne pas renvoyer le dispatch depuis la closure de run()).'
+                );
+            }
+
+            return [];
+        });
 
         // L'initialisation du tenant doit passer avant les autres middlewares.
         $this->app[Kernel::class]->prependToMiddlewarePriority(ResolveOrganization::class);

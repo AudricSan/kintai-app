@@ -3,6 +3,8 @@
 use App\Http\Middleware\ContentSecurityPolicy;
 use App\Http\Middleware\ResolveOrganization;
 use App\Http\Middleware\SetLocale;
+use App\Tenancy\SchemaEnRetard;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'organization' => ResolveOrganization::class,
         ]);
+
 
         // Toute route web est tenant par défaut ; une route centrale doit
         // s'exclure explicitement (->withoutMiddleware) et être listée dans le test de garde.
@@ -44,6 +47,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(ContentSecurityPolicy::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Schéma d'une organisation en retard (table manquante) : 503 explicite pour elle, pas une 500.
+        $exceptions->render(
+            fn (QueryException $e, Request $request) => SchemaEnRetard::concerne($e) ? SchemaEnRetard::reponse($request) : null,
+        );
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

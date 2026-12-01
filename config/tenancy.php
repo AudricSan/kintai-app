@@ -36,8 +36,6 @@ return [
         DatabaseTenancyBootstrapper::class,
         StoresTenancyBootstrapper::class, // après la base : le cache `database` suit la connexion du tenant
         FilesystemTenancyBootstrapper::class,
-        // Cache et fichiers non isolés pour l'instant : le cache par tags n'existe pas
-        // sur le driver `database`, et le suffixe de storage_path() casse les logs.
         QueueTenancyBootstrapper::class,
         // Stancl\Tenancy\Bootstrappers\RedisTenancyBootstrapper::class, // Note: phpredis is needed
     ],

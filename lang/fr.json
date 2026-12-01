@@ -27,6 +27,7 @@
     "validation.required": "Le champ :attribute est obligatoire.",
     "validation.email": "Le champ :attribute doit être une adresse e-mail valide.",
     "validation.min.string": "Le champ :attribute doit contenir au moins :min caractères.",
+    "tenancy.updating": "Mise à jour en cours pour cette organisation. Réessayez dans quelques instants.",
     "validation.confirmed": "La confirmation du champ :attribute ne correspond pas.",
     "validation.string": "Le champ :attribute doit être une chaîne de caractères.",
     "auth.attr.identifiant": "identifiant",

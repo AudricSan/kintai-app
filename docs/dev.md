@@ -25,8 +25,17 @@ Pilotes par défaut : `SESSION_DRIVER=database`, `CACHE_STORE=database`, `QUEUE_
   centrale elle ne verrait jamais les fichiers d'une organisation. Un téléchargement passera par une route tenant.
   L'URL publique du disque `public` (lien `public/storage`) n'est pas non plus servie par organisation : à traiter
   avec la première fonctionnalité qui publie des fichiers.
-- Les bases d'organisations créées avant cette évolution doivent recevoir les nouvelles tables :
-  `php artisan kintai:tenants:migrate`.
+- Déploiement d'une base existante, dans cet ordre : (1) déployer le code, (2) `php artisan kintai:tenants:migrate`
+  (crée `sessions`, `cache`, `cache_locks` dans chaque organisation), (3) seulement ensuite passer `SESSION_DRIVER`,
+  `CACHE_STORE` et `QUEUE_CONNECTION` à `database` dans `.env`. Si une organisation reste en retard, ses requêtes
+  répondent 503 (« mise à jour en cours », `Retry-After: 60`, avertissement dans les logs) au lieu d'une 500 ;
+  les autres organisations ne sont pas touchées (`SchemaEnRetard`, test `SchemaEnRetardTest`).
+- Garde au démarrage (`IsolationGuard`, appelée par `TenancyServiceProvider`) : en mode `saas`, l'application refuse de
+  démarrer si `CACHE_STORE` ou `SESSION_DRIVER` n'est pas `database` ; l'auto-hébergé (une organisation) tolère `file` et
+  `array`. Si la queue est en `database`, sa connexion, celle des lots et celle des échecs doivent être la connexion centrale.
+- Jobs : un job qui touche aux données d'une organisation implémente `App\Tenancy\RequiresTenant` ; l'envoyer hors
+  tenant lève une exception (garde de charge utile dans `TenancyServiceProvider`). Cela attrape aussi le piège de la
+  closure de `run()` qui renvoie le dispatch (voir plus haut).
 - Dette restante : les logs (`storage/logs`) sont communs à toutes les organisations (voir « Logs et CI »).
 - MySQL en production : l'utilisateur de la connexion centrale doit avoir le droit
   `CREATE DATABASE` (une base par organisation).
@@ -42,17 +51,17 @@ Les domaines centraux se règlent avec `KINTAI_CENTRAL_DOMAINS` (liste séparée
 
 Les utilisateurs (`users`, `password_reset_tokens`) vivent dans la base de chaque organisation
 (`database/migrations/tenant`). Connexion par e-mail ou code employé, 5 essais puis blocage de 60 s
-(clé : organisation + identifiant + IP). Pages en Livewire (`app/Livewire/Auth`), textes dans `lang/fr.json`.
+(clé : organisation + identifiant + IP), plus un plafond par organisation et par IP tous identifiants confondus
+contre le « password spraying » (20 échecs en 15 min par défaut ; `KINTAI_LOGIN_IP_MAX`, `KINTAI_LOGIN_IP_WINDOW`).
+Mots de passe : 12 caractères minimum, casse mixte et chiffre (`Password::defaults()` dans `AppServiceProvider`),
+contrôle des mots de passe compromis seulement en production. Le cookie « se souvenir de moi » est suffixé par
+l'organisation comme celui de session (`TenantSessionGuard`). Proxys de confiance : `KINTAI_TRUSTED_PROXIES`
+(IP/CIDR séparés par des virgules, ou `*`) ; aucun par défaut, donc `request()->ip()` est l'IP de la connexion.
+Pages en Livewire (`app/Livewire/Auth`), textes dans `lang/fr.json`.
 Le lien de réinitialisation envoyé par e-mail n'est jamais construit depuis l'en-tête Host (`ResetPassword::createUrlUsing`, `AppServiceProvider::baseUrlPublique()`) : domaine de l'organisation en SaaS, `APP_URL` en auto-hébergé. En auto-hébergé, `trustHosts` restreint aussi les hôtes à celui d'`APP_URL` (inactif en environnement local et en tests : `APP_ENV=production` et un `APP_URL` exact sont donc requis en production).
 
 ### Dette connue de l'authentification (à traiter, non codée)
 
-- Pas de plafond par IP seule : la clé de limitation inclut l'identifiant, donc un « password
-  spraying » (un mot de passe sur beaucoup de comptes) passe. Prévoir un second limiteur organisation + IP.
-- `trustProxies` n'est pas configuré : derrière un proxy, `request()->ip()` est l'IP du proxy
-  (limitation inefficace ou trop large).
-- `Password::defaults()` n'est pas utilisé : longueur minimale 8, aucun contrôle de mots de passe compromis.
-- Le cookie « se souvenir de moi » garde le nom commun (`remember_web_<hash>`), non lié à l'organisation.
 - Le throttle du mot de passe oublié se limite à celui du broker (60 s par adresse), sans plafond par IP.
 
 ## Layout, CSP, langues et assets

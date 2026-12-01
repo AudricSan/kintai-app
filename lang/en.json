@@ -27,6 +27,7 @@
     "validation.required": "The :attribute field is required.",
     "validation.email": "The :attribute field must be a valid email address.",
     "validation.min.string": "The :attribute field must be at least :min characters.",
+    "tenancy.updating": "This organization is being updated. Please try again in a few moments.",
     "validation.confirmed": "The :attribute confirmation does not match.",
     "validation.string": "The :attribute field must be a string.",
     "auth.attr.identifiant": "identifier",

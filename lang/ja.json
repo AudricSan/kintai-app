@@ -27,6 +27,7 @@
     "validation.required": ":attributeは必須です。",
     "validation.email": ":attributeは有効なメールアドレスで入力してください。",
     "validation.min.string": ":attributeは:min文字以上で入力してください。",
+    "tenancy.updating": "この組織は更新中です。しばらくしてからもう一度お試しください。",
     "validation.confirmed": ":attributeの確認が一致しません。",
     "validation.string": ":attributeは文字列で入力してください。",
     "auth.attr.identifiant": "ID",

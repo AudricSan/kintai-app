@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Tests\Feature\Tenancy\Fixtures\RecordTenantJob;
 
 /** Les jobs vivent dans la base centrale, portent leur organisation et s'exécutent dans son contexte. */
@@ -63,6 +64,38 @@ final class QueueTenancyTest extends TenancyTestCase
         });
         $this->assertNull(Cache::get('cle-job'));
         $this->assertFalse(Schema::hasTable('settings'));
+    }
+
+    /** Un job qui exige une organisation ne part pas sans tenant (il s'exécuterait sur la base centrale). */
+    public function test_tenant_job_dispatched_without_tenant_is_refused(): void
+    {
+        $central = (string) config('tenancy.database.central_connection');
+
+        try {
+            RecordTenantJob::dispatch();
+            $this->fail('Le dispatch hors tenant aurait dû échouer.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('exige une organisation', $e->getMessage());
+        }
+
+        $this->assertSame(0, DB::connection($central)->table('jobs')->count());
+    }
+
+    /** Le piège : la closure de run() renvoie le dispatch, qui part à sa destruction, après la fin du tenant. */
+    public function test_returning_the_dispatch_from_run_is_caught(): void
+    {
+        $alpha = $this->organisation('alpha');
+        $central = (string) config('tenancy.database.central_connection');
+
+        try {
+            $alpha->run(fn () => RecordTenantJob::dispatch());
+            // Le destructeur du dispatch renvoyé s'exécute ici, tenant terminé.
+            $this->fail('Le dispatch renvoyé par run() aurait dû échouer.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('exige une organisation', $e->getMessage());
+        }
+
+        $this->assertSame(0, DB::connection($central)->table('jobs')->count());
     }
 
     public function test_jobs_of_two_tenants_each_run_in_their_own_context(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Tenancy\Fixtures;
 
+use App\Tenancy\RequiresTenant;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /** Job de test : relève dans quel contexte il s'exécute et écrit dans la base et le cache courants. */
-final class RecordTenantJob implements ShouldQueue
+final class RecordTenantJob implements RequiresTenant, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
