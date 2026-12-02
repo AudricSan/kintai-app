@@ -3,6 +3,7 @@
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PlanningApiController;
 use App\Http\Controllers\PlanningController;
+use App\Livewire\Admin\Licence as AdminLicence;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
@@ -78,6 +79,11 @@ Route::middleware('auth')->group(function (): void {
     // Notifications : chacun ne voit et ne règle que les siennes (l'utilisateur est celui de la session).
     Route::livewire('/notifications', NotificationsIndex::class)->name('notifications.index');
     Route::livewire('/notifications/preferences', NotificationsPreferences::class)->name('notifications.preferences');
+
+    // Administration de l'installation : rôle global exigé par chaque composant, en plus de la permission de route.
+    Route::prefix('administration')->name('admin.')->group(function (): void {
+        Route::livewire('/licence', AdminLicence::class)->middleware('permission:admin.license')->name('license');
+    });
 
     Route::middleware('permission:roles.manage')->group(function (): void {
         Route::livewire('/roles', RolesIndex::class)->name('roles.index');
