@@ -210,6 +210,100 @@ Mêmes prérequis que le parcours du jalon 1 (deux organisations `alpha` et `bet
 Non rejoué à la main (comme celui du jalon 1) : les tests `ShiftScreensTest`, `ShiftWriterTest`,
 `ShiftTimeResolverTest`, `ShiftTypeTest` et `UserManagementTest` couvrent les mêmes cas.
 
+## Moteur de plugins (jalon 3)
+
+Le noyau n'a que le point d'extension. Marché, téléchargement et installation vivent dans un paquet séparé et
+optionnel (`kintai/bundle-manager`, dépôt `kintai-bundle-manager`) ; aucun code du noyau ne le référence
+(`NoyauSansGestionnaireTest`).
+
+### Contrat et manifeste
+
+- Contrat public versionné : `Kintai\Contract\` (`src/Contract/`, version `ContractVersion::COURANTE`). C'est tout ce que
+  connaît un bundle ou un gestionnaire ; le reste (`App\Plugins`) est interne. Classe `Bundle` : toutes les méthodes sont
+  optionnelles (`routes`, `vues`, `langues`, `migrations`, `permissions`, `navigation`, `widgets`, `ecouteurs`) ; les chemins
+  sont relatifs au dossier du bundle et ne peuvent pas en sortir.
+- `bundle.json` : `slug` (`^[a-z][a-z0-9-]{1,39}$`), `nom`, `version`, `noyau_min` (comparé à `config('kintai.version')`),
+  `auteur`, `confiance` (informatif), `classe` (FQCN), `autoload` (espace de noms => dossier), `contrat` (entier). Modèle :
+  `bundles-exemple/exemple/`.
+- Découverte : `config('kintai.plugins.dossiers')` (`KINTAI_BUNDLES_PATH`, défaut `storage/bundles`), un sous-dossier = un
+  bundle. Le premier dossier reçoit les installations du gestionnaire. `php artisan kintai:bundles:list` montre l'état de chacun.
+
+### Chargement : global au démarrage, par organisation à la requête
+
+- Au démarrage (`PluginServiceProvider`, `BundleLoader`) : manifeste, compatibilité, confiance, autoload, instanciation,
+  validation des déclarations, puis enregistrement (routes, vues, langues, permissions, écouteurs). Chaque phase est isolée :
+  JSON invalide, classe absente ou erreur de syntaxe, noyau trop ancien, chemin qui sort du bundle, permission mal
+  préfixée, route de menu ou vue de widget introuvable = bundle désactivé (`Etat`) et `Log::warning`, l'application démarre.
+- Par organisation : seul `BundleActivations` dit si un bundle est actif (table tenant `bundle_activations`, mémo par
+  organisation). Routes (`/extensions/<slug>`, noms `bundle.<slug>.*`, middlewares `web`, `auth`, `bundle:<slug>`) : 404 là où
+  le bundle est inactif. Menu et widgets (`BundleSurface`), écouteurs et permissions suivent le même état. Une ligne
+  active dont le bundle n'est plus installé (ou incompatible, ou en erreur) est ignorée avec un avertissement : la page répond.
+- Activer / désactiver : `kintai:bundles:activate <bundle> <organisation>`, `kintai:bundles:deactivate ...` (écran
+  d'administration au jalon 6). Désactiver garde les tables, les lignes et les clés de rôles ; réactiver restaure tout.
+
+### Confiance (auto-hébergé / SaaS)
+
+- Le niveau est décidé par le serveur : `officiel` (slug dans `KINTAI_PLUGINS_OFFICIELS`), `valide`
+  (`KINTAI_PLUGINS_VALIDES`), sinon `tiers`. Le champ `confiance` du manifeste n'est jamais cru.
+- Auto-hébergé : tout bundle présent est chargé (PHP complet, sous la responsabilité de l'administrateur). Mode `saas` :
+  seuls les officiels et validés sont chargés, et le refus a lieu avant tout chargement du code du bundle (test :
+  `class_exists(..., false)` reste faux). La liste blanche est par slug, pas par empreinte du code : la signature des
+  archives sera du ressort du gestionnaire et de la mise à jour (jalon 6).
+
+### Permissions, migrations, extensions
+
+- `PermissionCatalog::etendre()` : catégorie = slug (tirets en `_`) ou `<slug>_...`, jamais une catégorie du noyau ni d'un
+  autre bundle. `all()`, `exists()`, `categories()` (formulaire de rôles) = noyau + bundles actifs de l'organisation courante.
+  `Role::permissions()` et les droits calculés ignorent les clés d'un bundle inactif (elles restent en base). À l'activation,
+  le rôle `owner` reçoit les clés du bundle (sinon il ne pourrait ni les utiliser ni les déléguer) ; les autres rôles se
+  règlent dans l'écran des rôles. Les libellés viennent du `lang/` du bundle (`permissions.category.<categorie>`).
+- Migrations : un dossier déclaré, chaque fichier nommé `AAAA_MM_JJ_HHMMSS_<slug_avec_underscores>_...php` (les noms de
+  migration sont des clés globales). L'activation migre d'abord le bundle (un échec n'active rien) ; `kintai:tenants:migrate`
+  migre le noyau puis les bundles actifs de chaque organisation, un échec de bundle apparaît en ÉCHEC sans bloquer les autres.
+- Écouteurs : enregistrés globalement, n'exécutent le bundle que si celui-ci est actif sur l'organisation courante. Une
+  exception d'un écouteur remonte comme pour tout écouteur Laravel.
+- Limites connues : pas de `route:cache` (les routes des bundles s'ajoutent au démarrage) ; un nom de migration qui se
+  recoupe entre deux slugs dont l'un préfixe l'autre (`ab` et `ab-cd`) reste possible ; pas d'écran d'administration ;
+  pas de désinstallation des tables d'un bundle ; le chargeur ne décharge jamais un bundle (redémarrer l'application).
+
+### Écrire un bundle
+
+Partir de `bundles-exemple/exemple/` : copier le dossier, changer le slug partout (manifeste, espace de noms, préfixe des
+migrations, catégorie de permissions, clés de langue), le poser dans le dossier des bundles, puis
+`php artisan kintai:bundles:activate <slug> <organisation>`. Les vues du bundle suivent les règles du noyau (pas de
+`style=`, pas de gestionnaire inline, CSP à nonce) ; les langues fr/en/ja doivent avoir les mêmes clés.
+
+### Gestionnaire de bundles (paquet optionnel) : lien local de développement
+
+Ne rien committer dans `composer.json` de l'application (la CI n'a pas le dossier voisin). En local :
+
+```bash
+composer config repositories.kintai-bundle-manager path ../kintai-bundle-manager
+composer require --dev kintai/bundle-manager:@dev
+# ... essais ...
+git checkout composer.json composer.lock && composer install   # retirer le lien
+```
+
+Le paquet est découvert automatiquement : `kintai:bundles:market`, `kintai:bundles:install {bundle}` (registre) ou
+`--fichier=archive.zip [--sha256=...]`, `kintai:bundles:remove {bundle}`. Il refuse les archives dont l'empreinte, les
+chemins (zip-slip, liens symboliques), la taille, le manifeste ou le filtre de confiance du noyau ne passent pas, y compris en SaaS.
+Ses tests : `cd ../kintai-bundle-manager && ../Kintai-app/vendor/bin/phpunit` (autoload de l'application via `KINTAI_APP_PATH`).
+
+### Parcours manuel du jalon 3
+
+Deux organisations `alpha` et `beta` (voir le parcours du jalon 1), un owner dans chacune :
+
+1. `KINTAI_BUNDLES_PATH=bundles-exemple php artisan kintai:bundles:list` : `exemple` est chargé, actif nulle part.
+2. `php artisan kintai:bundles:activate exemple alpha` (en SaaS, ajouter `exemple` à `KINTAI_PLUGINS_OFFICIELS`).
+3. Owner d'alpha : l'entrée « Carnet de notes » apparaît dans le menu, `/extensions/exemple` répond, le widget est sur l'accueil,
+   la page des rôles propose la catégorie « Carnet de notes ». Chaque connexion d'alpha ajoute une note.
+4. Owner de beta : ni menu, ni widget, `/extensions/exemple` répond 404, aucune table `exemple_notes`.
+5. `php artisan kintai:bundles:deactivate exemple alpha` : tout disparaît, les notes restent ; renommer le dossier du bundle :
+   l'application répond toujours, un avertissement est journalisé.
+
+Non rejoué à la main : `BundleRoutesTest`, `BundleSurfaceTest`, `BundleListenersTest`, `BundleMigrationsTest`,
+`BundlePermissionsTest`, `BundleLoaderTest` et `ActivationTest` couvrent les mêmes cas.
+
 ## Logs et CI
 
 - Dette « logs partagés » : le fichier de logs est commun à toutes les organisations. `ResolveOrganization` ajoute
