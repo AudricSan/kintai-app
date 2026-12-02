@@ -4,6 +4,9 @@ includes:
 parameters:
     # Niveau 6, sans baseline : toute erreur doit être corrigée.
     level: 6
+    # Bundle de test non autoloadé par Composer : PHPStan doit le connaître pour les tests qui le chargent.
+    scanDirectories:
+        - tests/fixtures/bundles
     paths:
         - app
         - src
