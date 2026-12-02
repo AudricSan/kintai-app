@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Middleware\ContentSecurityPolicy;
+use App\Http\Middleware\EspaceCentral;
 use App\Http\Middleware\RequireBundle;
 use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\ResolveOrganization;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\SuperAdminConnecte;
 use App\Http\Middleware\TrustProxies;
 use App\Tenancy\SchemaEnRetard;
 use Illuminate\Database\QueryException;
@@ -26,6 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'organization' => ResolveOrganization::class,
             'permission' => RequirePermission::class,
             'bundle' => RequireBundle::class,
+            'central' => EspaceCentral::class,
+            'super-admin' => SuperAdminConnecte::class,
         ]);
 
         // Proxys de confiance : configurables (KINTAI_TRUSTED_PROXIES), aucun par défaut.
