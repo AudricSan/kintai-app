@@ -3,6 +3,7 @@
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PlanningApiController;
 use App\Http\Controllers\PlanningController;
+use App\Livewire\Admin\Bundles as AdminBundles;
 use App\Livewire\Admin\Licence as AdminLicence;
 use App\Livewire\Admin\MisesAJour as AdminMisesAJour;
 use App\Livewire\Auth\ForgotPassword;
@@ -83,6 +84,7 @@ Route::middleware('auth')->group(function (): void {
 
     // Administration de l'installation : rôle global exigé par chaque composant, en plus de la permission de route.
     Route::prefix('administration')->name('admin.')->group(function (): void {
+        Route::livewire('/bundles', AdminBundles::class)->middleware('permission:admin.bundles')->name('bundles');
         Route::livewire('/licence', AdminLicence::class)->middleware('permission:admin.license')->name('license');
         Route::livewire('/mises-a-jour', AdminMisesAJour::class)->middleware('permission:admin.updates')->name('updates');
     });

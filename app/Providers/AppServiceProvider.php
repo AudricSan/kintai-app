@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Admin\RegistreActionsBundles;
 use App\Auth\PermissionCatalog;
 use App\Auth\Permissions;
 use App\Auth\TenantSessionGuard;
@@ -31,6 +32,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password as PasswordRule;
+use Kintai\Contract\Administration\ActionsAdminBundles;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -45,6 +47,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Droits calculés une fois par requête (jamais dans le cache applicatif).
         $this->app->scoped(Permissions::class);
+
+        // Point d'extension de l'écran des bundles : un gestionnaire optionnel y ajoute ses boutons (marché, installation).
+        $this->app->singleton(ActionsAdminBundles::class, RegistreActionsBundles::class);
 
         // Mises à jour : exécuteur de commandes, maintenance, sauvegarde selon le pilote, vérification de signature.
         // Le code n'est remplacé que par la commande planifiée (jamais dans une requête web).
