@@ -266,6 +266,12 @@ optionnel (`kintai/bundle-manager`, dépôt `kintai-bundle-manager`) ; aucun cod
   recoupe entre deux slugs dont l'un préfixe l'autre (`ab` et `ab-cd`) reste possible ; pas d'écran d'administration ;
   pas de désinstallation des tables d'un bundle ; le chargeur ne décharge jamais un bundle (redémarrer l'application).
 
+### Surface utilisable par un bundle
+
+Au-delà du contrat `Kintai\Contract`, le bundle d'exemple ne s'appuie que sur : le gabarit `layouts.app`, l'alias de middleware
+`permission:<cle>`, les clés de permission du noyau (`stores.view`...), la table `users` (colonne `nom`) et les helpers Laravel.
+Tout le reste (`App\...`) est interne et peut changer sans préavis ; un test interdit `use App\` dans `bundles-exemple/`.
+
 ### Écrire un bundle
 
 Partir de `bundles-exemple/exemple/` : copier le dossier, changer le slug partout (manifeste, espace de noms, préfixe des
@@ -293,7 +299,8 @@ Ses tests : `cd ../kintai-bundle-manager && ../Kintai-app/vendor/bin/phpunit` (a
 
 Deux organisations `alpha` et `beta` (voir le parcours du jalon 1), un owner dans chacune :
 
-1. `KINTAI_BUNDLES_PATH=bundles-exemple php artisan kintai:bundles:list` : `exemple` est chargé, actif nulle part.
+1. Dans `.env` : `KINTAI_BUNDLES_PATH=bundles-exemple` (un chemin relatif se lit depuis la racine de l'application ; le serveur web
+   et les commandes artisan doivent voir la même valeur), puis `php artisan kintai:bundles:list` : `exemple` est chargé, actif nulle part.
 2. `php artisan kintai:bundles:activate exemple alpha` (en SaaS, ajouter `exemple` à `KINTAI_PLUGINS_OFFICIELS`).
 3. Owner d'alpha : l'entrée « Carnet de notes » apparaît dans le menu, `/extensions/exemple` répond, le widget est sur l'accueil,
    la page des rôles propose la catégorie « Carnet de notes ». Chaque connexion d'alpha ajoute une note.

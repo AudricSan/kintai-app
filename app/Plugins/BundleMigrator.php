@@ -19,6 +19,7 @@ final class BundleMigrator
     public function __construct(
         private readonly BundleLoader $chargeur,
         private readonly BundleActivations $activations,
+        private readonly DroitsProprietaire $droits,
     ) {}
 
     /** Migre le bundle donné (sans effet s'il ne déclare pas de migrations). @throws RuntimeException en cas d'échec */
@@ -49,6 +50,8 @@ final class BundleMigrator
 
         foreach ($this->activations->actifs() as $slug) {
             $this->migrerBundle($slug);
+            // Une mise à jour du bundle a pu ajouter des clés de permission : le propriétaire doit les détenir.
+            $this->droits->accorderAuProprietaire($slug);
         }
     }
 

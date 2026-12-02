@@ -26,6 +26,13 @@ final class NoyauSansGestionnaireTest extends TestCase
         }
     }
 
+    public function test_le_bundle_d_exemple_n_importe_rien_de_l_application(): void
+    {
+        foreach (Finder::create()->files()->name('*.php')->in(base_path('bundles-exemple')) as $fichier) {
+            $this->assertDoesNotMatchRegularExpression('/^use App\\\\/m', $fichier->getContents(), $fichier->getPathname());
+        }
+    }
+
     public function test_composer_json_ne_requiert_pas_le_gestionnaire_en_dur(): void
     {
         $composer = (array) json_decode((string) file_get_contents(base_path('composer.json')), true);

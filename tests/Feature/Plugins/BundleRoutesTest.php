@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Plugins;
 
+use App\Http\Middleware\RequireBundle;
 use App\Http\Middleware\ResolveOrganization;
 use App\Models\Organization;
 use App\Models\User;
 use App\Plugins\BundleActivator;
 use App\Plugins\BundleLoader;
 use App\Plugins\Etat;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Routing\Router;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -116,6 +118,34 @@ final class BundleRoutesTest extends TenancyTestCase
 
         $this->assertSame(1, $trouvees);
         $this->assertTrue($router->has('bundle.exemple.index'));
+    }
+
+    /** Les autres tests neutralisent ResolveOrganization : on vérifie ici l'ordre réel des middlewares en production. */
+    public function test_l_organisation_est_resolue_avant_l_authentification_et_le_controle_du_bundle(): void
+    {
+        $this->chargerExemple();
+        $router = $this->app->make(Router::class);
+        $route = $router->getRoutes()->getByName('bundle.exemple.index');
+        $this->assertNotNull($route);
+
+        $middlewares = array_map(
+            fn (mixed $m): string => is_string($m) ? $m : $m::class,
+            $router->gatherRouteMiddleware($route),
+        );
+        $position = function (string $debut) use ($middlewares): int {
+            foreach ($middlewares as $i => $m) {
+                if (str_starts_with($m, $debut)) {
+                    return $i;
+                }
+            }
+
+            $this->fail("Middleware {$debut} absent : ".implode(', ', $middlewares));
+        };
+
+        $organisation = $position(ResolveOrganization::class);
+        $this->assertLessThan($position(RequireBundle::class), $organisation);
+        $this->assertLessThan($position(Authenticate::class), $organisation);
+        $this->assertLessThan($position(RequireBundle::class), $position(Authenticate::class));
     }
 
     public function test_un_chemin_hors_du_bundle_met_le_bundle_en_erreur(): void

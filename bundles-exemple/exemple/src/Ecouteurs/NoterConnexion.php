@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kintai\Bundles\Exemple\Ecouteurs;
 
-use App\Models\User;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +12,8 @@ final class NoterConnexion
 {
     public function handle(Login $evenement): void
     {
-        $nom = $evenement->user instanceof User ? $evenement->user->nom : 'inconnu';
+        // Pas de dépendance au modèle de l'application : le contrat ne la garantit pas.
+        $nom = data_get($evenement->user, 'nom', 'inconnu');
 
         DB::table('exemple_notes')->insert([
             'texte' => 'Connexion de '.$nom,

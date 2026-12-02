@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Plugins;
 
 use App\Models\Organization;
+use App\Models\Role;
 use App\Models\User;
 use App\Plugins\BundleActivator;
 use App\Plugins\BundleLoader;
@@ -92,6 +93,19 @@ final class BundleMigrationsTest extends TenancyTestCase
 
         $this->assertTrue($this->aLaTable($this->alpha, 'exemple_notes'));
         $this->assertFalse($this->aLaTable($this->beta, 'exemple_notes'));
+    }
+
+    public function test_kintai_tenants_migrate_donne_au_proprietaire_les_cles_ajoutees_par_une_mise_a_jour(): void
+    {
+        $this->chargerExemple();
+        $this->app->make(BundleActivator::class)->activer($this->alpha, 'exemple');
+
+        // Comme si la version précédente du bundle n'avait pas la clé « manage ».
+        $this->alpha->run(fn () => DB::table('role_permissions')->where('cle', 'exemple.manage')->delete());
+
+        $this->artisan('kintai:tenants:migrate')->assertExitCode(0);
+
+        $this->alpha->run(fn () => $this->assertContains('exemple.manage', Role::owner()->permissions()));
     }
 
     public function test_un_echec_de_migration_de_bundle_est_visible_et_ne_bloque_ni_le_noyau_ni_les_autres(): void

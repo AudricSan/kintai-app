@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Plugins;
 
+use App\Http\Middleware\ResolveOrganization;
 use App\Models\Organization;
+use App\Models\User;
 use App\Plugins\BundleActivations;
 use App\Plugins\BundleActivator;
 use App\Plugins\BundleIndisponible;
+use App\Plugins\BundleLoader;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Tests\Concerns\ChargeBundles;
+use Tests\Concerns\GereRoles;
 use Tests\Feature\Tenancy\TenancyTestCase;
 
 final class ActivationTest extends TenancyTestCase
 {
     use ChargeBundles;
+    use GereRoles;
 
     private Organization $alpha;
 
@@ -85,19 +90,28 @@ final class ActivationTest extends TenancyTestCase
         $this->app->make(BundleActivator::class)->activer($this->alpha, 'fantome');
     }
 
-    public function test_une_ligne_active_d_un_bundle_non_installe_est_ignoree_avec_avertissement(): void
+    /** Revue ciblée n°3 : activé en base mais non installé ou incompatible, l'accueil connecté répond et un avertissement est journalisé. */
+    public function test_une_ligne_active_d_un_bundle_non_installe_ou_incompatible_est_ignoree_avec_avertissement(): void
     {
-        $this->alpha->run(fn () => DB::table('bundle_activations')->insert([
-            'slug' => 'disparu', 'actif' => true, 'version' => '1.0.0', 'created_at' => now(), 'updated_at' => now(),
-        ]));
+        $this->autoriser('futur');
+        $this->app->make(BundleLoader::class)->chargerUn($this->creerBundle('futur', ['noyau_min' => '99.0.0']));
+        $this->alpha->run(function (): void {
+            foreach (['disparu', 'futur', 'exemple'] as $slug) {
+                DB::table('bundle_activations')->insert(['slug' => $slug, 'actif' => true, 'version' => '1.0.0', 'created_at' => now(), 'updated_at' => now()]);
+            }
+        });
+        $this->withoutMiddleware(ResolveOrganization::class);
+        tenancy()->initialize($this->alpha);
+        $proprietaire = $this->donnerRole(User::factory()->create(), 'owner');
         $journal = Log::spy();
 
-        $this->assertSame([], $this->actifs($this->alpha));
-        $journal->shouldHaveReceived('warning')->once();
+        // « exemple » est installé et chargé : lui seul reste actif ; les deux autres sont ignorés.
+        $this->actingAs($proprietaire)->get('http://alpha.example.test/')->assertOk();
 
-        // L'application répond toujours sur cette organisation.
-        $this->get('http://alpha.example.test/up')->assertOk();
-        $this->get('http://alpha.example.test/connexion')->assertOk();
+        $journal->shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, 'disparu'))->once();
+        $journal->shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, 'futur'))->once();
+        tenancy()->end();
+        $this->assertSame(['exemple'], $this->actifs($this->alpha));
     }
 
     public function test_les_commandes_activent_et_listent(): void

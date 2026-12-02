@@ -86,10 +86,11 @@ return [
     */
 
     'plugins' => [
-        'dossiers' => array_values(array_filter(array_map(
-            'trim',
-            preg_split('/[;,]/', (string) env('KINTAI_BUNDLES_PATH', storage_path('bundles'))) ?: [],
-        ))),
+        // Un chemin relatif se lit depuis la racine de l'application (jamais depuis le dossier de travail du serveur).
+        'dossiers' => array_values(array_map(
+            fn (string $chemin): string => preg_match('#^([A-Za-z]:|[/\\\\])#', $chemin) === 1 ? $chemin : base_path($chemin),
+            array_filter(array_map('trim', preg_split('/[;,]/', (string) env('KINTAI_BUNDLES_PATH', storage_path('bundles'))) ?: [])),
+        )),
         'officiels' => array_values(array_filter(array_map('trim', explode(',', (string) env('KINTAI_PLUGINS_OFFICIELS', ''))))),
         'valides' => array_values(array_filter(array_map('trim', explode(',', (string) env('KINTAI_PLUGINS_VALIDES', ''))))),
     ],
