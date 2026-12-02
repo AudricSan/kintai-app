@@ -52,6 +52,7 @@
             "@php artisan dev"
         ],
         "check-lang": "@php artisan lang:check",
+        "test:front": "npm test",
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan lang:check",
