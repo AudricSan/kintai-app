@@ -300,6 +300,16 @@
     margin-top: var(--space-3);
 }
 
+/* Texte réservé aux lecteurs d'écran */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 /* Calendrier mensuel (rendu serveur) */
 .mois {
     width: 100%;

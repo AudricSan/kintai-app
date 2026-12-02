@@ -235,5 +235,10 @@
     "planning.error_session": "Your session has expired. Reload the page.",
     "planning.error_forbidden": "You are not allowed to do this.",
     "planning.error_generic": "The operation failed.",
-    "planning.needs_script": "The interactive schedule needs JavaScript. The shift list remains available without it."
+    "planning.needs_script": "The interactive schedule needs JavaScript. The shift list remains available without it.",
+    "planning.tabs_label": "Schedule views",
+    "planning.tab_grid": "Grid",
+    "planning.month_caption": "Calendar for :mois, store :magasin",
+    "planning.day_open": "Open :jour",
+    "planning.more": ":n more"
 }

@@ -235,5 +235,10 @@
     "planning.error_session": "Votre session a expiré. Rechargez la page.",
     "planning.error_forbidden": "Vous n'avez pas le droit d'effectuer cette action.",
     "planning.error_generic": "L'opération a échoué.",
-    "planning.needs_script": "Le planning interactif demande JavaScript. La liste des shifts reste disponible sans."
+    "planning.needs_script": "Le planning interactif demande JavaScript. La liste des shifts reste disponible sans.",
+    "planning.tabs_label": "Vues du planning",
+    "planning.tab_grid": "Grille",
+    "planning.month_caption": "Calendrier de :mois, magasin :magasin",
+    "planning.day_open": "Ouvrir le :jour",
+    "planning.more": ":n de plus"
 }

@@ -55,6 +55,15 @@ new MutationObserver(() => appliquerCouleurs(document)).observe(document.documen
     subtree: true,
 });
 
+// Filtres instantanés (sans bouton « Filtrer ») : un formulaire marqué data-auto-submit se soumet à chaque changement.
+document.addEventListener('change', (evenement) => {
+    const formulaire = evenement.target instanceof Element ? evenement.target.closest('form[data-auto-submit]') : null;
+
+    if (formulaire instanceof HTMLFormElement) {
+        formulaire.requestSubmit();
+    }
+});
+
 // Grille de planning (îlot Vue) : le code n'est chargé que sur la page qui la porte.
 const racinePlanning = document.querySelector('[data-planning]');
 

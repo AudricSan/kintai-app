@@ -47,6 +47,7 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/shifts/{shift}', ShiftsForm::class)->middleware('permission:shifts.update')->name('shifts.edit');
 
     Route::get('/planning', [PlanningController::class, 'index'])->middleware('permission:shifts.view')->name('planning.index');
+    Route::get('/planning/mois', [PlanningController::class, 'mois'])->middleware('permission:shifts.view')->name('planning.month');
 
     // API interne de la grille de planning : session + CSRF, JSON. Le writer réautorise par magasin.
     Route::prefix('planning/api')->name('planning.api.')->group(function (): void {

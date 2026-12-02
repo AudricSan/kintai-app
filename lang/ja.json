@@ -235,5 +235,10 @@
     "planning.error_session": "セッションの有効期限が切れました。ページを再読み込みしてください。",
     "planning.error_forbidden": "この操作を行う権限がありません。",
     "planning.error_generic": "操作に失敗しました。",
-    "planning.needs_script": "インタラクティブなシフト表にはJavaScriptが必要です。シフト一覧はJavaScriptなしでも利用できます。"
+    "planning.needs_script": "インタラクティブなシフト表にはJavaScriptが必要です。シフト一覧はJavaScriptなしでも利用できます。",
+    "planning.tabs_label": "シフト表の表示",
+    "planning.tab_grid": "グリッド",
+    "planning.month_caption": ":mois のカレンダー（店舗：:magasin）",
+    "planning.day_open": ":jour を開く",
+    "planning.more": "ほか :n 件"
 }
