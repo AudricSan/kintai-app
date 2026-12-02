@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Tenancy;
 
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 final class MigrateTenantsCommandTest extends TenancyTestCase
@@ -24,13 +23,8 @@ final class MigrateTenantsCommandTest extends TenancyTestCase
 
         // Beta : schéma remis à zéro, la migration a du travail à faire.
         $b->run(function (): void {
-            Schema::dropIfExists('settings');
-            Schema::dropIfExists('sessions');
-            Schema::dropIfExists('cache');
-            Schema::dropIfExists('cache_locks');
-            Schema::dropIfExists('password_reset_tokens');
-            Schema::dropIfExists('users');
-            DB::table('migrations')->delete();
+            // Schéma remis à zéro : toutes les tables, y compris celles des jalons suivants.
+            Schema::dropAllTables();
         });
 
         try {

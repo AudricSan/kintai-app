@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Database\Factories\StoreFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/**
+ * Magasin d'une organisation (table dans la base du tenant).
+ *
+ * @property int $id
+ * @property string $nom
+ * @property string $code
+ * @property string $fuseau Identifiant IANA
+ * @property string $devise
+ * @property int $semaine_debut 1 (lundi) à 7 (dimanche)
+ * @property bool $actif
+ */
+#[Fillable(['nom', 'code', 'fuseau', 'devise', 'semaine_debut', 'actif'])]
+class Store extends Model
+{
+    /** @use HasFactory<StoreFactory> */
+    use HasFactory, SoftDeletes;
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['actif' => 'boolean', 'semaine_debut' => 'integer'];
+    }
+
+    /** @return BelongsToMany<User, $this> */
+    public function utilisateurs(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'store_user')
+            ->withPivot(['code_employe_magasin', 'actif']);
+    }
+
+    /** Vrai si le magasin porte des shifts à venir (la suppression est alors refusée). Branché sur les shifts en Task 5. */
+    public function aDesShiftsFuturs(): bool
+    {
+        return false;
+    }
+}
