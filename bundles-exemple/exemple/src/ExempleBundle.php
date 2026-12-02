@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Kintai\Bundles\Exemple;
 
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\DB;
+use Kintai\Bundles\Exemple\Ecouteurs\NoterConnexion;
 use Kintai\Contract\Bundle;
 use Kintai\Contract\Navigation;
 use Kintai\Contract\Widget;
@@ -26,6 +29,17 @@ final class ExempleBundle extends Bundle
         return 'lang';
     }
 
+    public function migrations(): string
+    {
+        return 'database/migrations';
+    }
+
+    /** @return array<string, list<string>> */
+    public function ecouteurs(): array
+    {
+        return [Login::class => [NoterConnexion::class]];
+    }
+
     /** @return array<string, list<string>> */
     public function permissions(): array
     {
@@ -41,6 +55,6 @@ final class ExempleBundle extends Bundle
     /** @return list<Widget> */
     public function widgets(): array
     {
-        return [new Widget('resume', 'widgets.resume', 'exemple.view', 10)];
+        return [new Widget('resume', 'widgets.resume', 'exemple.view', 10, fn (): array => ['total' => DB::table('exemple_notes')->count()])];
     }
 }

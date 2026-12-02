@@ -2,5 +2,7 @@
     "exemple.title": "ノート",
     "permissions.category.exemple": "ノート",
     "exemple.widget": "サンプルバンドルのウィジェット：有効にした組織でのみ表示されます。",
+    "exemple.empty": "ノートはありません。",
+    "exemple.total": "ノート：:n件",
     "exemple.intro": "サンプルバンドルが提供するページです。有効にした組織でのみ表示されます。"
 }

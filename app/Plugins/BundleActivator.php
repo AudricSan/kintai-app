@@ -16,6 +16,7 @@ final class BundleActivator
     public function __construct(
         private readonly BundleLoader $chargeur,
         private readonly BundleActivations $activations,
+        private readonly BundleMigrator $migrateur,
     ) {}
 
     /** @throws BundleIndisponible si le bundle n'est pas chargé sur ce serveur */
@@ -24,6 +25,9 @@ final class BundleActivator
         $charge = $this->chargeur->charge($slug) ?? throw $this->indisponible($slug);
 
         $organisation->run(function () use ($charge, $slug): void {
+            // D'abord le schéma : un échec ici n'active rien.
+            $this->migrateur->migrerBundle($slug);
+
             $maintenant = now();
 
             DB::table('bundle_activations')->updateOrInsert(

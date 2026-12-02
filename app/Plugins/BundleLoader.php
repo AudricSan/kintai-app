@@ -139,7 +139,7 @@ final class BundleLoader
     /**
      * Lit et valide toutes les déclarations du bundle AVANT d'en enregistrer une : pas de demi-bundle.
      *
-     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>}
+     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string}
      */
     private function collecter(Manifest $manifest, Bundle $bundle, string $racine): array
     {
@@ -182,7 +182,14 @@ final class BundleLoader
             }
         }
 
+        $migrations = $this->resoudre($racine, $bundle->migrations(), false, 'migrations');
+
+        if ($migrations !== null) {
+            BundleMigrator::verifierNoms($manifest->slug, $migrations);
+        }
+
         return [
+            'migrations' => $migrations,
             'ecouteurs' => $ecouteurs,
             'navigation' => $navigation,
             'widgets' => $widgets,
@@ -239,7 +246,7 @@ final class BundleLoader
      * Enregistre ce que le bundle déclare. Global : l'état par organisation est vérifié à chaque usage
      * (middleware `bundle:`, BundleActivations), pas ici.
      *
-     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>}  $declarations
+     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string}  $declarations
      */
     private function enregistrer(Manifest $manifest, array $declarations): void
     {
