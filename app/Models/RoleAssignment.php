@@ -35,13 +35,14 @@ class RoleAssignment extends Model
         return $attribution;
     }
 
-    /** Nombre d'utilisateurs, autres que celui-ci, qui détiennent le rôle owner sur toute l'organisation. */
+    /** Nombre d'utilisateurs actifs, autres que celui-ci, qui détiennent le rôle owner sur toute l'organisation. */
     public static function autresProprietaires(User $user): int
     {
         return self::query()
             ->where('role_id', Role::owner()->id)
             ->whereNull('store_id')
             ->where('user_id', '!=', $user->id)
+            ->whereIn('user_id', User::query()->actifs()->select('id'))
             ->distinct()
             ->count('user_id');
     }

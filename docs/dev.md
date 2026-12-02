@@ -138,6 +138,11 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
 - Attribuer ou retirer un rôle passe par `App\Services\RoleAssigner` : pas d'escalade (il faut détenir toutes les
   permissions du rôle dans le périmètre visé, donc un manager ne se donne pas `owner`) et le dernier propriétaire
   global garde son rôle (`ActionRefusee`).
+- Utilisateurs : l'acteur voit et modifie ceux de ses magasins (`UserAccess::peutGerer`), à condition de détenir toutes
+  les permissions de chaque rôle de la cible (un manager ne modifie pas un owner : changer l'e-mail d'un compte, c'est
+  le prendre). Le mot de passe n'est jamais saisi : un lien de réinitialisation part à la création. Désactiver
+  (`UserDeactivator`) refuse le dernier propriétaire actif et, via `UserHasUpcomingShifts`, un utilisateur avec shifts
+  à venir ; les sessions ouvertes sont fermées et la connexion refusée (même message qu'un mauvais mot de passe).
 - Premier utilisateur d'une organisation : aucune procédure de création d'organisation ne crée encore d'utilisateur ;
   appeler `RoleAssignment::grantOwner($user)` dans le contexte de l'organisation.
 

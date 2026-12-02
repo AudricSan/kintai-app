@@ -8,6 +8,8 @@ use App\Livewire\Roles\Form as RolesForm;
 use App\Livewire\Roles\Index as RolesIndex;
 use App\Livewire\Stores\Form as StoresForm;
 use App\Livewire\Stores\Index as StoresIndex;
+use App\Livewire\Users\Form as UsersForm;
+use App\Livewire\Users\Index as UsersIndex;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
@@ -24,6 +26,10 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/magasins', StoresIndex::class)->middleware('permission:stores.view')->name('stores.index');
     Route::livewire('/magasins/creer', StoresForm::class)->middleware('permission:stores.create')->name('stores.create');
     Route::livewire('/magasins/{store}', StoresForm::class)->middleware('permission:stores.update')->name('stores.edit');
+
+    Route::livewire('/utilisateurs', UsersIndex::class)->middleware('permission:users.view')->name('users.index');
+    Route::livewire('/utilisateurs/creer', UsersForm::class)->middleware('permission:users.create')->name('users.create');
+    Route::livewire('/utilisateurs/{user}', UsersForm::class)->middleware('permission:users.update')->name('users.edit');
 
     Route::middleware('permission:roles.manage')->group(function (): void {
         Route::livewire('/roles', RolesIndex::class)->name('roles.index');
