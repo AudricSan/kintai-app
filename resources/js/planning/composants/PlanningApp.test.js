@@ -145,6 +145,18 @@ describe('grille de planning (composant)', () => {
         expect(corps[1]).toMatchObject({ date: '2027-03-29', heure_debut: '09:00', heure_fin: '16:45' });
     });
 
+    it('après un déplacement au clavier vers une autre colonne, le bloc déplacé garde le focus', async () => {
+        await monter((url, options) => (options.method === 'PATCH' ? reponse(200, { shift: { ...shiftJour, date: '2027-03-30', fin_date: '2027-03-30' } }) : null));
+
+        blocDe('Ana').focus();
+        touche(blocDe('Ana'), 'ArrowRight');
+        await attendre();
+
+        const colonnes = [...conteneur.querySelectorAll('.grille__colonne')];
+        expect(colonnes[1].contains(blocDe('Ana'))).toBe(true);
+        expect(document.activeElement).toBe(blocDe('Ana'));
+    });
+
     it('sans droit de modification, le clavier ne déplace rien', async () => {
         await monter(() => null, { creer: false, modifier: false, supprimer: false });
 
@@ -277,6 +289,33 @@ describe('grille de planning (composant)', () => {
 
             expect(ecritures()).toHaveLength(0);
             expect(conteneur.querySelector('dialog.dialogue[open]')).not.toBeNull();
+        });
+
+        it('un toucher annulé (défilement) ne laisse pas un état qui ouvrirait le mauvais shift au geste suivant', async () => {
+            await monter(() => null);
+            simulerMiseEnPage();
+
+            souris(blocDe('Ana'), 'pointerdown', 50, 380);
+            window.dispatchEvent(new Event('pointercancel'));
+            souris(blocDe('Bob'), 'pointerdown', 50, 20);
+            souris(window, 'pointerup', 50, 20);
+            await attendre();
+
+            const dialogue = conteneur.querySelector('dialog.dialogue[open]');
+            expect(dialogue.querySelector('#planning-employe').value).toBe('11');
+        });
+
+        it('la perte de focus de la fenêtre annule aussi le glisser', async () => {
+            await monter(() => null);
+            simulerMiseEnPage();
+
+            souris(blocDe('Ana'), 'pointerdown', 50, 380);
+            souris(window, 'pointermove', 250, 420);
+            window.dispatchEvent(new Event('blur'));
+            await attendre();
+
+            expect(conteneur.querySelector('.bloc--fantome')).toBeNull();
+            expect(ecritures()).toHaveLength(0);
         });
 
         it('Échap pendant un glisser annule sans rien envoyer', async () => {

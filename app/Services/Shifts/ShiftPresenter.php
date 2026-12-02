@@ -13,11 +13,12 @@ use App\Models\Shift;
 final class ShiftPresenter
 {
     /**
-     * Le shift doit avoir sa relation `store` chargée (fuseau).
+     * Le shift doit avoir sa relation `store` chargée (fuseau). Les notes ne sont exposées qu'à qui peut modifier
+     * le shift : la liste n'a jamais affiché les notes à un simple lecteur.
      *
      * @return array<string, mixed>
      */
-    public function toArray(Shift $shift): array
+    public function toArray(Shift $shift, bool $avecNotes = false): array
     {
         $debut = $shift->debutLocal();
         $fin = $shift->finLocal();
@@ -34,7 +35,7 @@ final class ShiftPresenter
             'fin' => $fin->format('H:i'),
             'pause_minutes' => $shift->pause_minutes,
             'duree_minutes' => $shift->duree_minutes,
-            'notes' => $shift->notes,
+            'notes' => $avecNotes ? $shift->notes : null,
         ];
     }
 }

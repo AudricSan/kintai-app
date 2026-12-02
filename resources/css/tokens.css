@@ -77,3 +77,25 @@
 :root[data-theme='light'] {
     color-scheme: light;
 }
+
+/*
+ * Impression : toujours la palette claire, même si le thème sombre est actif (les navigateurs n'impriment pas les
+ * fonds par défaut : un texte clair deviendrait invisible). Placé en dernier et avec la spécificité des thèmes sombres.
+ */
+@media print {
+    :root,
+    :root[data-theme='dark'],
+    :root:not([data-theme='light']) {
+        color-scheme: light;
+        --color-bg: #ffffff;
+        --color-surface: #ffffff;
+        --color-surface-alt: #eef0f4;
+        --color-text: #1b1f27;
+        --color-text-muted: #596273;
+        --color-border: #d5d9e0;
+        --color-primary: #1d4ed8;
+        --color-primary-contrast: #ffffff;
+        --color-danger: #b42318;
+        --color-focus: #1d4ed8;
+    }
+}

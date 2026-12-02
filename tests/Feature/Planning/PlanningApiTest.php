@@ -106,6 +106,7 @@ final class PlanningApiTest extends TenancyTestCase
             ->assertJsonPath('shifts.0.fin', '17:00')
             ->assertJsonPath('shifts.0.fin_date', '2027-03-29')
             ->assertJsonPath('shifts.0.employe', 'Employé A')
+            ->assertJsonPath('shifts.0.notes', 'à garder')
             ->assertJsonPath('droits.modifier', true)
             ->assertJsonPath('types.0.couleur', '#112233')
             ->assertJsonCount(1, 'employes')
@@ -238,7 +239,11 @@ final class PlanningApiTest extends TenancyTestCase
         $lecteur = $this->donnerRole(User::factory()->create(), 'employee', $this->a);
         $this->actingAs($lecteur);
 
-        $this->getJson(self::HOTE.'/planning/api/donnees?debut=2027-03-29&fin=2027-04-04')->assertOk()->assertJsonPath('droits.modifier', false);
+        $this->getJson(self::HOTE.'/planning/api/donnees?debut=2027-03-29&fin=2027-04-04')
+            ->assertOk()
+            ->assertJsonPath('droits.modifier', false)
+            // Les notes ne sont exposées qu'à qui peut modifier le shift.
+            ->assertJsonPath('shifts.0.notes', null);
         $this->postJson(self::HOTE.'/planning/api/shifts', $this->corps())->assertForbidden();
         $this->patchJson(self::HOTE.'/planning/api/shifts/'.$shift->id, ['heure_debut' => '10:00', 'heure_fin' => '18:00'])->assertForbidden();
         $this->deleteJson(self::HOTE.'/planning/api/shifts/'.$shift->id)->assertForbidden();

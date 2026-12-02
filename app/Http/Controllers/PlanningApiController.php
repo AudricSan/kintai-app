@@ -76,6 +76,8 @@ final class PlanningApiController extends Controller
             ->ordonnes()
             ->get();
 
+        $peutModifier = Permissions::allows($acteur, 'shifts.update', $store->id);
+
         return response()->json([
             'magasin' => [
                 'id' => $store->id,
@@ -94,10 +96,10 @@ final class PlanningApiController extends Controller
                 'heure_fin' => $t->heure_fin,
                 'pause_minutes' => $t->pause_minutes,
             ])->values(),
-            'shifts' => $shifts->map(fn (Shift $s): array => $this->presentateur->toArray($s))->values(),
+            'shifts' => $shifts->map(fn (Shift $s): array => $this->presentateur->toArray($s, $peutModifier))->values(),
             'droits' => [
                 'creer' => Permissions::allows($acteur, 'shifts.create', $store->id),
-                'modifier' => Permissions::allows($acteur, 'shifts.update', $store->id),
+                'modifier' => $peutModifier,
                 'supprimer' => Permissions::allows($acteur, 'shifts.delete', $store->id),
             ],
         ]);
@@ -124,7 +126,7 @@ final class PlanningApiController extends Controller
 
         $shift = $ecrivain->create($acteur, $donnees, $confirme);
 
-        return response()->json(['shift' => $this->presenter($shift)], 201);
+        return response()->json(['shift' => $this->presenter($acteur, $shift)], 201);
     }
 
     /**
@@ -174,7 +176,7 @@ final class PlanningApiController extends Controller
 
         $shift = $ecrivain->update($acteur, $actuel, $fusion, $confirme);
 
-        return response()->json(['shift' => $this->presenter($shift)]);
+        return response()->json(['shift' => $this->presenter($acteur, $shift)]);
     }
 
     public function supprimer(Request $request, int $id, ShiftWriter $ecrivain): JsonResponse
@@ -231,11 +233,11 @@ final class PlanningApiController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function presenter(Shift $shift): array
+    private function presenter(User $acteur, Shift $shift): array
     {
         $shift->load(['store', 'employe']);
 
-        return $this->presentateur->toArray($shift);
+        return $this->presentateur->toArray($shift, Permissions::allows($acteur, 'shifts.update', $shift->store_id));
     }
 
     private function acteur(Request $request): User

@@ -120,9 +120,21 @@ function rectanglesColonnes() {
     return props.colonnes.map((_, i) => elementsColonnes[i].getBoundingClientRect());
 }
 
+// Un glisser n'est jamais laissé en suspens : le toucher qui défile (pointercancel), la perte de focus de la fenêtre
+// ou un relâchement hors fenêtre l'annulent, sinon le prochain geste serait lu avec l'état de l'ancien.
+function ecouterFenetre() {
+    window.addEventListener('pointermove', surDeplacement);
+    window.addEventListener('pointerup', surRelachement);
+    window.addEventListener('pointercancel', arreterGlisser);
+    window.addEventListener('blur', arreterGlisser);
+    window.addEventListener('keydown', surTouche);
+}
+
 function arreterGlisser() {
     window.removeEventListener('pointermove', surDeplacement);
     window.removeEventListener('pointerup', surRelachement);
+    window.removeEventListener('pointercancel', arreterGlisser);
+    window.removeEventListener('blur', arreterGlisser);
     window.removeEventListener('keydown', surTouche);
     glisse = null;
     apercu.value = null;
@@ -155,9 +167,7 @@ function debuterBloc(evenement, bloc) {
         bouge: false,
     };
 
-    window.addEventListener('pointermove', surDeplacement);
-    window.addEventListener('pointerup', surRelachement);
-    window.addEventListener('keydown', surTouche);
+    ecouterFenetre();
 }
 
 function debuterPoignee(evenement, bloc) {
@@ -167,9 +177,7 @@ function debuterPoignee(evenement, bloc) {
 
     glisse = { type: 'redimensionner', shift: bloc.shift, y0: evenement.clientY, bouge: false };
 
-    window.addEventListener('pointermove', surDeplacement);
-    window.addEventListener('pointerup', surRelachement);
-    window.addEventListener('keydown', surTouche);
+    ecouterFenetre();
 }
 
 function calculerApercu(evenement) {
@@ -267,9 +275,7 @@ function debuterZone(evenement, index) {
         haut: elementsColonnes[index].getBoundingClientRect().top,
     };
 
-    window.addEventListener('pointermove', surDeplacement);
-    window.addEventListener('pointerup', surRelachement);
-    window.addEventListener('keydown', surTouche);
+    ecouterFenetre();
     mettreAJourZone();
 }
 
