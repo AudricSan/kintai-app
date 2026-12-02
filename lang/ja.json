@@ -309,5 +309,9 @@
     "licence.quota_stores": "ライセンスの店舗数の上限（:max）に達しました。追加するにはライセンスをアップグレードしてください。",
     "licence.quota_users": "ライセンスのユーザー数の上限（:max）に達しました。追加するにはライセンスをアップグレードしてください。",
     "licence.quota_organizations": "ライセンスの組織数の上限（:max）に達しました。",
-    "licence.quota_bundle": "ライセンスにはバンドル「:bundle」が含まれていません。"
+    "licence.quota_bundle": "ライセンスにはバンドル「:bundle」が含まれていません。",
+    "permissions.category.admin": "管理",
+    "permissions.action.bundles": "バンドル",
+    "permissions.action.license": "ライセンス",
+    "permissions.action.updates": "アップデート"
 }

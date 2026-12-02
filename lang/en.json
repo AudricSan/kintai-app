@@ -309,5 +309,9 @@
     "licence.quota_stores": "The store limit of your license is reached (:max). Upgrade your license to add more stores.",
     "licence.quota_users": "The user limit of your license is reached (:max). Upgrade your license to add more users.",
     "licence.quota_organizations": "The organization limit of your license is reached (:max).",
-    "licence.quota_bundle": "Your license does not include the \":bundle\" bundle."
+    "licence.quota_bundle": "Your license does not include the \":bundle\" bundle.",
+    "permissions.category.admin": "Administration",
+    "permissions.action.bundles": "Bundles",
+    "permissions.action.license": "License",
+    "permissions.action.updates": "Updates"
 }

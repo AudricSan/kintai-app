@@ -309,5 +309,9 @@
     "licence.quota_stores": "Le plafond de magasins de votre licence est atteint (:max). Passez à un palier supérieur pour en ajouter.",
     "licence.quota_users": "Le plafond d'utilisateurs de votre licence est atteint (:max). Passez à un palier supérieur pour en ajouter.",
     "licence.quota_organizations": "Le plafond d'organisations de votre licence est atteint (:max).",
-    "licence.quota_bundle": "Votre licence n'accorde pas le bundle « :bundle »."
+    "licence.quota_bundle": "Votre licence n'accorde pas le bundle « :bundle ».",
+    "permissions.category.admin": "Administration",
+    "permissions.action.bundles": "Bundles",
+    "permissions.action.license": "Licence",
+    "permissions.action.updates": "Mises à jour"
 }
