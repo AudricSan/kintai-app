@@ -6,6 +6,8 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Roles\Form as RolesForm;
 use App\Livewire\Roles\Index as RolesIndex;
+use App\Livewire\ShiftTypes\Form as ShiftTypesForm;
+use App\Livewire\ShiftTypes\Index as ShiftTypesIndex;
 use App\Livewire\Stores\Form as StoresForm;
 use App\Livewire\Stores\Index as StoresIndex;
 use App\Livewire\Users\Form as UsersForm;
@@ -30,6 +32,10 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/utilisateurs', UsersIndex::class)->middleware('permission:users.view')->name('users.index');
     Route::livewire('/utilisateurs/creer', UsersForm::class)->middleware('permission:users.create')->name('users.create');
     Route::livewire('/utilisateurs/{user}', UsersForm::class)->middleware('permission:users.update')->name('users.edit');
+
+    Route::livewire('/types-de-shift', ShiftTypesIndex::class)->middleware('permission:shift_types.view')->name('shift-types.index');
+    Route::livewire('/types-de-shift/creer', ShiftTypesForm::class)->middleware('permission:shift_types.manage')->name('shift-types.create');
+    Route::livewire('/types-de-shift/{shiftType}', ShiftTypesForm::class)->middleware('permission:shift_types.manage')->name('shift-types.edit');
 
     Route::middleware('permission:roles.manage')->group(function (): void {
         Route::livewire('/roles', RolesIndex::class)->name('roles.index');

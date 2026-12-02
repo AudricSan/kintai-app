@@ -34,3 +34,23 @@ document.addEventListener('click', (evenement) => {
         // Voir plus haut : le thème reste appliqué pour la page courante.
     }
 });
+
+// Pastilles de couleur (types de shift) : la CSP interdit l'attribut style, mais pas l'écriture d'une
+// propriété CSS via le CSSOM. On copie data-couleur (#RRGGBB validé côté serveur) dans --color-chip,
+// au chargement et après chaque rendu Livewire.
+const MOTIF_COULEUR = /^#[0-9a-f]{6}$/i;
+
+function appliquerCouleurs(portee) {
+    portee.querySelectorAll('[data-couleur]').forEach((element) => {
+        const couleur = element.dataset.couleur ?? '';
+        if (MOTIF_COULEUR.test(couleur)) {
+            element.style.setProperty('--color-chip', couleur);
+        }
+    });
+}
+
+appliquerCouleurs(document);
+new MutationObserver(() => appliquerCouleurs(document)).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+});
