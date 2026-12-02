@@ -7,6 +7,16 @@ use App\Auth\Permissions;
 use App\Auth\TenantSessionGuard;
 use App\Demandes\Events\DemandeChangee;
 use App\Demandes\NotifierChangement;
+use App\Maj\Archive;
+use App\Maj\ExecuteurCommandes;
+use App\Maj\FabriqueSauvegarde;
+use App\Maj\ModeMaintenance;
+use App\Maj\ModeMaintenanceApplication;
+use App\Maj\ProcessExecuteur;
+use App\Maj\SauvegardeBase;
+use App\Maj\StatutMaj;
+use App\Maj\Updater;
+use App\Maj\VerificateurSignature;
 use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
@@ -35,6 +45,22 @@ class AppServiceProvider extends ServiceProvider
 
         // Droits calculés une fois par requête (jamais dans le cache applicatif).
         $this->app->scoped(Permissions::class);
+
+        // Mises à jour : exécuteur de commandes, maintenance, sauvegarde selon le pilote, vérification de signature.
+        // Le code n'est remplacé que par la commande planifiée (jamais dans une requête web).
+        $this->app->bind(ExecuteurCommandes::class, ProcessExecuteur::class);
+        $this->app->bind(ModeMaintenance::class, ModeMaintenanceApplication::class);
+        $this->app->bind(SauvegardeBase::class, fn (Application $app): SauvegardeBase => FabriqueSauvegarde::creer($app->make(ExecuteurCommandes::class)));
+        $this->app->bind(VerificateurSignature::class, fn (): VerificateurSignature => new VerificateurSignature);
+        $this->app->bind(Updater::class, fn (Application $app): Updater => new Updater(
+            base_path(),
+            $app->make(VerificateurSignature::class),
+            new Archive,
+            $app->make(SauvegardeBase::class),
+            $app->make(ExecuteurCommandes::class),
+            $app->make(ModeMaintenance::class),
+            $app->make(StatutMaj::class),
+        ));
 
         // Garde-fou de désactivation d'un employé : lit les vrais shifts à venir.
         $this->app->bind(UserHasUpcomingShifts::class, DatabaseUserHasUpcomingShifts::class);

@@ -10,3 +10,8 @@ Artisan::command('inspire', function () {
 
 // Licence : revalidation quotidienne (sans objet en SaaS ou sans clé). Une panne du serveur ne fait rien perdre.
 Schedule::command('kintai:licence:verifier')->daily()->withoutOverlapping();
+
+// Mises à jour (auto-hébergé) : détection quotidienne ; application chaque minute, sans effet tant qu'aucune
+// demande n'existe (écran d'administration ou KINTAI_MAJ_AUTO). Le code n'est jamais remplacé dans une requête web.
+Schedule::command('kintai:maj:verifier')->daily()->withoutOverlapping();
+Schedule::command('kintai:maj:appliquer')->everyMinute()->withoutOverlapping(120);
