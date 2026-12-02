@@ -6,6 +6,7 @@ namespace App\Services\Shifts;
 
 use App\Models\Store;
 use Carbon\CarbonImmutable;
+use DateTimeImmutable;
 
 /** Notions de calendrier propres à un magasin : jour local et semaine selon son premier jour. */
 final class SemaineMagasin
@@ -19,8 +20,7 @@ final class SemaineMagasin
     /** Le jour demandé s'il est valide (Y-m-d réel), sinon aujourd'hui chez le magasin. */
     public function jourOuAujourdhui(?string $jour, Store $store): string
     {
-        // hasFormat vérifie aussi l'aller-retour : « 2027-02-30 » est refusé.
-        return $jour !== null && CarbonImmutable::hasFormat($jour, 'Y-m-d') ? $jour : $this->aujourdhui($store);
+        return $jour !== null && $this->estUnJour($jour) ? $jour : $this->aujourdhui($store);
     }
 
     /**
@@ -36,5 +36,13 @@ final class SemaineMagasin
         $debut = $reference->subDays($ecart);
 
         return [$debut, $debut->addDays(6)];
+    }
+
+    /** Y-m-d et jour réel : « 2027-02-30 » est refusé (aller-retour du format). */
+    private function estUnJour(string $jour): bool
+    {
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $jour);
+
+        return $date !== false && $date->format('Y-m-d') === $jour;
     }
 }

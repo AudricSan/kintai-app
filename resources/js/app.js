@@ -54,3 +54,10 @@ new MutationObserver(() => appliquerCouleurs(document)).observe(document.documen
     childList: true,
     subtree: true,
 });
+
+// Grille de planning (îlot Vue) : le code n'est chargé que sur la page qui la porte.
+const racinePlanning = document.querySelector('[data-planning]');
+
+if (racinePlanning instanceof HTMLElement) {
+    import('./planning/main.js').then((module) => module.monter(racinePlanning));
+}

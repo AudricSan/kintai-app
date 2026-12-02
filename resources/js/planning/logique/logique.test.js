@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chevauche, conflitsEmploye, placerEnVoies } from './collisions.js';
-import { deplacer, estInchange, redimensionner } from './deplacement.js';
+import { appliquer, deplacer, estInchange, redimensionner } from './deplacement.js';
 import { arrondir, minutesVersPixels, pixelsVersMinutes, positionVersMinute } from './geometrie.js';
 import { enSaisie, zoneVersCreneau } from './selection.js';
 import { segmentsDuShift } from './segments.js';
@@ -224,5 +224,12 @@ describe('déplacement', () => {
     it('reconnaît un déplacement sans effet', () => {
         expect(estInchange(shift(), deplacer(shift()))).toBe(true);
         expect(estInchange(shift(), deplacer(shift(), { deltaMinutes: 15 }))).toBe(false);
+    });
+
+    it("l'aperçu d'un déplacement garde les champs du shift et recalcule le jour de fin", () => {
+        const nuit = shift({ debut: '22:00', fin_date: '2027-03-02', fin: '06:00', notes: 'x' });
+        const apres = appliquer(nuit, deplacer(nuit, { deltaJours: 1 }));
+        expect(apres).toMatchObject({ id: 1, notes: 'x', date: '2027-03-02', debut: '22:00', fin_date: '2027-03-03', fin: '06:00' });
+        expect(appliquer(shift(), { date: '2027-03-01', heure_debut: '20:00', heure_fin: '00:00', user_id: 10 }).fin_date).toBe('2027-03-02');
     });
 });

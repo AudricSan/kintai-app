@@ -1,0 +1,441 @@
+/*
+ * Planning : grille horaire (îlot Vue), calendrier mensuel, impression. Uniquement des tokens (var(--…)).
+ * Positions et couleurs des blocs arrivent par des propriétés personnalisées posées par le CSSOM
+ * (--k-top, --k-hauteur, --k-voie, --k-voies : minutes et rangs sans unité ; --color-chip : #RRGGBB validé).
+ */
+
+.site-main--large {
+    max-width: none;
+    margin-inline: var(--space-4);
+}
+
+/* Onglets de vues (grille, mois, liste, impression) */
+.onglets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+}
+
+.onglets a {
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.onglets a[aria-current='page'] {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-primary-contrast);
+}
+
+.planning__barre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+
+.planning__barre .field {
+    margin-bottom: 0;
+}
+
+.planning__groupe {
+    display: flex;
+    gap: var(--space-1);
+}
+
+.planning__periode {
+    margin: var(--space-2) 0;
+    font-size: var(--font-size-base);
+    text-transform: capitalize;
+}
+
+.planning__liens {
+    display: flex;
+    gap: var(--space-4);
+}
+
+.planning__annonce {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+}
+
+.button[aria-pressed='true'] {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-primary-contrast);
+}
+
+.button--danger {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+}
+
+/* Grille horaire */
+.grille {
+    --k-gutter: 3.5rem;
+    --k-hauteur-jour: calc(var(--k-pph) * 24 * 1px);
+    max-height: 75vh;
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    user-select: none;
+}
+
+.grille__entete,
+.grille__corps {
+    display: grid;
+    grid-template-columns: var(--k-gutter) repeat(var(--k-colonnes), minmax(8rem, 1fr));
+}
+
+.grille__entete {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--color-surface-alt);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.grille__titre {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-1);
+    border-left: 1px solid var(--color-border);
+    font-size: var(--font-size-sm);
+    text-transform: capitalize;
+}
+
+.grille__titre--aujourdhui {
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+}
+
+.grille__titre-secondaire {
+    color: var(--color-text-muted);
+}
+
+.grille__heures {
+    display: flex;
+    flex-direction: column;
+    height: var(--k-hauteur-jour);
+    background: var(--color-surface-alt);
+}
+
+.grille__heure {
+    flex: none;
+    height: calc(var(--k-pph) * 1px);
+    padding-right: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-align: right;
+}
+
+.grille__colonne {
+    position: relative;
+    height: var(--k-hauteur-jour);
+    border-left: 1px solid var(--color-border);
+    background-image: repeating-linear-gradient(
+        to bottom,
+        var(--color-border) 0,
+        var(--color-border) 1px,
+        transparent 1px,
+        transparent calc(var(--k-pph) * 1px)
+    );
+    cursor: crosshair;
+}
+
+.grille__colonne--aujourdhui {
+    background-color: var(--color-surface-alt);
+}
+
+.grille__aide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* Bloc de shift */
+.bloc {
+    --k-largeur: calc(100% / var(--k-voies));
+    position: absolute;
+    top: calc(var(--k-top) * var(--k-pph) / 60 * 1px);
+    height: calc(var(--k-hauteur) * var(--k-pph) / 60 * 1px);
+    left: calc(var(--k-voie) * var(--k-largeur));
+    width: calc(var(--k-largeur) - var(--space-1));
+    min-height: var(--space-4);
+    overflow: hidden;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-chip, var(--color-border));
+    border-left-width: var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    line-height: 1.25;
+    cursor: pointer;
+    isolation: isolate;
+}
+
+/* Teinte du type : la couleur du type en voile léger sur la surface, sans calcul de couleur en dur. */
+.bloc::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--color-chip, var(--color-border));
+    opacity: 0.22;
+}
+
+.bloc--modifiable {
+    cursor: grab;
+}
+
+.grille--glisse .bloc--modifiable {
+    cursor: grabbing;
+}
+
+.bloc--fantome {
+    z-index: 2;
+    opacity: 0.85;
+    outline: 2px dashed var(--color-primary);
+}
+
+.bloc--conflit {
+    outline-color: var(--color-danger);
+}
+
+.bloc--suite {
+    border-top-style: dashed;
+}
+
+.bloc--continue {
+    border-bottom-style: dashed;
+}
+
+.bloc__titre,
+.bloc__sous-titre,
+.bloc__indice {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bloc__titre {
+    font-weight: var(--font-weight-medium);
+}
+
+.bloc__sous-titre,
+.bloc__indice {
+    color: var(--color-text-muted);
+}
+
+.bloc__poignee {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--space-2);
+    cursor: ns-resize;
+}
+
+.selection {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(var(--k-top) * var(--k-pph) / 60 * 1px);
+    height: calc(var(--k-hauteur) * var(--k-pph) / 60 * 1px);
+    border: 2px dashed var(--color-primary);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-alt);
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+.selection__libelle {
+    padding: var(--space-1);
+    font-size: var(--font-size-sm);
+}
+
+/* Dialogues natifs (focus piégé et Échap gérés par le navigateur) */
+.dialogue {
+    max-width: 28rem;
+    width: calc(100% - var(--space-6));
+    padding: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+}
+
+.dialogue::backdrop {
+    background: var(--color-text);
+    opacity: 0.4;
+}
+
+.dialogue__titre {
+    margin: 0 0 var(--space-3);
+    font-size: var(--font-size-lg);
+}
+
+.dialogue__ligne {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+}
+
+.dialogue__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+/* Calendrier mensuel (rendu serveur) */
+.mois {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+.mois th,
+.mois td {
+    border: 1px solid var(--color-border);
+    vertical-align: top;
+}
+
+.mois td {
+    height: 7rem;
+    padding: var(--space-1);
+}
+
+.mois__jour--hors {
+    background: var(--color-surface-alt);
+    color: var(--color-text-muted);
+}
+
+.mois__jour--aujourdhui .mois__numero {
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+}
+
+.mois__numero {
+    display: inline-block;
+    min-width: var(--space-6);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    text-align: center;
+}
+
+.mois__shift {
+    display: block;
+    overflow: hidden;
+    margin-top: var(--space-1);
+    padding: 0 var(--space-1);
+    border-left: var(--space-1) solid var(--color-chip, var(--color-border));
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mois__plus {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+}
+
+/* Impression : A4 paysage, 7 jours sur une page, pas de colonne de noms (le nom est dans chaque entrée) */
+.impression {
+    padding: var(--space-4);
+}
+
+.impression__entete {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: var(--space-2);
+}
+
+.impression__titre {
+    margin: 0;
+    font-size: var(--font-size-lg);
+}
+
+.impression__jours {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: var(--space-1);
+}
+
+.impression__jour {
+    min-width: 0;
+    border: 1px solid var(--color-border);
+}
+
+.impression__jour-titre {
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    background: var(--color-surface-alt);
+    font-size: var(--font-size-sm);
+    text-align: center;
+    text-transform: capitalize;
+}
+
+.impression__liste {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.impression__entree {
+    padding: var(--space-1) var(--space-2);
+    border-top: 1px solid var(--color-border);
+    border-left: var(--space-1) solid var(--color-chip, var(--color-border));
+    font-size: var(--font-size-sm);
+    break-inside: avoid;
+}
+
+.impression__heures {
+    display: block;
+    font-weight: var(--font-weight-bold);
+}
+
+.impression__aide {
+    margin-top: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+}
+
+@page {
+    size: A4 landscape;
+    margin: 8mm;
+}
+
+@media print {
+    body {
+        background: var(--color-surface);
+    }
+
+    .site-header,
+    .site-nav,
+    .skip-link,
+    .no-print {
+        display: none;
+    }
+
+    .impression {
+        padding: 0;
+    }
+
+    .impression__entree {
+        font-size: var(--font-size-sm);
+    }
+}

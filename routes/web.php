@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PlanningApiController;
+use App\Http\Controllers\PlanningController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
@@ -44,6 +45,8 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/shifts', ShiftsIndex::class)->middleware('permission:shifts.view')->name('shifts.index');
     Route::livewire('/shifts/creer', ShiftsForm::class)->middleware('permission:shifts.create')->name('shifts.create');
     Route::livewire('/shifts/{shift}', ShiftsForm::class)->middleware('permission:shifts.update')->name('shifts.edit');
+
+    Route::get('/planning', [PlanningController::class, 'index'])->middleware('permission:shifts.view')->name('planning.index');
 
     // API interne de la grille de planning : session + CSRF, JSON. Le writer réautorise par magasin.
     Route::prefix('planning/api')->name('planning.api.')->group(function (): void {

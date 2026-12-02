@@ -1,7 +1,10 @@
+import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vitest/config';
 
-// Logique pure de la grille : environnement node, aucun DOM.
+// La logique pure tourne sans DOM (environnement node par défaut) ; les tests de composants
+// demandent jsdom avec la ligne `// @vitest-environment jsdom` en tête de fichier.
 export default defineConfig({
+    plugins: [vue()],
     test: {
         environment: 'node',
         include: ['resources/js/**/*.test.js'],
