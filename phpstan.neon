@@ -6,6 +6,8 @@ parameters:
     level: 6
     paths:
         - app
+        - src
+        - bundles-exemple
         - routes
         - database
         - tests

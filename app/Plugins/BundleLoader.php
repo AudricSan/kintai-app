@@ -1,0 +1,180 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Plugins;
+
+use Illuminate\Support\Facades\Log;
+use Kintai\Contract\Bundle;
+use Kintai\Contract\Manifest;
+use Kintai\Contract\ManifestInvalide;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Découvre et charge les bundles au démarrage de l'application (global, indépendant de l'organisation).
+ *
+ * Chaque phase est isolée : un bundle qui échoue est marqué (Etat), un avertissement est journalisé, et
+ * l'application démarre quand même. Le code d'un bundle n'est jamais chargé avant que son manifeste, sa
+ * compatibilité et sa confiance aient été validés.
+ */
+final class BundleLoader
+{
+    /** @var list<LoadedBundle> */
+    private array $liste = [];
+
+    /** @var array<string, LoadedBundle> bundles chargés, par slug */
+    private array $parSlug = [];
+
+    /** @var array<string, true> préfixes d'autoload déjà enregistrés (préfixe + dossier) */
+    private static array $autoloads = [];
+
+    public function __construct(private readonly TrustPolicy $confiance) {}
+
+    /**
+     * Charge tous les bundles des dossiers donnés (un sous-dossier = un bundle).
+     *
+     * @param  list<string>  $dossiers
+     */
+    public function charger(array $dossiers): void
+    {
+        foreach ($dossiers as $dossier) {
+            if (! is_dir($dossier)) {
+                continue;
+            }
+
+            $sousDossiers = glob(rtrim($dossier, '/\\').DIRECTORY_SEPARATOR.'*', GLOB_ONLYDIR) ?: [];
+            sort($sousDossiers);
+
+            foreach ($sousDossiers as $sousDossier) {
+                if (is_file($sousDossier.DIRECTORY_SEPARATOR.'bundle.json')) {
+                    $this->chargerUn($sousDossier);
+                }
+            }
+        }
+    }
+
+    /** Charge un bundle depuis son dossier ; ne lève jamais d'exception. */
+    public function chargerUn(string $dossier): LoadedBundle
+    {
+        $chemin = realpath($dossier) ?: $dossier;
+
+        foreach ($this->liste as $deja) {
+            if ($deja->chemin === $chemin) {
+                return $deja;
+            }
+        }
+
+        $resultat = $this->examiner($chemin);
+        $this->liste[] = $resultat;
+
+        if ($resultat->estCharge()) {
+            $this->parSlug[$resultat->slug()] = $resultat;
+        } else {
+            Log::warning("Bundle désactivé ({$resultat->etat->value}) : {$resultat->raison}", [
+                'bundle' => $resultat->slug(),
+                'dossier' => $chemin,
+            ]);
+        }
+
+        return $resultat;
+    }
+
+    /** @return list<LoadedBundle> */
+    public function tous(): array
+    {
+        return $this->liste;
+    }
+
+    public function charge(string $slug): ?LoadedBundle
+    {
+        return $this->parSlug[$slug] ?? null;
+    }
+
+    private function examiner(string $chemin): LoadedBundle
+    {
+        try {
+            $manifest = Manifest::fromFile($chemin.DIRECTORY_SEPARATOR.'bundle.json');
+        } catch (ManifestInvalide $e) {
+            return new LoadedBundle($chemin, Etat::Invalide, $e->getMessage());
+        }
+
+        $niveau = $this->confiance->niveau($manifest);
+
+        if (($raison = $manifest->compatibleAvec((string) config('kintai.version'))) !== null) {
+            return new LoadedBundle($chemin, Etat::Incompatible, $raison, $manifest, niveau: $niveau);
+        }
+
+        // Avant tout chargement du code du bundle : la confiance est une décision du serveur.
+        if (($raison = $this->confiance->refus($manifest)) !== null) {
+            return new LoadedBundle($chemin, Etat::Refuse, $raison, $manifest, niveau: $niveau);
+        }
+
+        if (isset($this->parSlug[$manifest->slug])) {
+            return new LoadedBundle($chemin, Etat::Invalide, "Slug « {$manifest->slug} » déjà utilisé par {$this->parSlug[$manifest->slug]->chemin}.", $manifest, niveau: $niveau);
+        }
+
+        $resultat = new LoadedBundle($chemin, Etat::Charge, null, $manifest, niveau: $niveau);
+
+        try {
+            $resultat->bundle = $this->instancier($manifest, $chemin);
+        } catch (Throwable $e) {
+            $resultat->etat = Etat::EnErreur;
+            $resultat->raison = $e::class.' : '.$e->getMessage();
+        }
+
+        return $resultat;
+    }
+
+    private function instancier(Manifest $manifest, string $chemin): Bundle
+    {
+        foreach ($manifest->autoload as $espace => $dossier) {
+            $this->enregistrerAutoload($espace, $chemin.DIRECTORY_SEPARATOR.$dossier);
+        }
+
+        $classe = $manifest->classe;
+
+        if (! class_exists($classe)) {
+            throw new RuntimeException("Classe {$classe} introuvable.");
+        }
+
+        if (! is_subclass_of($classe, Bundle::class)) {
+            throw new RuntimeException("La classe {$classe} doit étendre ".Bundle::class.'.');
+        }
+
+        $bundle = new $classe;
+        $bundle->installerDans($chemin);
+
+        return $bundle;
+    }
+
+    /** Autoload PSR-4 limité au dossier déclaré : le nom de classe ne peut pas en sortir. */
+    private function enregistrerAutoload(string $espace, string $dossier): void
+    {
+        $cle = $espace."\0".$dossier;
+
+        if (isset(self::$autoloads[$cle])) {
+            return;
+        }
+
+        self::$autoloads[$cle] = true;
+
+        spl_autoload_register(static function (string $classe) use ($espace, $dossier): void {
+            if (! str_starts_with($classe, $espace)) {
+                return;
+            }
+
+            $relatif = substr($classe, strlen($espace));
+
+            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/', $relatif) !== 1) {
+                return;
+            }
+
+            $fichier = $dossier.DIRECTORY_SEPARATOR.str_replace('\\', DIRECTORY_SEPARATOR, $relatif).'.php';
+
+            if (is_file($fichier)) {
+                require $fichier;
+            }
+        });
+    }
+}
