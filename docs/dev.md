@@ -88,15 +88,21 @@ Le lien de réinitialisation envoyé par e-mail n'est jamais construit depuis l'
 - Tests : `tests/TestCase.php` pointe Vite vers un manifeste factice (`tests/fixtures/vite`), donc les tests ne
   demandent pas de `npm run build`.
 
-### Livraison des assets (à implémenter)
+### Livraison des assets
 
-Contrainte : les assets compilés doivent fonctionner sans Node chez le client. `public/build` n'est pas versionné
-(`.gitignore`). Prévu, non codé :
+Les assets compilés doivent fonctionner sans Node chez le client (auto-hébergé) : **`public/build` est versionné**
+(décision du jalon 4, la grille de planning étant un îlot Vue qui exige un build). `@vite` lit
+`public/build/manifest.json` côté PHP, aucun serveur Node n'est nécessaire à l'exécution. Les noms de fichiers portent
+l'empreinte de leur contenu (cache navigateur sûr).
 
-1. La CI exécute `npm ci && npm run build` (déjà le cas pour vérifier le build) ;
-2. le workflow de release produit une archive (code PHP + `vendor` de production + `public/build`) attachée à la
-   release ; le client déploie cette archive, sans Node ni Composer de développement ;
-3. `public/build/manifest.json` est lu par `@vite` côté PHP : aucun serveur Node n'est nécessaire à l'exécution.
+- Après toute modification de `resources/css` ou `resources/js` : `npm run build`, puis commiter `public/build` avec le
+  reste (les anciens fichiers à empreinte disparaissent du dépôt : `emptyOutDir`).
+- Limite assumée : rien ne vérifie en CI que le build commité correspond aux sources (un `git diff --exit-code` après
+  `npm run build` serait fragile d'un système à l'autre). À relire en revue : un changement de sources sans changement
+  de `public/build` est suspect.
+- `public/hot` (serveur de développement `npm run dev`) reste ignoré ; ne pas le commiter, sinon la CSP et `@vite`
+  pointeraient vers un serveur absent.
+- La CI exécute `npm ci`, `npm test` (Vitest) puis `npm run build` ; `composer test` ne dépend pas de Node.
 
 ## Parcours manuel du jalon 1 (isolation de deux organisations)
 
@@ -310,6 +316,44 @@ Deux organisations `alpha` et `beta` (voir le parcours du jalon 1), un owner dan
 
 Non rejoué à la main : `BundleRoutesTest`, `BundleSurfaceTest`, `BundleListenersTest`, `BundleMigrationsTest`,
 `BundlePermissionsTest`, `BundleLoaderTest` et `ActivationTest` couvrent les mêmes cas.
+
+## Planning : grille, mois, liste, impression (jalon 4)
+
+Pages (`PlanningController`) : `/planning` (grille semaine/jour, îlot Vue), `/planning/mois` (calendrier mensuel rendu
+par Blade), `/shifts` (liste Livewire, filtres magasin/semaine/employé/type instantanés), `/planning/impression`
+(A4 paysage, 7 jours sur une page, sans colonne de noms ; `autoprint=1` ouvre la boîte d'impression). Les onglets sont
+le composant `x-planning.onglets`. Un magasin hors périmètre de `shifts.view` répond 403 (jamais remplacé en silence).
+
+API interne (`PlanningApiController`, session + CSRF, JSON, routes `planning.api.*`) : `GET /planning/api/donnees`
+(fenêtre de dates locales du magasin, 45 jours au plus, lit aussi la veille pour les nuits à cheval sur minuit),
+`POST /planning/api/shifts`, `PATCH /planning/api/shifts/{id}`, `DELETE /planning/api/shifts/{id}`. Règles :
+
+- Aucune règle d'écriture n'est dupliquée : tout passe par `ShiftWriter`, qui réautorise par magasin tel qu'en base.
+- `PATCH` recharge le shift et fusionne : seuls les champs envoyés (`date`, `heure_debut`, `heure_fin`, `user_id`,
+  éventuellement `shift_type_id`, `pause_minutes`, `notes`) sont écrasés ; `store_id` est interdit (un déplacement ne
+  change pas de magasin).
+- Disponibilité : le writer écrit puis avertit, donc la confirmation se fait avant. Sans `confirmer`, un avertissement
+  renvoie **409** `{confirmation_requise, avertissements}` et rien n'est écrit ; avec `confirmer: true` le writer est appelé
+  avec `forcerDisponibilite`. Un simple changement d'heure (même employé, même jour) ne redemande pas de confirmation.
+- Erreurs : 422 (chevauchement : clé `chevauchement`), 403, 404 (shift d'un magasin illisible : on ne révèle pas son
+  existence), 401. Le client envoie toujours `Accept: application/json`.
+- Fuseau : le serveur n'envoie que des chaînes locales du magasin (`date`, `debut`, `fin_date`, `fin`) ; le front ne
+  touche jamais au fuseau du navigateur. « Aujourd'hui » est celui du magasin. Les jours de changement d'heure ne sont
+  pas dessinés à l'échelle (la grille est en heures murales de 24 h) ; le serveur reste exact.
+
+Front (`resources/js/planning/`) : `logique/` est du JavaScript pur testé par Vitest sans DOM (temps, géométrie
+pixels/minutes, segments par jour, voies/collisions, zone vers créneau, déplacement) ; `composants/` contient les SFC
+Vue (runtime seul, aucun `template:` en chaîne, aucun bloc `<style>`, `:style` uniquement en objet de propriétés
+personnalisées, testé par `ContentSecurityPolicyTest`) ; `PlanningApp.test.js` monte l'îlot sous jsdom (clavier, glisser,
+zone, confirmation). L'îlot est chargé par `import()` depuis `app.js` quand la page porte `[data-planning]`.
+
+Clavier : bloc focalisable ; Entrée ouvre le shift ; flèches haut/bas = 15 min ; flèches gauche/droite = jour (semaine)
+ou employé (jour) ; Maj + haut/bas = fin ; Suppr = supprimer ; Échap annule un glisser. Colonne vide focalisable : Entrée
+crée un shift ce jour-là. Une région `aria-live` annonce chaque action. Pas de glisser au doigt (le toucher ouvre le
+détail).
+
+Tests front : `npm test` (ou `composer test:front`). Non rejoué en navigateur réel : le glisser est testé sous jsdom avec
+une mise en page simulée ; un passage à la main sur de vrais écrans (souris, tactile, lecteur d'écran) reste à faire.
 
 ## Logs et CI
 
