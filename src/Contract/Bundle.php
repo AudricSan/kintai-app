@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kintai\Contract;
 
+use Kintai\Contract\Absences\FournisseurAbsences;
+use Kintai\Contract\Demandes\TypeDeDemande;
 use LogicException;
 
 /**
@@ -82,6 +84,28 @@ abstract class Bundle
      * @return array<string, list<string>>
      */
     public function ecouteurs(): array
+    {
+        return [];
+    }
+
+    /**
+     * Types de demande (révision 1 du contrat) : le noyau porte leur cycle de vie et leurs écrans. Les permissions
+     * d'un type doivent être du noyau ou déclarées par ce bundle. Un type n'existe que pour une organisation où le bundle est actif.
+     *
+     * @return list<TypeDeDemande>
+     */
+    public function typesDeDemande(): array
+    {
+        return [];
+    }
+
+    /**
+     * Fournisseurs d'absences (révision 1 du contrat), lus par le planning et la création de shifts. Seuls ceux des
+     * bundles actifs sur l'organisation sont interrogés.
+     *
+     * @return list<FournisseurAbsences>
+     */
+    public function fournisseursAbsences(): array
     {
         return [];
     }

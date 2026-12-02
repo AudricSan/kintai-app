@@ -73,7 +73,7 @@ final class TrustPolicyTest extends TestCase
             'confiance' => 'tiers', 'classe' => 'A\\B', 'autoload' => ['A\\' => 'src'], 'contrat' => 1,
         ];
 
-        $this->assertSame('0.3.0', $hote->versionNoyau());
+        $this->assertSame('0.4.0', $hote->versionNoyau());
         $this->assertNotNull($hote->refus(Manifest::fromArray($base)));
         $this->assertNotNull($hote->refus(Manifest::fromArray(['noyau_min' => '9.0.0'] + $base)));
 

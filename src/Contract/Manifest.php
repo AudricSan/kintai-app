@@ -29,6 +29,7 @@ final class Manifest
         public readonly string $classe,
         public readonly array $autoload,
         public readonly int $contrat,
+        public readonly int $contratRevision = 0,
     ) {}
 
     /** @throws ManifestInvalide */
@@ -86,6 +87,17 @@ final class Manifest
             throw new ManifestInvalide("Contrat {$d['contrat']} non pris en charge (attendu : ".ContractVersion::COURANTE.').');
         }
 
+        // Facultatif : révision additive du contrat dont le bundle a besoin (absent = 0, aucune exigence).
+        $revision = $d['contrat_revision'] ?? 0;
+
+        if (! is_int($revision) || $revision < 0) {
+            throw new ManifestInvalide('Champ « contrat_revision » : entier positif attendu.');
+        }
+
+        if ($revision > ContractVersion::REVISION) {
+            throw new ManifestInvalide("Révision {$revision} du contrat non prise en charge (maximum : ".ContractVersion::REVISION.').');
+        }
+
         $autoload = $d['autoload'] ?? null;
 
         if (! is_array($autoload) || $autoload === []) {
@@ -104,7 +116,7 @@ final class Manifest
 
         return new self(
             $d['slug'], $d['nom'], $d['version'], $d['noyau_min'], $d['auteur'], $d['confiance'],
-            ltrim($d['classe'], '\\'), $propre, $d['contrat'],
+            ltrim($d['classe'], '\\'), $propre, $d['contrat'], $revision,
         );
     }
 

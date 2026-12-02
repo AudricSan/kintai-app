@@ -32,6 +32,24 @@ final class ManifestTest extends TestCase
         $this->assertNotNull($manifest->compatibleAvec('0.2.9'));
     }
 
+    public function test_la_revision_du_contrat_est_facultative(): void
+    {
+        $this->assertSame(0, Manifest::fromArray($this->valide())->contratRevision);
+        $this->assertSame(1, Manifest::fromArray($this->valide() + ['contrat_revision' => 1])->contratRevision);
+    }
+
+    public function test_une_revision_future_ou_mal_formee_est_refusee(): void
+    {
+        foreach ([2, -1, '1', 1.5] as $revision) {
+            try {
+                Manifest::fromArray($this->valide() + ['contrat_revision' => $revision]);
+                $this->fail('Révision acceptée à tort : '.var_export($revision, true));
+            } catch (ManifestInvalide) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
     /** @return array<string, array{string, mixed}> */
     public static function champsInvalides(): array
     {
