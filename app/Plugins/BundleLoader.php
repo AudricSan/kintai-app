@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Plugins;
 
+use App\Auth\PermissionCatalog;
+use App\Auth\Permissions;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -134,11 +136,15 @@ final class BundleLoader
     /**
      * Lit et valide toutes les déclarations du bundle AVANT d'en enregistrer une : pas de demi-bundle.
      *
-     * @return array{routes: ?string, vues: ?string, langues: ?string}
+     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>}
      */
     private function collecter(Manifest $manifest, Bundle $bundle, string $racine): array
     {
+        $permissions = $bundle->permissions();
+        PermissionCatalog::valider($manifest->slug, $permissions);
+
         return [
+            'permissions' => $permissions,
             'routes' => $this->resoudre($racine, $bundle->routes(), true, 'routes'),
             'vues' => $this->resoudre($racine, $bundle->vues(), false, 'vues'),
             'langues' => $this->resoudre($racine, $bundle->langues(), false, 'langues'),
@@ -173,11 +179,20 @@ final class BundleLoader
      * Enregistre ce que le bundle déclare. Global : l'état par organisation est vérifié à chaque usage
      * (middleware `bundle:`, BundleActivations), pas ici.
      *
-     * @param  array{routes: ?string, vues: ?string, langues: ?string}  $declarations
+     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>}  $declarations
      */
     private function enregistrer(Manifest $manifest, array $declarations): void
     {
         $slug = $manifest->slug;
+
+        if ($declarations['permissions'] !== []) {
+            PermissionCatalog::etendre($slug, $declarations['permissions']);
+
+            // Une capacité Gate par clé, comme pour le noyau (indépendant de l'ordre des fournisseurs de services).
+            foreach (PermissionCatalog::clesDuBundle($slug) as $cle) {
+                Permissions::definirGate($cle);
+            }
+        }
 
         if ($declarations['vues'] !== null) {
             View::addNamespace($slug, $declarations['vues']);

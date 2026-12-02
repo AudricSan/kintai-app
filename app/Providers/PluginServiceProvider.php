@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Auth\PermissionCatalog;
 use App\Plugins\BundleActivations;
 use App\Plugins\BundleLoader;
 use App\Plugins\Host;
@@ -19,6 +20,9 @@ class PluginServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Nouvelle application = nouveau catalogue (les extensions de permissions sont statiques).
+        PermissionCatalog::reinitialiser();
+
         $this->app->singleton(TrustPolicy::class);
         $this->app->singleton(BundleLoader::class);
         $this->app->singleton(PluginHost::class, Host::class);

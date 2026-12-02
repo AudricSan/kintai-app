@@ -23,4 +23,10 @@ final class ExempleBundle extends Bundle
     {
         return 'lang';
     }
+
+    /** @return array<string, list<string>> */
+    public function permissions(): array
+    {
+        return ['exemple' => ['view', 'manage']];
+    }
 }

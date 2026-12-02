@@ -81,7 +81,7 @@ class Form extends Component
 
     public function render(): View
     {
-        return view('livewire.roles.form', ['categories' => PermissionCatalog::CATEGORIES])
+        return view('livewire.roles.form', ['categories' => PermissionCatalog::categories()])
             ->layout('layouts.app', ['titre' => $this->roleId === null ? __('roles.create_title') : __('roles.edit_title')]);
     }
 }

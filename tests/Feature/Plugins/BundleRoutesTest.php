@@ -14,12 +14,14 @@ use Illuminate\Routing\Router;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Concerns\ChargeBundles;
+use Tests\Concerns\GereRoles;
 use Tests\Feature\Tenancy\TenancyTestCase;
 
 /** Livrable du jalon : le bundle d'exemple répond sur l'organisation où il est actif, 404 ailleurs. */
 final class BundleRoutesTest extends TenancyTestCase
 {
     use ChargeBundles;
+    use GereRoles;
 
     private Organization $alpha;
 
@@ -35,8 +37,8 @@ final class BundleRoutesTest extends TenancyTestCase
 
         $this->alpha = $this->organisation('alpha', 'alpha.example.test');
         $this->beta = $this->organisation('beta', 'beta.example.test');
-        $this->alice = $this->alpha->run(fn () => User::factory()->create());
-        $this->bob = $this->beta->run(fn () => User::factory()->create());
+        $this->alice = $this->alpha->run(fn () => $this->donnerRole(User::factory()->create(), 'owner'));
+        $this->bob = $this->beta->run(fn () => $this->donnerRole(User::factory()->create(), 'owner'));
 
         // actingAs ne survit pas à ResolveOrganization (il oublie les gardes) : on initialise l'organisation soi-même.
         $this->withoutMiddleware(ResolveOrganization::class);

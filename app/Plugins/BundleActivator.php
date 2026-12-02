@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Plugins;
 
+use App\Auth\PermissionCatalog;
+use App\Auth\Permissions;
 use App\Models\Organization;
+use App\Models\Role;
 use Illuminate\Support\Facades\DB;
 
 /** Active ou désactive un bundle pour une organisation (commandes artisan, plus tard un écran d'administration). */
@@ -28,7 +31,16 @@ final class BundleActivator
                 ['actif' => true, 'version' => $charge->manifest?->version, 'created_at' => $maintenant, 'updated_at' => $maintenant],
             );
 
+            // Le rôle système « propriétaire » reçoit les clés du bundle : sans elles il ne pourrait ni les
+            // utiliser ni les déléguer (règle anti-escalade). Les autres rôles se règlent dans l'écran des rôles.
+            $ownerId = Role::owner()->id;
+
+            foreach (PermissionCatalog::clesDuBundle($slug) as $cle) {
+                DB::table('role_permissions')->insertOrIgnore(['role_id' => $ownerId, 'cle' => $cle]);
+            }
+
             $this->activations->flush();
+            Permissions::flush();
         });
     }
 
@@ -38,6 +50,7 @@ final class BundleActivator
             DB::table('bundle_activations')->where('slug', $slug)->update(['actif' => false, 'updated_at' => now()]);
 
             $this->activations->flush();
+            Permissions::flush();
         });
     }
 
