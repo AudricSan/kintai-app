@@ -42,7 +42,7 @@ final class PlanningController extends Controller
             'urls' => [
                 'donnees' => route('planning.api.donnees', [], false),
                 'shifts' => route('planning.api.shifts.creer', [], false),
-                'impression' => '/planning/impression',
+                'impression' => route('planning.print', [], false),
                 'mois' => route('planning.month', [], false),
                 'liste' => route('shifts.index', [], false),
             ],
@@ -98,6 +98,72 @@ final class PlanningController extends Controller
             'semaines' => $semaines,
             'shifts' => $shifts,
             'jours' => array_map(fn (int $i): int => (($store->semaine_debut - 1 + $i) % 7) + 1, range(0, 6)),
+        ]);
+    }
+
+    /**
+     * Impression A4 paysage : les 7 jours de la semaine du magasin sur une page, sans colonne de noms
+     * (le nom est dans chaque entrée). Un shift de nuit apparaît à son jour de début avec « (+1) » et
+     * sa suite apparaît le lendemain, pour que la page du jour montre aussi ceux qui finissent tôt.
+     */
+    public function impression(Request $request): View
+    {
+        $acteur = $this->acteur($request);
+        $store = $this->magasin($acteur, $request->query('magasin'));
+        [$debut, $fin] = $this->semaines->bornes($store, $this->texte($request->query('date')));
+
+        $shifts = Shift::query()
+            ->with(['store', 'employe', 'type'])
+            ->where('store_id', $store->id)
+            ->whereBetween('date_locale', [$debut->subDay()->format('Y-m-d'), $fin->format('Y-m-d')])
+            ->ordonnes()
+            ->get();
+
+        $jours = [];
+        for ($i = 0; $i < 7; $i++) {
+            $jours[$debut->addDays($i)->format('Y-m-d')] = [];
+        }
+
+        foreach ($shifts as $shift) {
+            $debutLocal = $shift->debutLocal();
+            $finLocal = $shift->finLocal();
+            $finJour = $finLocal->format('Y-m-d');
+            $entree = [
+                'nom' => (string) $shift->employe?->nom,
+                'type' => $shift->type?->nom,
+                'couleur' => $shift->type?->couleur,
+            ];
+
+            if (array_key_exists($shift->date_locale, $jours)) {
+                $jours[$shift->date_locale][] = $entree + [
+                    'tri' => $debutLocal->format('H:i'),
+                    'heures' => $debutLocal->format('H:i').' – '.$finLocal->format('H:i').($finJour !== $shift->date_locale ? ' (+1)' : ''),
+                    'suite' => false,
+                ];
+            }
+
+            // La suite d'une nuit (de minuit à l'heure de fin) figure le lendemain, si la semaine l'affiche.
+            if ($finJour !== $shift->date_locale && $finLocal->format('H:i') !== '00:00' && array_key_exists($finJour, $jours)) {
+                $jours[$finJour][] = $entree + [
+                    'tri' => '00:00',
+                    'heures' => '00:00 – '.$finLocal->format('H:i'),
+                    'suite' => true,
+                ];
+            }
+        }
+
+        foreach ($jours as $cle => $entrees) {
+            usort($entrees, fn (array $a, array $b): int => [$a['tri'], $a['nom']] <=> [$b['tri'], $b['nom']]);
+            $jours[$cle] = $entrees;
+        }
+
+        return view('planning.impression', [
+            'store' => $store,
+            'debut' => $debut,
+            'fin' => $fin,
+            'jours' => $jours,
+            'autoprint' => $request->boolean('autoprint'),
+            'retour' => route('planning.index', ['magasin' => $store->id, 'date' => $debut->format('Y-m-d')]),
         ]);
     }
 

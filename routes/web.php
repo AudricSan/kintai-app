@@ -48,6 +48,7 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/planning', [PlanningController::class, 'index'])->middleware('permission:shifts.view')->name('planning.index');
     Route::get('/planning/mois', [PlanningController::class, 'mois'])->middleware('permission:shifts.view')->name('planning.month');
+    Route::get('/planning/impression', [PlanningController::class, 'impression'])->middleware('permission:shifts.view')->name('planning.print');
 
     // API interne de la grille de planning : session + CSRF, JSON. Le writer réautorise par magasin.
     Route::prefix('planning/api')->name('planning.api.')->group(function (): void {

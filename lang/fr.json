@@ -240,5 +240,9 @@
     "planning.tab_grid": "Grille",
     "planning.month_caption": "Calendrier de :mois, magasin :magasin",
     "planning.day_open": "Ouvrir le :jour",
-    "planning.more": ":n de plus"
+    "planning.more": ":n de plus",
+    "planning.print_title": ":magasin : semaine du :debut au :fin",
+    "planning.print_back": "Retour au planning",
+    "planning.print_continued": "(suite de la nuit)",
+    "planning.print_empty": "Aucun shift"
 }

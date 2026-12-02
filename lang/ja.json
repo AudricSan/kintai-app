@@ -240,5 +240,9 @@
     "planning.tab_grid": "グリッド",
     "planning.month_caption": ":mois のカレンダー（店舗：:magasin）",
     "planning.day_open": ":jour を開く",
-    "planning.more": "ほか :n 件"
+    "planning.more": "ほか :n 件",
+    "planning.print_title": ":magasin：:debut から :fin までの週",
+    "planning.print_back": "シフト表に戻る",
+    "planning.print_continued": "（夜勤の続き）",
+    "planning.print_empty": "シフトなし"
 }

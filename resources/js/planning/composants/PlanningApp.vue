@@ -97,7 +97,7 @@ function parametres(extra = {}) {
     return new URLSearchParams({ magasin: String(magasinId.value ?? ''), date: date.value, ...extra }).toString();
 }
 
-const urlImpression = computed(() => props.config.urls.impression + '?' + parametres({ date: fenetre.value.debut }));
+const urlImpression = computed(() => props.config.urls.impression + '?' + parametres({ date: fenetre.value.debut, autoprint: '1' }));
 const urlMois = computed(() => props.config.urls.mois + '?' + parametres());
 const urlListe = computed(() => props.config.urls.liste + '?' + parametres());
 

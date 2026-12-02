@@ -240,5 +240,9 @@
     "planning.tab_grid": "Grid",
     "planning.month_caption": "Calendar for :mois, store :magasin",
     "planning.day_open": "Open :jour",
-    "planning.more": ":n more"
+    "planning.more": ":n more",
+    "planning.print_title": ":magasin: week of :debut to :fin",
+    "planning.print_back": "Back to the schedule",
+    "planning.print_continued": "(night shift, continued)",
+    "planning.print_empty": "No shift"
 }
