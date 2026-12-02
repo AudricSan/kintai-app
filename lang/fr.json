@@ -562,5 +562,13 @@
     "backups.schedule_help": "Une sauvegarde est lancée chaque nuit par le planificateur (php artisan schedule:run, une fois par minute).",
     "backups.cron_enabled": "Un ordonnanceur externe peut déclencher une sauvegarde par POST /api/cron/sauvegarde (jeton Bearer).",
     "backups.cron_disabled": "Aucun jeton cron réglé (KINTAI_CRON_TOKEN) : l'appel externe est désactivé.",
-    "backups.restore_help": "La restauration se fait à la main, application en maintenance : voir docs/sauvegardes.md."
+    "backups.restore_help": "La restauration se fait à la main, application en maintenance : voir docs/sauvegardes.md.",
+    "dashboard.shifts_today": "Shifts du jour",
+    "dashboard.shifts_none": "Aucun shift aujourd'hui.",
+    "dashboard.me": "moi",
+    "dashboard.open_planning": "Ouvrir le planning",
+    "dashboard.requests_pending": "Demandes à traiter",
+    "dashboard.requests_none": "Aucune demande en attente.",
+    "dashboard.open_requests": "Voir toutes les demandes à traiter",
+    "dashboard.absences_today": "Absences du jour"
 }

@@ -562,5 +562,13 @@
     "backups.schedule_help": "A backup runs every night through the scheduler (php artisan schedule:run, once a minute).",
     "backups.cron_enabled": "An external scheduler can trigger a backup with POST /api/cron/sauvegarde (Bearer token).",
     "backups.cron_disabled": "No cron token set (KINTAI_CRON_TOKEN): the external call is disabled.",
-    "backups.restore_help": "Restoring is manual, with the application in maintenance mode: see docs/sauvegardes.md."
+    "backups.restore_help": "Restoring is manual, with the application in maintenance mode: see docs/sauvegardes.md.",
+    "dashboard.shifts_today": "Today's shifts",
+    "dashboard.shifts_none": "No shifts today.",
+    "dashboard.me": "me",
+    "dashboard.open_planning": "Open the planning",
+    "dashboard.requests_pending": "Requests to handle",
+    "dashboard.requests_none": "No pending requests.",
+    "dashboard.open_requests": "See all requests to handle",
+    "dashboard.absences_today": "Today's absences"
 }

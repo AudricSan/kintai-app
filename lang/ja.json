@@ -562,5 +562,13 @@
     "backups.schedule_help": "スケジューラー（php artisan schedule:run を毎分実行）により、毎晩バックアップが実行されます。",
     "backups.cron_enabled": "外部スケジューラーは POST /api/cron/sauvegarde（Bearerトークン）でバックアップを実行できます。",
     "backups.cron_disabled": "cronトークン（KINTAI_CRON_TOKEN）が未設定のため、外部呼び出しは無効です。",
-    "backups.restore_help": "復元は、アプリをメンテナンスモードにして手動で行います。docs/sauvegardes.md を参照してください。"
+    "backups.restore_help": "復元は、アプリをメンテナンスモードにして手動で行います。docs/sauvegardes.md を参照してください。",
+    "dashboard.shifts_today": "本日のシフト",
+    "dashboard.shifts_none": "本日のシフトはありません。",
+    "dashboard.me": "自分",
+    "dashboard.open_planning": "シフト表を開く",
+    "dashboard.requests_pending": "処理待ちの申請",
+    "dashboard.requests_none": "保留中の申請はありません。",
+    "dashboard.open_requests": "処理待ちの申請をすべて見る",
+    "dashboard.absences_today": "本日の欠勤"
 }
