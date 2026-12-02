@@ -273,15 +273,18 @@ final class ShiftScreensTest extends TenancyTestCase
         $base = 'http://alpha.example.test';
         $url = $base.'/shifts';
 
-        // Manager d'un seul magasin : voit Shifts, Utilisateurs, Magasins, mais pas Rôles.
+        // Manager d'un seul magasin : voit l'usage quotidien et l'accueil de l'administration (Utilisateurs, Magasins... y sont
+        // regroupés par tâche), mais pas Rôles.
         $page = $this->actingAs($this->manager)->get($url)->assertOk();
-        $page->assertSee('href="'.$base.'/utilisateurs"', false)->assertSee('href="'.$base.'/magasins"', false)->assertSee('href="'.$base.'/disponibilites"', false);
-        $page->assertDontSee('/roles', false);
+        $page->assertSee('href="'.$base.'/administration"', false)->assertSee('href="'.$base.'/disponibilites"', false);
+        $page->assertDontSee('href="'.$base.'/utilisateurs"', false)->assertDontSee('href="'.$base.'/magasins"', false)->assertDontSee('/roles', false);
+        $this->actingAs($this->manager)->get($base.'/administration')->assertOk()
+            ->assertSee('href="'.$base.'/utilisateurs"', false)->assertSee('href="'.$base.'/magasins"', false)->assertDontSee('/roles', false);
 
         $employe = $this->donnerRole(User::factory()->create(), 'employee', $this->a);
         $page = $this->actingAs($employe)->get($url)->assertOk();
         $page->assertSee('href="'.$base.'/shifts"', false)->assertSee('href="'.$base.'/disponibilites"', false);
-        $page->assertDontSee('/utilisateurs', false)->assertDontSee('/magasins', false)->assertDontSee('/roles', false);
+        $page->assertDontSee('/administration', false)->assertDontSee('/utilisateurs', false)->assertDontSee('/magasins', false)->assertDontSee('/roles', false);
     }
 
     public function test_la_liste_se_filtre_instantanement_par_type_puis_se_reinitialise_au_changement_de_magasin(): void

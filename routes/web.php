@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdministrationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PlanningApiController;
 use App\Http\Controllers\PlanningController;
@@ -84,6 +85,7 @@ Route::middleware('auth')->group(function (): void {
 
     // Administration de l'installation : rôle global exigé par chaque composant, en plus de la permission de route.
     Route::prefix('administration')->name('admin.')->group(function (): void {
+        Route::get('/', [AdministrationController::class, 'index'])->name('home');
         Route::livewire('/bundles', AdminBundles::class)->middleware('permission:admin.bundles')->name('bundles');
         Route::livewire('/licence', AdminLicence::class)->middleware('permission:admin.license')->name('license');
         Route::livewire('/mises-a-jour', AdminMisesAJour::class)->middleware('permission:admin.updates')->name('updates');
