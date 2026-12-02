@@ -364,6 +364,7 @@
 
 /* Impression : A4 paysage, 7 jours sur une page, pas de colonne de noms (le nom est dans chaque entrée) */
 .impression {
+    page: planning;
     padding: var(--space-4);
 }
 
@@ -424,7 +425,8 @@
     font-size: var(--font-size-sm);
 }
 
-@page {
+/* Page nommée : seule la page d'impression du planning (.impression) est en paysage. */
+@page planning {
     size: A4 landscape;
     margin: 8mm;
 }
