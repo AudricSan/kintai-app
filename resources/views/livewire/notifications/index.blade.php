@@ -15,7 +15,7 @@
                     <span class="notification__texte">{{ \App\Notifications\Rendu::texte((string) ($notification->data['titre'] ?? ''), (array) ($notification->data['params'] ?? [])) }}</span>
                     <time class="notification__date" datetime="{{ $notification->created_at?->toIso8601String() }}">{{ $notification->created_at?->format('Y-m-d H:i') }}</time>
                     @php($chemin = (string) ($notification->data['chemin'] ?? ''))
-                    @if (str_starts_with($chemin, '/'))
+                    @if (str_starts_with($chemin, '/') && ! str_starts_with($chemin, '//'))
                         <a href="{{ $chemin }}">{{ __('notifications.open') }}</a>
                     @endif
                     @if ($notification->read_at === null)
