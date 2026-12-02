@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Auth\Permissions;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -42,6 +43,18 @@ class User extends Authenticatable
     {
         return $this->belongsToMany(Store::class, 'store_user')
             ->withPivot(['code_employe_magasin', 'actif']);
+    }
+
+    /** @return BelongsToMany<Role, $this> */
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'role_assignments')->withPivot('store_id');
+    }
+
+    /** Permission détenue globalement (sans magasin) ou sur le magasin donné. */
+    public function aPermission(string $cle, ?Store $store = null): bool
+    {
+        return Permissions::allows($this, $cle, $store?->id);
     }
 
     /** Les e-mails sont insensibles à la casse : on les stocke en minuscules. */

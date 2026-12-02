@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Stores;
 
+use App\Livewire\Concerns\AutorisePermissions;
 use App\Models\Store;
 use App\Rules\FuseauHoraire;
 use Illuminate\Contracts\View\View;
@@ -14,6 +15,8 @@ use Livewire\Component;
 /** Création et édition d'un magasin. */
 class Form extends Component
 {
+    use AutorisePermissions;
+
     /** Identifiant du magasin édité : toujours rechargé en base à l'enregistrement. */
     #[Locked]
     public ?int $storeId = null;
@@ -33,11 +36,13 @@ class Form extends Component
     public function mount(?Store $store = null): void
     {
         if ($store === null || ! $store->exists) {
+            $this->autoriser('stores.create');
             $this->fuseau = (string) config('app.timezone');
 
             return;
         }
 
+        $this->autoriser('stores.update', $store->id);
         $this->storeId = $store->id;
         $this->nom = $store->nom;
         $this->code = $store->code;
@@ -49,7 +54,14 @@ class Form extends Component
 
     public function enregistrer(): void
     {
-        $store = $this->storeId === null ? new Store : Store::query()->findOrFail($this->storeId);
+        // Réautorisation à chaque action, sur l'enregistrement rechargé en base.
+        if ($this->storeId === null) {
+            $this->autoriser('stores.create');
+            $store = new Store;
+        } else {
+            $store = Store::query()->findOrFail($this->storeId);
+            $this->autoriser('stores.update', $store->id);
+        }
 
         $donnees = $this->validate([
             'nom' => ['required', 'string', 'max:255'],

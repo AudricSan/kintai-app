@@ -11,10 +11,13 @@ use App\Models\Store;
 use App\Models\User;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Concerns\GereRoles;
 use Tests\Feature\Tenancy\TenancyTestCase;
 
 final class StoreCrudTest extends TenancyTestCase
 {
+    use GereRoles;
+
     private Organization $alpha;
 
     protected function setUp(): void
@@ -23,7 +26,7 @@ final class StoreCrudTest extends TenancyTestCase
 
         $this->alpha = $this->organisation('alpha', 'alpha.example.test');
         tenancy()->initialize($this->alpha);
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->donnerRole(User::factory()->create(), 'owner'));
     }
 
     /** @return Testable<Form> */

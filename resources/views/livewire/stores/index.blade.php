@@ -7,7 +7,9 @@
             <input id="recherche" type="search" wire:model.live.debounce.300ms="recherche">
         </div>
 
-        <a class="button" href="{{ route('stores.create') }}">{{ __('stores.create_button') }}</a>
+        @can('stores.create')
+            <a class="button" href="{{ route('stores.create') }}">{{ __('stores.create_button') }}</a>
+        @endcan
     </div>
 
     @error('suppression') <p role="alert">{{ $message }}</p> @enderror
@@ -31,8 +33,12 @@
                         <td>{{ $store->code }}</td>
                         <td>{{ $store->fuseau }}</td>
                         <td>
-                            <a href="{{ route('stores.edit', $store) }}">{{ __('ui.edit') }}</a>
-                            <button class="button" type="button" wire:click="supprimer({{ $store->id }})" wire:confirm="{{ __('stores.confirm_delete') }}">{{ __('ui.delete') }}</button>
+                            @can('stores.update', $store)
+                                <a href="{{ route('stores.edit', $store) }}">{{ __('ui.edit') }}</a>
+                            @endcan
+                            @can('stores.delete', $store)
+                                <button class="button" type="button" wire:click="supprimer({{ $store->id }})" wire:confirm="{{ __('stores.confirm_delete') }}">{{ __('ui.delete') }}</button>
+                            @endcan
                         </td>
                     </tr>
                 @endforeach

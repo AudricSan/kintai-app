@@ -4,6 +4,8 @@ use App\Http\Controllers\LocaleController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
+use App\Livewire\Roles\Form as RolesForm;
+use App\Livewire\Roles\Index as RolesIndex;
 use App\Livewire\Stores\Form as StoresForm;
 use App\Livewire\Stores\Index as StoresIndex;
 use Illuminate\Support\Facades\Route;
@@ -18,7 +20,14 @@ Route::middleware('guest')->group(function (): void {
 });
 
 Route::middleware('auth')->group(function (): void {
-    Route::livewire('/magasins', StoresIndex::class)->name('stores.index');
-    Route::livewire('/magasins/creer', StoresForm::class)->name('stores.create');
-    Route::livewire('/magasins/{store}', StoresForm::class)->name('stores.edit');
+    // `permission:` = détenue dans au moins un périmètre ; chaque composant revérifie par magasin.
+    Route::livewire('/magasins', StoresIndex::class)->middleware('permission:stores.view')->name('stores.index');
+    Route::livewire('/magasins/creer', StoresForm::class)->middleware('permission:stores.create')->name('stores.create');
+    Route::livewire('/magasins/{store}', StoresForm::class)->middleware('permission:stores.update')->name('stores.edit');
+
+    Route::middleware('permission:roles.manage')->group(function (): void {
+        Route::livewire('/roles', RolesIndex::class)->name('roles.index');
+        Route::livewire('/roles/creer', RolesForm::class)->name('roles.create');
+        Route::livewire('/roles/{role}', RolesForm::class)->name('roles.edit');
+    });
 });

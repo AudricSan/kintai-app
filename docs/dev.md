@@ -118,7 +118,28 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
   les composants d'authentification n'ont aucun état d'organisation, donc rien à craindre pour eux.
 - Règle : ré-autoriser à chaque action (méthode appelée), et ne jamais faire confiance à un identifiant verrouillé
   (`#[Locked]`) ou public hydraté depuis le snapshot : recharger l'enregistrement par la base de l'organisation
-  courante et vérifier les droits à chaque appel. Pas de hook global prévu.
+  courante et vérifier les droits à chaque appel. Pas de hook global prévu. Dans un composant : trait
+  `App\Livewire\Concerns\AutorisePermissions` (`autoriser($cle, $storeId)`, `autoriserQuelquePart($cle)`).
+
+## Autorisations (jalon 2)
+
+- Un seul contrôle d'accès : les permissions. Catalogue en code (`App\Auth\PermissionCatalog`, clés `categorie.action`),
+  rôles en base (`roles`, `role_permissions`), attribués par `role_assignments` (`store_id` nul = toute l'organisation).
+  Les rôles `owner` (système, immuable), `manager` et `employee` sont créés par migration (donc aussi dans les
+  organisations existantes via `kintai:tenants:migrate`).
+- `Permissions::allows($user, $cle, $storeId)` : sans magasin, seul un rôle global compte ; avec un magasin, un rôle
+  global ou propre à ce magasin. Gate : `can('shifts.create', $store)` ; sans argument = rôle global seulement.
+  `Permissions::allowsAnywhere` et `storeIdsFor` servent aux écrans de liste (filtrer sur son périmètre).
+  Mémorisation par requête seulement (instance `scoped`) ; toute écriture sur rôles ou attributions appelle
+  `Permissions::flush()`.
+- Routes : middleware `permission:cle` (permission détenue dans au moins un périmètre, après `auth`), puis chaque
+  composant revérifie par magasin à chaque action. On n'utilise pas `can:` sur les routes, car il exigerait un rôle
+  global et fermerait les écrans aux managers d'un seul magasin.
+- Attribuer ou retirer un rôle passe par `App\Services\RoleAssigner` : pas d'escalade (il faut détenir toutes les
+  permissions du rôle dans le périmètre visé, donc un manager ne se donne pas `owner`) et le dernier propriétaire
+  global garde son rôle (`ActionRefusee`).
+- Premier utilisateur d'une organisation : aucune procédure de création d'organisation ne crée encore d'utilisateur ;
+  appeler `RoleAssignment::grantOwner($user)` dans le contexte de l'organisation.
 
 ## Logs et CI
 
