@@ -305,5 +305,9 @@
     "notifications.msg.cancelled_by_approver": "Your request (:type: :resume) was cancelled by :acteur.",
     "shifts.error_absence": "This employee is absent (:libelle, from :debut to :fin): they cannot be scheduled.",
     "shifts.warning_absence": "This employee is marked as absent that day.",
-    "planning.absences": "Absences"
+    "planning.absences": "Absences",
+    "licence.quota_stores": "The store limit of your license is reached (:max). Upgrade your license to add more stores.",
+    "licence.quota_users": "The user limit of your license is reached (:max). Upgrade your license to add more users.",
+    "licence.quota_organizations": "The organization limit of your license is reached (:max).",
+    "licence.quota_bundle": "Your license does not include the \":bundle\" bundle."
 }

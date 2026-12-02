@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Stores;
 
+use App\Licence\QuotaDepasse;
 use App\Livewire\Concerns\AutorisePermissions;
 use App\Models\Store;
 use App\Rules\FuseauHoraire;
@@ -73,7 +74,13 @@ class Form extends Component
         ]);
 
         $donnees['devise'] = strtoupper($donnees['devise']);
-        $store->fill($donnees)->save();
+        try {
+            $store->fill($donnees)->save();
+        } catch (QuotaDepasse $e) {
+            $this->addError('quota', $e->getMessage());
+
+            return;
+        }
 
         $this->redirectRoute('stores.index', navigate: false);
     }

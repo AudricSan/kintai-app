@@ -305,5 +305,9 @@
     "notifications.msg.cancelled_by_approver": "Votre demande (:type : :resume) a été annulée par :acteur.",
     "shifts.error_absence": "Cet employé est absent (:libelle, du :debut au :fin) : impossible de le planifier.",
     "shifts.warning_absence": "Cet employé est déclaré absent ce jour-là.",
-    "planning.absences": "Absences"
+    "planning.absences": "Absences",
+    "licence.quota_stores": "Le plafond de magasins de votre licence est atteint (:max). Passez à un palier supérieur pour en ajouter.",
+    "licence.quota_users": "Le plafond d'utilisateurs de votre licence est atteint (:max). Passez à un palier supérieur pour en ajouter.",
+    "licence.quota_organizations": "Le plafond d'organisations de votre licence est atteint (:max).",
+    "licence.quota_bundle": "Votre licence n'accorde pas le bundle « :bundle »."
 }

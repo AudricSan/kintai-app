@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Auth\Permissions;
+use App\Licence\Quotas;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -35,6 +36,16 @@ class User extends Authenticatable implements HasLocalePreference
 
     /** @var array<string, mixed> */
     protected $attributes = ['actif' => true];
+
+    /** Un seul point d'application du plafond d'utilisateurs de la licence (les comptes désactivés ne comptent pas). */
+    protected static function booted(): void
+    {
+        static::creating(function (self $user): void {
+            if ($user->actif) {
+                app(Quotas::class)->exigerCreation(Quotas::UTILISATEURS);
+            }
+        });
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

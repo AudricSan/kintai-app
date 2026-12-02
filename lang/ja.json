@@ -305,5 +305,9 @@
     "notifications.msg.cancelled_by_approver": "あなたのリクエスト（:type：:resume）は :acteur さんが取り消しました。",
     "shifts.error_absence": "この従業員は不在です（:libelle、:debut から :fin まで）。シフトを入れられません。",
     "shifts.warning_absence": "この従業員はその日不在として登録されています。",
-    "planning.absences": "不在"
+    "planning.absences": "不在",
+    "licence.quota_stores": "ライセンスの店舗数の上限（:max）に達しました。追加するにはライセンスをアップグレードしてください。",
+    "licence.quota_users": "ライセンスのユーザー数の上限（:max）に達しました。追加するにはライセンスをアップグレードしてください。",
+    "licence.quota_organizations": "ライセンスの組織数の上限（:max）に達しました。",
+    "licence.quota_bundle": "ライセンスにはバンドル「:bundle」が含まれていません。"
 }

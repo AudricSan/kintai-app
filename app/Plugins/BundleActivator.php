@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Plugins;
 
 use App\Auth\Permissions;
+use App\Licence\QuotaDepasse;
+use App\Licence\Quotas;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
 
@@ -16,14 +18,23 @@ final class BundleActivator
         private readonly BundleActivations $activations,
         private readonly BundleMigrator $migrateur,
         private readonly DroitsProprietaire $droits,
+        private readonly Quotas $quotas,
     ) {}
 
-    /** @throws BundleIndisponible si le bundle n'est pas chargé sur ce serveur */
+    /**
+     * @throws BundleIndisponible si le bundle n'est pas chargé sur ce serveur
+     * @throws QuotaDepasse si la licence n'accorde pas ce bundle (sauf s'il est déjà actif : on ne coupe rien)
+     */
     public function activer(Organization $organisation, string $slug): void
     {
         $charge = $this->chargeur->charge($slug) ?? throw $this->indisponible($slug);
 
         $organisation->run(function () use ($charge, $slug): void {
+            // Un bundle déjà actif le reste (réactivation idempotente) ; un nouveau doit être accordé par la licence.
+            if (! DB::table('bundle_activations')->where('slug', $slug)->where('actif', true)->exists()) {
+                $this->quotas->exigerBundle($slug);
+            }
+
             // D'abord le schéma : un échec ici n'active rien.
             $this->migrateur->migrerBundle($slug);
 
