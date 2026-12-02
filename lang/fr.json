@@ -244,5 +244,16 @@
     "planning.print_title": ":magasin : semaine du :debut au :fin",
     "planning.print_back": "Retour au planning",
     "planning.print_continued": "(suite de la nuit)",
-    "planning.print_empty": "Aucun shift"
+    "planning.print_empty": "Aucun shift",
+    "requests.error_type": "Ce type de demande n'est pas disponible.",
+    "requests.error_store": "Vous n'êtes pas affecté à ce magasin.",
+    "requests.error_transition": "Cette demande a déjà été traitée ou son statut a changé. Rechargez la page.",
+    "requests.error_date": "Le champ :attribute doit être une date valide (AAAA-MM-JJ).",
+    "validation.min.numeric": "Le champ :attribute doit être au moins égal à :min.",
+    "validation.max.numeric": "Le champ :attribute ne doit pas dépasser :max.",
+    "requests.status.brouillon": "Brouillon",
+    "requests.status.en_attente": "En attente",
+    "requests.status.approuvee": "Approuvée",
+    "requests.status.refusee": "Refusée",
+    "requests.status.annulee": "Annulée"
 }

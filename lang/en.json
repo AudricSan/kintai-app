@@ -244,5 +244,16 @@
     "planning.print_title": ":magasin: week of :debut to :fin",
     "planning.print_back": "Back to the schedule",
     "planning.print_continued": "(night shift, continued)",
-    "planning.print_empty": "No shift"
+    "planning.print_empty": "No shift",
+    "requests.error_type": "This request type is not available.",
+    "requests.error_store": "You are not assigned to this store.",
+    "requests.error_transition": "This request has already been handled or its status has changed. Reload the page.",
+    "requests.error_date": "The :attribute field must be a valid date (YYYY-MM-DD).",
+    "validation.min.numeric": "The :attribute field must be at least :min.",
+    "validation.max.numeric": "The :attribute field must not be greater than :max.",
+    "requests.status.brouillon": "Draft",
+    "requests.status.en_attente": "Pending",
+    "requests.status.approuvee": "Approved",
+    "requests.status.refusee": "Refused",
+    "requests.status.annulee": "Cancelled"
 }

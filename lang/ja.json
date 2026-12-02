@@ -244,5 +244,16 @@
     "planning.print_title": ":magasin：:debut から :fin までの週",
     "planning.print_back": "シフト表に戻る",
     "planning.print_continued": "（夜勤の続き）",
-    "planning.print_empty": "シフトなし"
+    "planning.print_empty": "シフトなし",
+    "requests.error_type": "このリクエストの種類は利用できません。",
+    "requests.error_store": "この店舗に配属されていません。",
+    "requests.error_transition": "このリクエストはすでに処理されたか、状態が変わりました。ページを再読み込みしてください。",
+    "requests.error_date": ":attribute は有効な日付（YYYY-MM-DD）で入力してください。",
+    "validation.min.numeric": ":attribute は :min 以上で入力してください。",
+    "validation.max.numeric": ":attribute は :max 以下で入力してください。",
+    "requests.status.brouillon": "下書き",
+    "requests.status.en_attente": "承認待ち",
+    "requests.status.approuvee": "承認済み",
+    "requests.status.refusee": "却下",
+    "requests.status.annulee": "取消済み"
 }
