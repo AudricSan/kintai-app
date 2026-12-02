@@ -16,6 +16,8 @@ final class LoadedBundle
         public ?string $raison = null,
         public readonly ?Manifest $manifest = null,
         public ?Bundle $bundle = null,
+        /** @var array<string, mixed> */
+        public array $declarations = [],
         public readonly string $niveau = 'tiers',
     ) {}
 

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Plugins;
 
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\View;
 use Kintai\Contract\Bundle;
 use Kintai\Contract\Manifest;
 use Kintai\Contract\ManifestInvalide;
@@ -118,12 +121,84 @@ final class BundleLoader
 
         try {
             $resultat->bundle = $this->instancier($manifest, $chemin);
+            $resultat->declarations = $this->collecter($manifest, $resultat->bundle, $chemin);
+            $this->enregistrer($manifest, $resultat->declarations);
         } catch (Throwable $e) {
             $resultat->etat = Etat::EnErreur;
             $resultat->raison = $e::class.' : '.$e->getMessage();
         }
 
         return $resultat;
+    }
+
+    /**
+     * Lit et valide toutes les déclarations du bundle AVANT d'en enregistrer une : pas de demi-bundle.
+     *
+     * @return array{routes: ?string, vues: ?string, langues: ?string}
+     */
+    private function collecter(Manifest $manifest, Bundle $bundle, string $racine): array
+    {
+        return [
+            'routes' => $this->resoudre($racine, $bundle->routes(), true, 'routes'),
+            'vues' => $this->resoudre($racine, $bundle->vues(), false, 'vues'),
+            'langues' => $this->resoudre($racine, $bundle->langues(), false, 'langues'),
+        ];
+    }
+
+    /** Chemin déclaré par le bundle : relatif, existant, et réellement à l'intérieur du dossier du bundle. */
+    private function resoudre(string $racine, ?string $relatif, bool $fichier, string $nom): ?string
+    {
+        if ($relatif === null) {
+            return null;
+        }
+
+        if (! Manifest::cheminRelatifSur($relatif)) {
+            throw new RuntimeException("Chemin « {$nom} » invalide : {$relatif}");
+        }
+
+        $reel = realpath($racine.DIRECTORY_SEPARATOR.$relatif);
+
+        if ($reel === false || ! ($fichier ? is_file($reel) : is_dir($reel))) {
+            throw new RuntimeException("Chemin « {$nom} » introuvable : {$relatif}");
+        }
+
+        if (! str_starts_with($reel, rtrim($racine, '/\\').DIRECTORY_SEPARATOR)) {
+            throw new RuntimeException("Chemin « {$nom} » hors du bundle : {$relatif}");
+        }
+
+        return $reel;
+    }
+
+    /**
+     * Enregistre ce que le bundle déclare. Global : l'état par organisation est vérifié à chaque usage
+     * (middleware `bundle:`, BundleActivations), pas ici.
+     *
+     * @param  array{routes: ?string, vues: ?string, langues: ?string}  $declarations
+     */
+    private function enregistrer(Manifest $manifest, array $declarations): void
+    {
+        $slug = $manifest->slug;
+
+        if ($declarations['vues'] !== null) {
+            View::addNamespace($slug, $declarations['vues']);
+        }
+
+        if ($declarations['langues'] !== null) {
+            Lang::addJsonPath($declarations['langues']);
+            // Les traductions déjà lues pour une langue ne verraient pas le nouveau dossier.
+            Lang::setLoaded([]);
+        }
+
+        if ($declarations['routes'] !== null) {
+            Route::middleware(['web', 'auth', 'bundle:'.$slug])
+                ->prefix('extensions/'.$slug)
+                ->name('bundle.'.$slug.'.')
+                ->group($declarations['routes']);
+
+            // Chargé après le démarrage (tests, installation à chaud) : les index de noms doivent suivre.
+            Route::getRoutes()->refreshNameLookups();
+            Route::getRoutes()->refreshActionLookups();
+        }
     }
 
     private function instancier(Manifest $manifest, string $chemin): Bundle

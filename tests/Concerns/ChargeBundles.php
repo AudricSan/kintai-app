@@ -19,6 +19,12 @@ trait ChargeBundles
         return base_path('bundles-exemple/exemple');
     }
 
+    /** Ajoute des slugs à la liste blanche « validés » (utile quand le test tourne en mode saas). */
+    protected function autoriser(string ...$slugs): void
+    {
+        config(['kintai.plugins.valides' => array_values(array_unique([...(array) config('kintai.plugins.valides'), ...$slugs]))]);
+    }
+
     /** Charge le bundle d'exemple, déclaré officiel pour le test (donc aussi chargé en mode saas). */
     protected function chargerExemple(): LoadedBundle
     {
@@ -31,9 +37,10 @@ trait ChargeBundles
      * Crée un bundle temporaire (supprimé en fin de test) et renvoie son dossier.
      *
      * @param  array<string, mixed>  $manifest  champs de bundle.json à écraser (null supprime le champ)
-     * @param  array<string, string>  $fichiers  chemin relatif => contenu ; `src/TestBundle.php` par défaut
+     * @param  array<string, string>|null  $fichiers  chemin relatif => contenu ; `src/TestBundle.php` par défaut
+     * @param  string  $corps  méthodes PHP ajoutées à la classe du bundle par défaut
      */
-    protected function creerBundle(string $slug, array $manifest = [], ?array $fichiers = null): string
+    protected function creerBundle(string $slug, array $manifest = [], ?array $fichiers = null, string $corps = ''): string
     {
         $dossier = sys_get_temp_dir().DIRECTORY_SEPARATOR.'kintai-bundle-'.uniqid('', true).DIRECTORY_SEPARATOR.$slug;
         File::makeDirectory($dossier, 0777, true);
@@ -55,7 +62,7 @@ trait ChargeBundles
         File::put($dossier.'/bundle.json', (string) json_encode($json));
 
         $fichiers ??= [
-            'src/TestBundle.php' => "<?php\n\nnamespace {$espace};\n\nfinal class TestBundle extends \\Kintai\\Contract\\Bundle {}\n",
+            'src/TestBundle.php' => "<?php\n\nnamespace {$espace};\n\nfinal class TestBundle extends \\Kintai\\Contract\\Bundle {\n{$corps}\n}\n",
         ];
 
         foreach ($fichiers as $relatif => $contenu) {
