@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Auth\Permissions;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -27,7 +28,7 @@ use Illuminate\Notifications\Notifiable;
  */
 #[Fillable(['nom', 'email', 'code_employe', 'password', 'locale', 'actif'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -73,6 +74,12 @@ class User extends Authenticatable
     public function aPermission(string $cle, ?Store $store = null): bool
     {
         return Permissions::allows($this, $cle, $store?->id);
+    }
+
+    /** Langue des e-mails et notifications envoyés à cet utilisateur (null : langue par défaut). */
+    public function preferredLocale(): ?string
+    {
+        return array_key_exists((string) $this->locale, (array) config('kintai.locales')) ? $this->locale : null;
     }
 
     /** Les e-mails sont insensibles à la casse : on les stocke en minuscules. */

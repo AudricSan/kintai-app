@@ -11,6 +11,8 @@ use App\Livewire\Demandes\ATraiter as DemandesATraiter;
 use App\Livewire\Demandes\Form as DemandesForm;
 use App\Livewire\Demandes\Index as DemandesIndex;
 use App\Livewire\Demandes\Show as DemandesShow;
+use App\Livewire\Notifications\Index as NotificationsIndex;
+use App\Livewire\Notifications\Preferences as NotificationsPreferences;
 use App\Livewire\Roles\Form as RolesForm;
 use App\Livewire\Roles\Index as RolesIndex;
 use App\Livewire\Shifts\Form as ShiftsForm;
@@ -72,6 +74,10 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/demandes/a-traiter', DemandesATraiter::class)->name('demandes.pending');
     Route::livewire('/demandes/{id}', DemandesShow::class)->whereNumber('id')->name('demandes.show');
     Route::livewire('/demandes/{id}/modifier', DemandesForm::class)->whereNumber('id')->name('demandes.edit');
+
+    // Notifications : chacun ne voit et ne règle que les siennes (l'utilisateur est celui de la session).
+    Route::livewire('/notifications', NotificationsIndex::class)->name('notifications.index');
+    Route::livewire('/notifications/preferences', NotificationsPreferences::class)->name('notifications.preferences');
 
     Route::middleware('permission:roles.manage')->group(function (): void {
         Route::livewire('/roles', RolesIndex::class)->name('roles.index');
