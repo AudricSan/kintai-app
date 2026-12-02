@@ -9,6 +9,7 @@ use App\Livewire\Concerns\AutorisePermissions;
 use App\Models\Shift;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Shifts\SemaineMagasin;
 use App\Services\Shifts\ShiftWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -67,7 +68,7 @@ class Index extends Component
         $debut = $fin = null;
 
         if ($store !== null) {
-            [$debut, $fin] = $this->bornesDeSemaine($store);
+            [$debut, $fin] = app(SemaineMagasin::class)->bornes($store, $this->semaine);
 
             $employes = User::query()
                 ->whereIn('id', DB::table('store_user')->where('store_id', $store->id)->select('user_id'))
@@ -94,23 +95,5 @@ class Index extends Component
             'peutModifier' => $store !== null && Permissions::allows($acteur, 'shifts.update', $store->id),
             'peutSupprimer' => $store !== null && Permissions::allows($acteur, 'shifts.delete', $store->id),
         ])->layout('layouts.app', ['titre' => __('shifts.title')]);
-    }
-
-    /**
-     * Premier et dernier jour de la semaine contenant le jour choisi, selon le premier jour du magasin.
-     *
-     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
-     */
-    private function bornesDeSemaine(Store $store): array
-    {
-        // hasFormat vérifie aussi l'aller-retour : « 2027-02-30 » est refusé.
-        $jour = CarbonImmutable::hasFormat($this->semaine, 'Y-m-d')
-            ? CarbonImmutable::parse($this->semaine)->startOfDay()
-            : CarbonImmutable::now($store->fuseau)->startOfDay();
-
-        $ecart = ($jour->isoWeekday() - $store->semaine_debut + 7) % 7;
-        $debut = $jour->subDays($ecart);
-
-        return [$debut, $debut->addDays(6)];
     }
 }
