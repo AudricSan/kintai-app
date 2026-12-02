@@ -245,7 +245,7 @@ optionnel (`kintai/bundle-manager`, dépôt `kintai-bundle-manager`) ; aucun cod
   le bundle est inactif. Menu et widgets (`BundleSurface`), écouteurs et permissions suivent le même état. Une ligne
   active dont le bundle n'est plus installé (ou incompatible, ou en erreur) est ignorée avec un avertissement : la page répond.
 - Activer / désactiver : `kintai:bundles:activate <bundle> <organisation>`, `kintai:bundles:deactivate ...` (écran
-  d'administration au jalon 6). Désactiver garde les tables, les lignes et les clés de rôles ; réactiver restaure tout.
+  d'administration : `/administration/bundles`). Désactiver garde les tables, les lignes et les clés de rôles ; réactiver restaure tout.
 
 ### Confiance (auto-hébergé / SaaS)
 
@@ -254,7 +254,7 @@ optionnel (`kintai/bundle-manager`, dépôt `kintai-bundle-manager`) ; aucun cod
 - Auto-hébergé : tout bundle présent est chargé (PHP complet, sous la responsabilité de l'administrateur). Mode `saas` :
   seuls les officiels et validés sont chargés, et le refus a lieu avant tout chargement du code du bundle (test :
   `class_exists(..., false)` reste faux). La liste blanche est par slug, pas par empreinte du code : la signature des
-  archives sera du ressort du gestionnaire et de la mise à jour (jalon 6).
+  archives sera du ressort du gestionnaire et de la mise à jour (jalon 6a : voir plus bas).
 
 ### Permissions, migrations, extensions
 
@@ -269,7 +269,7 @@ optionnel (`kintai/bundle-manager`, dépôt `kintai-bundle-manager`) ; aucun cod
 - Écouteurs : enregistrés globalement, n'exécutent le bundle que si celui-ci est actif sur l'organisation courante. Une
   exception d'un écouteur remonte comme pour tout écouteur Laravel.
 - Limites connues : pas de `route:cache` (les routes des bundles s'ajoutent au démarrage) ; un nom de migration qui se
-  recoupe entre deux slugs dont l'un préfixe l'autre (`ab` et `ab-cd`) reste possible ; pas d'écran d'administration ;
+  recoupe entre deux slugs dont l'un préfixe l'autre (`ab` et `ab-cd`) reste possible ; écran d'administration : voir « Licence, mises à jour et administration » ;
   pas de désinstallation des tables d'un bundle ; le chargeur ne décharge jamais un bundle (redémarrer l'application).
 
 ### Surface utilisable par un bundle
@@ -451,6 +451,113 @@ approbation, absence dans la grille, shift refusé, annulation, et organisation 
 5. Employé : « Annuler la demande » ; la période se libère. Sur beta : ni menu, ni écran, ni absence.
 
 Non rejoué à la main : couvert par les tests ci-dessus (écrans Livewire et grille Vue testés sous jsdom, pas en navigateur réel).
+
+## Licence, mises à jour et administration (jalon 6a)
+
+### Licence (auto-hébergé seulement)
+
+La licence ne concerne que l'auto-hébergé **avec un serveur de licences configuré** (`KINTAI_LICENCE_URL`, https). En mode `saas`,
+ou sans URL, elle est sans objet : aucun écran, aucun appel, aucun plafond (instance communautaire). Elle parle à
+`LicenseManager-laravel` (`POST {url}/activate|validate|deactivate`, clé produit en `Authorization: Bearer`).
+
+- Réglages : `KINTAI_LICENCE_URL`, `KINTAI_LICENCE_CLE_PRODUIT` (identifie le produit, comme dans le SDK du serveur),
+  `KINTAI_LICENCE_CLE_PUBLIQUE_B64` (PEM RSA publique en base64), `KINTAI_LICENCE_PRODUIT` (slug, `kintai`),
+  `KINTAI_LICENCE_EMETTEUR` (facultatif). La clé privée de signature ne quitte jamais le serveur de licences : rien ici ne la lit.
+- État dans la base **centrale** (table `central_settings`, `App\Licence\ReglagesCentraux`) : clé, UUID d'instance, dernier jeton,
+  refus, dernière erreur. Jamais dans la base d'une organisation.
+- **Cache signé = le jeton JWT RS256 lui-même**, revérifié à chaque lecture (`VerificateurJeton`) : RS256 seulement, signature, `exp`
+  (marge d'horloge de 5 min), `iat`, `product`, `iss` si réglé, et `instance_id` = cette installation (un jeton copié ailleurs ne vaut
+  rien). Écrire en base ne permet donc pas de se donner des droits.
+- États (`LicenceEtat`) : `inactive`, `gratuite`, `active`, `degradee`, `expiree`, `suspendue`, `revoquee`, `refusee`, `injoignable`.
+  Un refus explicite du serveur (`valid:false`) retire les droits tout de suite. Serveur injoignable, clé produit refusée (401), réponse
+  sans jeton ou jeton invalide : le **dernier jeton valide est gardé** (mode dégradé) ; le délai de grâce est la durée de vie du jeton
+  (14 jours côté serveur). Passé ce délai, c'est le palier gratuit. Jamais de blocage des données.
+- Palier gratuit (`kintai.licence.gratuit`, surchargeable par env) : 1 magasin, 10 utilisateurs actifs, aucun bundle. **Valeurs
+  provisoires**, à confirmer par le produit.
+- Plafonds (`Quotas`) : `max_stores`, `max_employees` (utilisateurs actifs), `max_organizations` (lu et affiché, non appliqué : l'auto-hébergé est
+  déjà limité à une organisation), `bundles` (liste de slugs ou `*`). **Au dépassement, seules les créations sont refusées** (lecture
+  seule pour la ressource) : l'existant n'est jamais masqué, désactivé ni supprimé. Un seul point d'application par ressource :
+  événement `creating` de `Store` et `User`, et `BundleActivator::activer` (un bundle déjà actif le reste). Les formulaires affichent le
+  refus (`QuotaDepasse`).
+- Vérification : `php artisan kintai:licence:verifier`, planifiée chaque jour. Écran `/administration/licence` (rôle global
+  `admin.license`, 5 appels externes par minute et par utilisateur).
+
+### Mises à jour (auto-hébergé seulement)
+
+Code dans `App\Maj`. En SaaS : aucune mise à jour par l'interface (déploiement par l'exploitant), commandes et écran refusent.
+
+- Source (`SourceReleases`) : liste des releases GitHub (`KINTAI_MAJ_DEPOT` = `propriétaire/dépôt`, ou `KINTAI_MAJ_URL` en https), tags
+  semver, brouillons ignorés, préversions seulement avec `KINTAI_MAJ_PRERELEASES`. Convention d'assets, une seule définition
+  (`Release::nomArchive()`) partagée avec le workflow : `kintai-{version}.zip` et `kintai-{version}.zip.sig`.
+- **Signature Ed25519** (`VerificateurSignature`, `paragonie/sodium_compat` si l'extension sodium manque) : le message signé est
+  `kintai|{version}|{sha256 de l'archive}`, ce qui interdit de rejouer une ancienne archive signée sous un autre numéro. La clé publique
+  est **dans le code** (`App\Maj\ClePublique::BASE64`), pas dans l'environnement. **Elle est vide tant que le propriétaire n'a pas
+  généré sa paire** (`php scripts/generate-release-keys.php`, qui n'écrit rien) : l'updater refuse alors de tourner. La clé secrète va
+  uniquement dans le secret GitHub `KINTAI_RELEASE_SIGNING_KEY`. Une version non strictement supérieure à la version installée est refusée.
+- Archive (`Archive`) : la signature est vérifiée **avant d'ouvrir** le zip. Tout est validé avant la moindre écriture, puis chaque entrée est copiée
+  une à une : refus de `..`, `.`, segments vides, antislash, chemins absolus ou à lettre de lecteur, liens symboliques et fichiers
+  spéciaux, `.env`, `.git`, bases SQLite, trop d'entrées, entrée ou total trop gros, taux de compression de bombe, fichiers indispensables
+  absents. Jamais remplacés ni extraits : `storage/`, `bootstrap/cache`, `public/storage`, `public/hot`, `bundles/`.
+- Pipeline (`Updater`, racine injectable) : verrou exclusif, téléchargement, signature, extraction en mise en scène sous
+  `storage/app/maj/` (même volume pour `rename()`), cohérence version du code = version de la release, **maintenance**, sauvegarde des
+  bases (SQLite : copie des fichiers central et organisations ; **MySQL/MariaDB : `mysqldump`/`mysql` si présents, sinon mise à jour
+  refusée ; non testé contre un vrai serveur**), échange du code par `rename()` en gardant l'ancien dans `ancien/`, migrations
+  (`migrate --force` puis `kintai:tenants:migrate`) **dans un sous-processus** (le processus courant a l'ancien code en mémoire).
+  Au moindre échec : code et bases restaurés, maintenance levée (`finally`), statut `echouee`. Un retour arrière lui-même incomplet
+  garde le site en maintenance et le dit. L'ancienne version et les bases de la dernière mise à jour réussie sont gardées
+  (`KINTAI_MAJ_CONSERVER`, 2 par défaut).
+- Déclenchement : l'écran `/administration/mises-a-jour` (rôle global `admin.updates`) **demande** seulement ; `kintai:maj:appliquer`
+  (planifiée chaque minute, sans effet sans demande) applique, `--maintenant` depuis un terminal. `kintai:maj:verifier` détecte chaque
+  jour ; `KINTAI_MAJ_AUTO=true` transforme la détection en demande. Il faut donc le planificateur (`* * * * * php artisan schedule:run`).
+  La release est relue à la source au moment d'appliquer : la demande ne porte qu'un numéro de version.
+- Limite connue : pendant l'échange, le processus garde l'ancien code mais lirait un `vendor` neuf ; on n'y charge donc plus de nouvelle
+  classe (exécuteur et maintenance construits d'avance, `php -v` préalable, état écrit seulement au début et à la fin). Non essayé
+  avec un vrai `vendor` sous Windows (verrous de fichiers possibles).
+
+#### Publier une version
+
+1. Une fois : `php scripts/generate-release-keys.php` ; coller la clé publique dans `App\Maj\ClePublique::BASE64` (puis publier une
+   version qui la contient : les installations existantes devront l'avoir reçue avant de pouvoir vérifier) ; enregistrer la clé secrète dans le
+   secret GitHub `KINTAI_RELEASE_SIGNING_KEY`, puis l'effacer du terminal.
+2. Mettre `config/kintai.php` `version` à la nouvelle version (le workflow le vérifie), pousser le tag `vX.Y.Z` (ou lancer le workflow à la
+   main). `.github/workflows/release.yml` teste, construit les assets, installe `vendor` sans dev, fabrique l'archive
+   (`scripts/build-release.php`, mêmes exclusions que l'updater), la signe (`scripts/sign-release.php`, clé lue dans l'environnement, jamais
+   affichée) et crée la release **en brouillon**. Relire puis publier à la main.
+
+### Administration
+
+- Permissions `admin.bundles`, `admin.license`, `admin.updates` (catégorie `admin`), accordées au rôle propriétaire par migration tenant ;
+  **rôle global exigé** (une permission limitée à un magasin ne suffit pas).
+- Accueil `/administration` (`MenuAdministration`) : tâches regroupées (Équipe, Organisation, Extensions, Système) selon les droits ; le menu principal ne
+  garde que l'usage quotidien et un lien « Administration » (les types de shift y exigent `shift_types.manage` ; la liste reste lisible aux
+  employés par son adresse).
+- Bundles `/administration/bundles` : liste (état, confiance, avertissements : non chargé, tiers, licence, activation orpheline),
+  activation et désactivation **pour l'organisation courante seulement** (`tenant()`, jamais un identifiant venu du client), slug validé.
+  Point d'extension `Kintai\Contract\Administration\ActionsAdminBundles` (nouvelle classe du contrat, `ContractVersion::REVISION` inchangée :
+  elle concerne les bundles) : un gestionnaire optionnel y ajoute ses boutons (`ActionAdmin`) depuis son fournisseur de services ; le noyau ne le connaît pas.
+- **Super-admin SaaS** (hors des organisations) : identité centrale (`super_admins`, garde `super_admin`), routes `super-admin/*` sans
+  `ResolveOrganization` mais derrière `EspaceCentral` (mode `saas` et domaine de `KINTAI_CENTRAL_DOMAINS`, 404 ailleurs ; listées dans
+  `RouteGuardTest`), session centrale avec cookie propre (`…_super_admin`) et table propre (`super_admin_sessions` : la table `sessions` n'existe que dans les bases des organisations), contrôleurs Blade sans Livewire
+  (les endpoints Livewire sont des routes d'organisation). Fonctions : lister, créer (avec le premier propriétaire, qui reçoit un lien pour
+  choisir son mot de passe), suspendre (page de confirmation puis action) et réactiver. Aucune suppression. Premier compte :
+  `php artisan kintai:super-admin:creer {email}` (mot de passe en invite masquée).
+- Piège : `StoresTenancyBootstrapper` oublie le Store de session à chaque `run()`. Dans une requête centrale qui crée une organisation, le
+  message flash serait perdu : le résultat passe donc dans l'adresse (identifiant relu en base à l'affichage).
+- Tests d'autorisation : invité, employé, manager d'un magasin, propriétaire, compte d'une autre organisation, session centrale
+  présentée à une organisation, compte désactivé, mauvais domaine, mauvais mode, identifiants forgés (slug, organisation inconnue). La
+  protection CSRF est coupée par Laravel pendant les tests : non vérifiée automatiquement.
+
+### Parcours manuel du jalon 6a
+
+Non rejoué à la main (couvert par les tests ci-dessus) :
+
+1. Auto-hébergé, `KINTAI_LICENCE_URL` et clés réglés : `/administration/licence`, activer une clé, vérifier le palier ; créer un magasin
+   au-delà du plafond : refusé, l'existant reste visible.
+2. Couper le réseau puis `php artisan kintai:licence:verifier` : état « mode dégradé », droits conservés.
+3. `/administration/bundles` : activer, désactiver le bundle d'exemple ; `/administration/mises-a-jour` : rechercher, demander, puis
+   `php artisan kintai:maj:appliquer --maintenant` sur une release signée de test.
+4. SaaS : `php artisan kintai:super-admin:creer root@exemple.test`, ouvrir `/super-admin/connexion` sur le domaine central, créer
+   une organisation, la suspendre puis la réactiver.
 
 ## Logs et CI
 
