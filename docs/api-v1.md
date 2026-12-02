@@ -57,6 +57,6 @@ Chaque événement abonné est envoyé en `POST` JSON : `{ "id": "<uuid>", "even
 
 En-têtes : `X-Kintai-Evenement`, `X-Kintai-Livraison` (uuid), `X-Kintai-Timestamp` (secondes Unix), `X-Kintai-Signature: sha256=<hmac>` où `hmac = HMAC-SHA256(secret, "<timestamp>.<corps brut>")`. Le destinataire doit recalculer la signature, comparer en temps constant et refuser un horodatage trop ancien (5 minutes conseillées).
 
-Politique : 3 tentatives (1, 5, 30 minutes) pour un code non 2xx ou une erreur réseau, aucune redirection suivie, délai de 10 s. En SaaS : `https` obligatoire et adresses privées, locales ou de métadonnées refusées. En auto-hébergé : le réseau local est autorisé (décision de l'administrateur), `http` toléré.
+Politique : 3 tentatives (1, 5, 30 minutes) pour un code non 2xx ou une erreur réseau, aucune redirection suivie, délai de 10 s. Les tentatives espacées exigent une file d'attente `database` avec un worker (`php artisan queue:work`) ; avec `QUEUE_CONNECTION=sync` (valeur posée par l'installateur), l'envoi se fait dans la requête, en une seule tentative. En SaaS : `https` obligatoire et adresses privées, locales ou de métadonnées refusées. En auto-hébergé : le réseau local est autorisé (décision de l'administrateur), `http` toléré.
 
 Événements du noyau : `shift.created`, `shift.updated`, `shift.deleted`, `demande.decided`. Les bundles en déclarent d'autres (préfixés par leur slug).

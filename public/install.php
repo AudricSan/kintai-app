@@ -26,7 +26,8 @@ $reponse = (new Page($base))->repondre(
     $_GET,
     $_POST,
     $_COOKIE,
-    $_SERVER,
+    // Environnement du processus inclus : une instance configurée par l'environnement (sans .env) doit rester verrouillée.
+    array_merge(getenv(), $_ENV, $_SERVER),
 );
 
 http_response_code($reponse['statut']);

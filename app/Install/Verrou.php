@@ -14,11 +14,22 @@ namespace App\Install;
  */
 final class Verrou
 {
-    public function __construct(private readonly string $base) {}
+    /**
+     * @param  array<array-key, mixed>  $env  variables d'environnement du processus (`getenv() + $_ENV + $_SERVER`) :
+     *                                        une instance configurée par l'environnement (Docker, php-fpm) n'a ni `.env` ni verrou
+     */
+    public function __construct(private readonly string $base, private readonly array $env = []) {}
 
     public function installe(): bool
     {
         if (is_file($this->fichierVerrou())) {
+            return true;
+        }
+
+        // Une APP_KEY dans l'environnement du processus l'emporte sur tout `.env` (dotenv est immuable) : l'instance existe déjà.
+        $cle = $this->env['APP_KEY'] ?? '';
+
+        if (is_string($cle) && trim($cle) !== '') {
             return true;
         }
 

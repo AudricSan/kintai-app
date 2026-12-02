@@ -202,4 +202,76 @@ final class InstallationTest extends TenancyTestCase
 
         $this->assertSame(200, $page->repondre('GET', [], [], [], [])['statut']);
     }
+
+    public function test_une_instance_configuree_par_l_environnement_reste_verrouillee(): void
+    {
+        // Ni .env ni verrou (Docker, php-fpm) : l'APP_KEY du processus suffit.
+        $page = new Page($this->baseInstallation, fn () => $this->app);
+
+        $this->assertSame(403, $page->repondre('GET', [], [], [], ['APP_KEY' => 'base64:abcdef'])['statut']);
+        $this->assertSame(200, $page->repondre('GET', [], [], [], ['APP_KEY' => ''])['statut']);
+        $this->assertTrue((new Verrou($this->baseInstallation, ['APP_KEY' => 'base64:abcdef']))->installe());
+
+        $this->expectException(InstallationRefusee::class);
+        (new Installateur($this->baseInstallation, ['APP_KEY' => 'base64:abcdef']))->installer($this->saisieValide(), fn () => $this->app);
+    }
+
+    public function test_une_base_qui_contient_deja_une_organisation_n_est_jamais_reprise_en_main(): void
+    {
+        // Sans .env ni verrou, mais la VRAIE base (variables d'environnement) porte déjà une organisation et ses clients.
+        $existante = $this->organisation('cliente', 'cliente.example.test');
+        $existante->run(fn () => User::factory()->create(['email' => 'patron@cliente.test']));
+
+        try {
+            $this->installateur()->installer($this->saisieValide(), fn () => $this->app);
+            $this->fail("L'installateur a repris une instance existante.");
+        } catch (InstallationRefusee $e) {
+            $this->assertSame('install.err_locked', $e->cleTraduction);
+        }
+
+        $this->assertSame(1, $existante->run(fn (): int => User::query()->count()), 'aucun utilisateur ajouté');
+        $this->assertSame(1, Organization::query()->count());
+        // Ce que la requête avait écrit est retiré : pas de .env orphelin, pas de drapeau.
+        $this->assertFileDoesNotExist($this->baseInstallation.'/.env');
+        $this->assertFileDoesNotExist($this->baseInstallation.'/storage/install.pending');
+        $this->assertFileDoesNotExist($this->baseInstallation.'/storage/installed.lock');
+    }
+
+    public function test_une_reprise_avec_une_autre_adresse_que_le_proprietaire_existant_est_refusee(): void
+    {
+        $this->installateur()->installer($this->saisieValide(), fn () => $this->app);
+        $verrou = new Verrou($this->baseInstallation);
+        File::delete($verrou->fichierVerrou());
+        $verrou->demarrer();
+
+        try {
+            $this->installateur()->installer(['proprietaire_email' => 'pirate@example.test'] + $this->saisieValide(), fn () => $this->app);
+            $this->fail('Une reprise avec un autre propriétaire a été acceptée.');
+        } catch (InstallationRefusee $e) {
+            $this->assertSame('install.err_locked', $e->cleTraduction);
+        }
+
+        $emails = Organization::query()->firstOrFail()->run(fn (): array => User::query()->pluck('email')->all());
+        $this->assertSame(['alice@example.test'], $emails);
+        // La reprise légitime (même adresse) reste possible : le drapeau n'a pas été retiré.
+        $this->assertFileExists($verrou->fichierEnCours());
+        $this->installateur()->installer($this->saisieValide(), fn () => $this->app);
+        $this->assertSame(1, Organization::query()->firstOrFail()->run(fn (): int => User::query()->count()));
+    }
+
+    public function test_le_mode_saas_impose_par_l_environnement_est_refuse(): void
+    {
+        // Le `.env` écrit dit « selfhosted », mais l'environnement du processus l'emporte : la garde relit la configuration réelle.
+        config(['kintai.mode' => 'saas']);
+
+        try {
+            $this->installateur()->installer($this->saisieValide(), fn () => $this->app);
+            $this->fail("L'installation a été acceptée en mode SaaS.");
+        } catch (InstallationRefusee $e) {
+            $this->assertSame('install.err_locked', $e->cleTraduction);
+        }
+
+        $this->assertSame(0, Organization::query()->count());
+        $this->assertFileDoesNotExist($this->baseInstallation.'/.env');
+    }
 }

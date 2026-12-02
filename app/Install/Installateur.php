@@ -6,6 +6,7 @@ namespace App\Install;
 
 use App\Licence\ActionsLicence;
 use App\Models\Organization;
+use App\Models\Role;
 use App\Models\RoleAssignment;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
@@ -32,7 +33,8 @@ final class Installateur
 
     public const LICENCE_SANS_SERVEUR = 'sans_serveur';
 
-    public function __construct(private readonly string $base) {}
+    /** @param  array<array-key, mixed>  $env  variables d'environnement du processus (voir Verrou) */
+    public function __construct(private readonly string $base, private readonly array $env = []) {}
 
     /**
      * @param  array<string, string>  $s  saisie validée (voir Saisie::valider)
@@ -43,7 +45,7 @@ final class Installateur
      */
     public function installer(array $s, callable $demarrer): string
     {
-        $verrou = new Verrou($this->base);
+        $verrou = new Verrou($this->base, $this->env);
 
         if ($verrou->installe()) {
             throw new InstallationRefusee('install.err_locked');
@@ -52,6 +54,9 @@ final class Installateur
         $this->preparerBase($s);
         $env = $this->contenuEnv($s);
 
+        // Une reprise (drapeau déjà posé par une installation interrompue) est la seule situation où une organisation peut déjà exister.
+        $reprise = is_file($verrou->fichierEnCours());
+
         // Le drapeau d'abord : si l'écriture échoue à mi-chemin, l'installation reste reprenable.
         $verrou->demarrer();
         $this->ecrireEnv($env);
@@ -59,11 +64,19 @@ final class Installateur
 
         try {
             $app = $demarrer();
+            $this->refuserInstanceExistante($reprise, $s['proprietaire_email']);
             $app->make(Kernel::class)->call('migrate', ['--force' => true]);
             $organisation = $this->organisation($s);
             $this->proprietaire($organisation, $s);
             $licence = $this->licence($app, $s['licence_cle']);
         } catch (InstallationRefusee $e) {
+            // Refus : on retire ce que cette requête a écrit (le .env n'a de sens que pour une installation qui aboutit).
+            @unlink($this->base.'/.env');
+
+            if (! $reprise) {
+                @unlink($verrou->fichierEnCours());
+            }
+
             throw $e;
         } catch (Throwable $e) {
             // Le détail technique va dans le journal du serveur, jamais dans la page (il peut citer un identifiant).
@@ -166,6 +179,41 @@ final class Installateur
             @unlink($provisoire);
 
             throw new InstallationRefusee('install.err_env_write');
+        }
+    }
+
+    /**
+     * Garde finale, une fois l'application démarrée (c'est seulement là qu'on voit la VRAIE base : un `.env` de l'environnement
+     * du processus l'emporte sur celui qu'on vient d'écrire). L'installateur ne crée qu'une instance auto-hébergée VIERGE :
+     *  - mode SaaS (même fixé par l'environnement) : refus ;
+     *  - une organisation existe et ce n'est pas une reprise : refus (sinon : prise de contrôle du propriétaire) ;
+     *  - reprise, organisation déjà dotée d'un propriétaire qui n'a pas cette adresse : refus.
+     *
+     * @throws InstallationRefusee
+     */
+    private function refuserInstanceExistante(bool $reprise, string $email): void
+    {
+        if (config('kintai.mode') !== 'selfhosted') {
+            throw new InstallationRefusee('install.err_locked');
+        }
+
+        $existante = Organization::query()->first();
+
+        if (! $existante instanceof Organization) {
+            return;
+        }
+
+        if (! $reprise) {
+            throw new InstallationRefusee('install.err_locked');
+        }
+
+        $proprietaires = $existante->run(fn (): array => RoleAssignment::query()
+            ->where('role_id', Role::owner()->id)->whereNull('store_id')->pluck('user_id')->map(
+                fn ($id): string => (string) User::query()->whereKey($id)->value('email'),
+            )->all());
+
+        if ($proprietaires !== [] && ! in_array(mb_strtolower($email), $proprietaires, true)) {
+            throw new InstallationRefusee('install.err_locked');
         }
     }
 

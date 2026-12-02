@@ -376,7 +376,7 @@ final class BundleLoader
         if ($declarations['routesApi'] !== null) {
             // Sans session : résolution de l'organisation d'abord (le jeton vit dans sa base), puis jeton, plafond,
             // refus d'écriture d'un jeton en lecture seule et enfin l'activation du bundle (404 sinon).
-            Route::middleware([ResolveOrganization::class, 'auth:api', 'throttle:api', 'jeton.ecriture', 'bundle:'.$slug])
+            Route::middleware(['api', ResolveOrganization::class, 'auth:api', 'throttle:api', 'jeton.ecriture', 'bundle:'.$slug])
                 ->prefix('api/v1/extensions/'.$slug)
                 ->name('api.v1.bundle.'.$slug.'.')
                 ->group($declarations['routesApi']);

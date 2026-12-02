@@ -55,7 +55,7 @@ final class Page
         ];
 
         // Le verrou passe avant tout le reste : une instance installée ne répond rien d'utile ici.
-        if ((new Verrou($this->base))->installe()) {
+        if ((new Verrou($this->base, $server))->installe()) {
             return $this->rendre(403, $entetes, 'verrouille', $t, $langue, []);
         }
 
@@ -96,7 +96,7 @@ final class Page
 
         if ($erreurs === []) {
             try {
-                $licence = (new Installateur($this->base))->installer($resultat['valeurs'], $this->demarrer);
+                $licence = (new Installateur($this->base, $server))->installer($resultat['valeurs'], $this->demarrer);
 
                 return $this->rendre(200, $entetes, 'termine', $t, $langue, [
                     'licence' => $licence,
