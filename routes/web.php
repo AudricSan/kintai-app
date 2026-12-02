@@ -8,8 +8,10 @@ use App\Http\Controllers\SuperAdmin\ConnexionController as SuperAdminConnexionCo
 use App\Http\Controllers\SuperAdmin\OrganisationsController as SuperAdminOrganisationsController;
 use App\Http\Middleware\ResolveOrganization;
 use App\Livewire\Admin\Bundles as AdminBundles;
+use App\Livewire\Admin\JetonsApi as AdminJetonsApi;
 use App\Livewire\Admin\Licence as AdminLicence;
 use App\Livewire\Admin\MisesAJour as AdminMisesAJour;
+use App\Livewire\Admin\Webhooks as AdminWebhooks;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
@@ -109,6 +111,8 @@ Route::middleware('auth')->group(function (): void {
     Route::prefix('administration')->name('admin.')->group(function (): void {
         Route::get('/', [AdministrationController::class, 'index'])->name('home');
         Route::livewire('/bundles', AdminBundles::class)->middleware('permission:admin.bundles')->name('bundles');
+        Route::livewire('/api', AdminJetonsApi::class)->middleware('permission:admin.api')->name('api');
+        Route::livewire('/webhooks', AdminWebhooks::class)->middleware('permission:admin.webhooks')->name('webhooks');
         Route::livewire('/licence', AdminLicence::class)->middleware('permission:admin.license')->name('license');
         Route::livewire('/mises-a-jour', AdminMisesAJour::class)->middleware('permission:admin.updates')->name('updates');
     });
