@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Plugins\BundleActivations;
 use App\Plugins\BundleLoader;
 use App\Plugins\Host;
 use App\Plugins\TrustPolicy;
@@ -21,6 +22,9 @@ class PluginServiceProvider extends ServiceProvider
         $this->app->singleton(TrustPolicy::class);
         $this->app->singleton(BundleLoader::class);
         $this->app->singleton(PluginHost::class, Host::class);
+
+        // Activations lues dans la base de l'organisation : mémorisées par requête seulement.
+        $this->app->scoped(BundleActivations::class);
     }
 
     public function boot(): void

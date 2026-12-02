@@ -19,8 +19,11 @@ trait ChargeBundles
         return base_path('bundles-exemple/exemple');
     }
 
+    /** Charge le bundle d'exemple, déclaré officiel pour le test (donc aussi chargé en mode saas). */
     protected function chargerExemple(): LoadedBundle
     {
+        config(['kintai.plugins.officiels' => array_values(array_unique([...(array) config('kintai.plugins.officiels'), 'exemple']))]);
+
         return $this->app->make(BundleLoader::class)->chargerUn($this->dossierExemple());
     }
 
