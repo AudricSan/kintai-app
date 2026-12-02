@@ -198,6 +198,7 @@ class Updater
             $this->statut->etape('Migrations');
             $migrationLancee = true;
             $this->migrer();
+            $this->redemarrerFile();
 
             $this->statut->etape('Mise à jour terminée');
         } catch (Throwable $e) {
@@ -273,6 +274,21 @@ class Updater
             if (! $resultat->reussie()) {
                 throw new MajEchouee("La commande « {$arguments[0]} » a échoué (code {$resultat->code}) : ".mb_substr($resultat->sortie, -400));
             }
+        }
+    }
+
+    /**
+     * Un `queue:work` déjà lancé garde l'ancien code en mémoire alors que `vendor` a changé : on lui demande de
+     * redémarrer (il le fait après son job en cours). Au mieux : un échec ici n'annule pas une mise à jour réussie.
+     */
+    private function redemarrerFile(): void
+    {
+        $this->statut->etape('Redémarrage des workers de file');
+
+        try {
+            $this->executeur->executer([$this->binairePhp(), 'artisan', 'queue:restart'], $this->racine);
+        } catch (Throwable) {
+            // Sans importance pour la réussite de la mise à jour.
         }
     }
 

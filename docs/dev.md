@@ -503,9 +503,12 @@ Code dans `App\Maj`. En SaaS : aucune mise à jour par l'interface (déploiement
   bases (SQLite : copie des fichiers central et organisations ; **MySQL/MariaDB : `mysqldump`/`mysql` si présents, sinon mise à jour
   refusée ; non testé contre un vrai serveur**), échange du code par `rename()` en gardant l'ancien dans `ancien/`, migrations
   (`migrate --force` puis `kintai:tenants:migrate`) **dans un sous-processus** (le processus courant a l'ancien code en mémoire).
+  Puis `queue:restart` (au mieux : un `queue:work` déjà lancé garde l'ancien code ; un échec ici n'annule rien).
   Au moindre échec : code et bases restaurés, maintenance levée (`finally`), statut `echouee`. Un retour arrière lui-même incomplet
   garde le site en maintenance et le dit. L'ancienne version et les bases de la dernière mise à jour réussie sont gardées
   (`KINTAI_MAJ_CONSERVER`, 2 par défaut).
+- La planification de `kintai:maj:appliquer` ne s'exécute qu'en auto-hébergé ; sans l'option `--maintenant`, la commande est silencieuse hors auto-hébergé
+  et ne construit pas l'updater (donc pas de sauvegarde ni de requête chaque minute).
 - Déclenchement : l'écran `/administration/mises-a-jour` (rôle global `admin.updates`) **demande** seulement ; `kintai:maj:appliquer`
   (planifiée chaque minute, sans effet sans demande) applique, `--maintenant` depuis un terminal. `kintai:maj:verifier` détecte chaque
   jour ; `KINTAI_MAJ_AUTO=true` transforme la détection en demande. Il faut donc le planificateur (`* * * * * php artisan schedule:run`).
@@ -519,7 +522,7 @@ Code dans `App\Maj`. En SaaS : aucune mise à jour par l'interface (déploiement
 1. Une fois : `php scripts/generate-release-keys.php` ; coller la clé publique dans `App\Maj\ClePublique::BASE64` (puis publier une
    version qui la contient : les installations existantes devront l'avoir reçue avant de pouvoir vérifier) ; enregistrer la clé secrète dans le
    secret GitHub `KINTAI_RELEASE_SIGNING_KEY`, puis l'effacer du terminal.
-2. Mettre `config/kintai.php` `version` à la nouvelle version (le workflow le vérifie), pousser le tag `vX.Y.Z` (ou lancer le workflow à la
+2. Mettre `config/kintai.php` `version` à la nouvelle version (le workflow le vérifie par `scripts/release-version.php`, sans charger Laravel), pousser le tag `vX.Y.Z` (ou lancer le workflow à la
    main). `.github/workflows/release.yml` teste, construit les assets, installe `vendor` sans dev, fabrique l'archive
    (`scripts/build-release.php`, mêmes exclusions que l'updater), la signe (`scripts/sign-release.php`, clé lue dans l'environnement, jamais
    affichée) et crée la release **en brouillon**. Relire puis publier à la main.

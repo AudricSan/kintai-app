@@ -162,6 +162,30 @@ final class CommandesMajTest extends TestCase
         $this->artisan('kintai:maj:appliquer', ['--maintenant' => true])->assertExitCode(1);
     }
 
+    public function test_la_commande_planifiee_est_silencieuse_hors_auto_heberge_et_sans_toucher_a_l_updater(): void
+    {
+        config(['kintai.mode' => 'saas']);
+        $this->mock(Updater::class, fn (MockInterface $m) => $m->shouldNotReceive('appliquer'));
+        Http::fake();
+
+        // Sans l'option, aucun bruit chaque minute ; l'updater (donc la sauvegarde) n'est même pas construit.
+        $this->artisan('kintai:maj:appliquer')->assertExitCode(0);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_l_application_n_est_planifiee_qu_en_auto_heberge(): void
+    {
+        $evenement = collect($this->app->make(Schedule::class)->events())->first(fn ($e): bool => str_contains((string) $e->command, 'kintai:maj:appliquer'));
+        $this->assertNotNull($evenement);
+
+        config(['kintai.mode' => 'selfhosted']);
+        $this->assertTrue($evenement->filtersPass($this->app));
+
+        config(['kintai.mode' => 'saas']);
+        $this->assertFalse($evenement->filtersPass($this->app));
+    }
+
     public function test_la_detection_et_l_application_sont_planifiees(): void
     {
         $evenements = collect($this->app->make(Schedule::class)->events());

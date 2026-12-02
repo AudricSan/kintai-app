@@ -157,6 +157,25 @@ final class PublicationTest extends TestCase
         $this->assertFileDoesNotExist($archive.'.sig');
     }
 
+    public function test_le_script_de_version_lit_la_version_sans_charger_laravel(): void
+    {
+        // Le workflow l'exécute avant `composer install` : config/kintai.php appelle env(), donc ne peut pas être inclus.
+        $sortie = shell_exec('"'.PHP_BINARY.'" '.escapeshellarg(base_path('scripts/release-version.php')).' 2>&1');
+
+        $this->assertSame((string) config('kintai.version'), $sortie);
+
+        $workflow = (string) file_get_contents(base_path('.github/workflows/release.yml'));
+        $this->assertStringContainsString('scripts/release-version.php', $workflow);
+        $this->assertStringNotContainsString("require 'config/kintai.php'", $workflow);
+    }
+
+    public function test_les_workflows_ne_coupent_pas_la_suite_de_tests_au_delai_par_defaut_de_composer(): void
+    {
+        foreach (['ci.yml', 'release.yml'] as $fichier) {
+            $this->assertStringContainsString('COMPOSER_PROCESS_TIMEOUT: 0', (string) file_get_contents(base_path('.github/workflows/'.$fichier)), $fichier);
+        }
+    }
+
     public function test_le_workflow_de_release_publie_en_brouillon_et_ne_contient_aucun_secret(): void
     {
         $workflow = (string) file_get_contents(base_path('.github/workflows/release.yml'));

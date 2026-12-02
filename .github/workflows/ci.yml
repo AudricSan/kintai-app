@@ -11,6 +11,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # La suite complète dépasse les 300 s par défaut de Composer pour ses scripts.
+      COMPOSER_PROCESS_TIMEOUT: 0
     strategy:
       fail-fast: false
       matrix:

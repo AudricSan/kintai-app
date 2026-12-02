@@ -22,9 +22,14 @@ class MajAppliquer extends Command
 
     protected $description = 'Applique la mise à jour demandée (archive signée, sauvegarde, migrations, retour arrière)';
 
-    public function handle(SourceReleases $source, DemandeMaj $demande, Updater $updater): int
+    public function handle(SourceReleases $source, DemandeMaj $demande): int
     {
         if (config('kintai.mode') !== 'selfhosted') {
+            // Planifiée chaque minute : silencieuse hors auto-hébergé ; ne refuse bruyamment que si on le demande explicitement.
+            if (! $this->option('maintenant')) {
+                return self::SUCCESS;
+            }
+
             $this->error('Mises à jour par l\'application réservées à l\'auto-hébergé.');
 
             return self::FAILURE;
@@ -46,8 +51,10 @@ class MajAppliquer extends Command
             return self::FAILURE;
         }
 
+        // Résolu seulement maintenant : l'updater construit la sauvegarde (requête sur les organisations, pilote de base),
+        // ce qui n'a rien à faire à chaque minute sans demande.
         try {
-            $updater->appliquer($release, (int) config('kintai.maj.conserver', 2));
+            app(Updater::class)->appliquer($release, (int) config('kintai.maj.conserver', 2));
         } catch (MajRefusee $e) {
             $demande->annuler();
             $this->error('Mise à jour refusée : '.$e->getMessage());

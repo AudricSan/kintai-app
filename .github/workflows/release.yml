@@ -23,6 +23,9 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      # La suite complète dépasse les 300 s par défaut de Composer pour ses scripts.
+      COMPOSER_PROCESS_TIMEOUT: 0
     steps:
       - uses: actions/checkout@v4
 
@@ -56,7 +59,7 @@ jobs:
 
       - name: Vérifier que la version publiée est celle du code
         run: |
-          code=$(php -r "echo (require 'config/kintai.php')['version'];")
+          code=$(php scripts/release-version.php)
           if [ "$code" != "$VERSION" ]; then
             echo "config/kintai.php dit $code, la release demandée est $VERSION." >&2
             exit 1

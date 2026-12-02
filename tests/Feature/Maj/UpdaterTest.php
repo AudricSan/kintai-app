@@ -159,7 +159,7 @@ final class UpdaterTest extends TestCase
         // Maintenance puis levée ; migrations dans l'ordre, dans la racine.
         $this->assertSame(['down', 'up'], $this->maintenance->historique);
         $this->assertSame(['-v'], array_map(fn (array $a): string => implode(' ', array_slice($a['commande'], 1)), array_slice($executeur->appels, 0, 1)));
-        $this->assertSame(['artisan migrate --force --no-interaction', 'artisan kintai:tenants:migrate'], array_map(fn (string $c): string => 'artisan '.$c, $executeur->commandesArtisan()));
+        $this->assertSame(['migrate --force --no-interaction', 'kintai:tenants:migrate', 'queue:restart'], $executeur->commandesArtisan());
         foreach ($executeur->appels as $appel) {
             $this->assertSame($this->racine, $appel['dossier']);
         }
@@ -173,6 +173,17 @@ final class UpdaterTest extends TestCase
         $statut = $this->statut();
         $this->assertSame(StatutMaj::REUSSIE, $statut['etat'] ?? null);
         $this->assertSame('1.1.0', $statut['version'] ?? null);
+    }
+
+    public function test_un_echec_du_redemarrage_des_workers_n_annule_pas_la_mise_a_jour(): void
+    {
+        $executeur = new ExecuteurFictif(fn (array $c): ?ResultatCommande => ($c[2] ?? '') === 'queue:restart' ? new ResultatCommande(1, 'cache indisponible') : null);
+
+        $this->updater($executeur)->appliquer($this->servir());
+
+        $this->assertFileExists($this->racine.'/app/Nouveau.php');
+        $this->assertSame(StatutMaj::REUSSIE, $this->statut()['etat'] ?? null);
+        $this->assertSame(['down', 'up'], $this->maintenance->historique);
     }
 
     public function test_une_signature_invalide_ne_touche_a_rien_et_n_extrait_rien(): void
