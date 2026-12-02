@@ -111,6 +111,17 @@ class Shift extends Model
     }
 
     /**
+     * Tri chronologique : jour local puis début réel.
+     *
+     * @param  Builder<Shift>  $query
+     */
+    #[Scope]
+    protected function ordonnes(Builder $query): void
+    {
+        $query->orderBy('date_locale')->orderBy('debut_utc')->orderBy('id');
+    }
+
+    /**
      * Shifts pas encore terminés (à venir ou en cours).
      *
      * @param  Builder<Shift>  $query

@@ -4,8 +4,11 @@ use App\Http\Controllers\LocaleController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
+use App\Livewire\Availabilities\Edit as AvailabilitiesEdit;
 use App\Livewire\Roles\Form as RolesForm;
 use App\Livewire\Roles\Index as RolesIndex;
+use App\Livewire\Shifts\Form as ShiftsForm;
+use App\Livewire\Shifts\Index as ShiftsIndex;
 use App\Livewire\ShiftTypes\Form as ShiftTypesForm;
 use App\Livewire\ShiftTypes\Index as ShiftTypesIndex;
 use App\Livewire\Stores\Form as StoresForm;
@@ -36,6 +39,13 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/types-de-shift', ShiftTypesIndex::class)->middleware('permission:shift_types.view')->name('shift-types.index');
     Route::livewire('/types-de-shift/creer', ShiftTypesForm::class)->middleware('permission:shift_types.manage')->name('shift-types.create');
     Route::livewire('/types-de-shift/{shiftType}', ShiftTypesForm::class)->middleware('permission:shift_types.manage')->name('shift-types.edit');
+
+    Route::livewire('/shifts', ShiftsIndex::class)->middleware('permission:shifts.view')->name('shifts.index');
+    Route::livewire('/shifts/creer', ShiftsForm::class)->middleware('permission:shifts.create')->name('shifts.create');
+    Route::livewire('/shifts/{shift}', ShiftsForm::class)->middleware('permission:shifts.update')->name('shifts.edit');
+
+    // Chacun ne modifie que ses propres disponibilités : pas de permission, l'utilisateur est celui de la session.
+    Route::livewire('/disponibilites', AvailabilitiesEdit::class)->name('availabilities.edit');
 
     Route::middleware('permission:roles.manage')->group(function (): void {
         Route::livewire('/roles', RolesIndex::class)->name('roles.index');

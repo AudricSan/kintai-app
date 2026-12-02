@@ -13,6 +13,7 @@ use App\Services\UserHasUpcomingShifts;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\ServiceProvider;
@@ -47,6 +48,10 @@ class AppServiceProvider extends ServiceProvider
         foreach (PermissionCatalog::all() as $cle) {
             Gate::define($cle, fn (User $user, ?Store $store = null): bool => Permissions::allows($user, $cle, $store?->id));
         }
+
+        // @permission('cle') : permission détenue dans au moins un périmètre (global ou un magasin), pour le menu.
+        // @can ne conviendrait pas : sans magasin il exige un rôle global et cacherait le menu aux managers d'un magasin.
+        Blade::if('permission', fn (string $cle): bool => (($user = Auth::user()) instanceof User) && Permissions::allowsAnywhere($user, $cle));
 
         // Lien de réinitialisation : jamais construit depuis l'en-tête Host de la requête (url() s'y fie,
         // et en auto-hébergé n'importe quel Host est accepté). Base = domaine de l'organisation en SaaS,
