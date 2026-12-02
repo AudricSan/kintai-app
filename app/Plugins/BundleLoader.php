@@ -6,6 +6,7 @@ namespace App\Plugins;
 
 use App\Auth\PermissionCatalog;
 use App\Auth\Permissions;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -138,7 +139,7 @@ final class BundleLoader
     /**
      * Lit et valide toutes les déclarations du bundle AVANT d'en enregistrer une : pas de demi-bundle.
      *
-     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>}
+     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>}
      */
     private function collecter(Manifest $manifest, Bundle $bundle, string $racine): array
     {
@@ -169,7 +170,20 @@ final class BundleLoader
             $widgets[] = $widget;
         }
 
+        $ecouteurs = [];
+
+        foreach ($this->elements($bundle->ecouteurs()) as $evenement => $classes) {
+            foreach ($this->elements($classes) as $classe) {
+                if (! is_string($evenement) || ! is_string($classe) || ! class_exists($classe) || ! method_exists($classe, 'handle')) {
+                    throw new RuntimeException('Écouteur invalide : une classe avec une méthode handle() est attendue.');
+                }
+
+                $ecouteurs[$evenement][] = $classe;
+            }
+        }
+
         return [
+            'ecouteurs' => $ecouteurs,
             'navigation' => $navigation,
             'widgets' => $widgets,
             'permissions' => $permissions,
@@ -225,7 +239,7 @@ final class BundleLoader
      * Enregistre ce que le bundle déclare. Global : l'état par organisation est vérifié à chaque usage
      * (middleware `bundle:`, BundleActivations), pas ici.
      *
-     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>}  $declarations
+     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>}  $declarations
      */
     private function enregistrer(Manifest $manifest, array $declarations): void
     {
@@ -237,6 +251,17 @@ final class BundleLoader
             // Une capacité Gate par clé, comme pour le noyau (indépendant de l'ordre des fournisseurs de services).
             foreach (PermissionCatalog::clesDuBundle($slug) as $cle) {
                 Permissions::definirGate($cle);
+            }
+        }
+
+        // Écouteurs globaux, mais n'agissent que pour une organisation où le bundle est actif (jamais hors organisation).
+        foreach ($declarations['ecouteurs'] as $evenement => $classes) {
+            foreach ($classes as $classe) {
+                Event::listen($evenement, function (mixed ...$arguments) use ($slug, $classe): void {
+                    if (app(BundleActivations::class)->estActif($slug)) {
+                        app($classe)->handle(...$arguments);
+                    }
+                });
             }
         }
 
