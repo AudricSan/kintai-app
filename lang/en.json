@@ -476,5 +476,7 @@
     "super.suspended": "Organization \":nom\" suspended.",
     "super.reactivated": "Organization \":nom\" reactivated.",
     "super.created_mail_sent": "Organization \":nom\" created; the password link was sent to the owner.",
-    "super.created_mail_failed": "Organization \":nom\" created, but the email could not be sent: the owner can request the link from the login page."
+    "super.created_mail_failed": "Organization \":nom\" created, but the email could not be sent: the owner can request the link from the login page.",
+    "api.read_only_token": "This token is read-only: it cannot change any data.",
+    "permissions.action.api": "API tokens"
 }

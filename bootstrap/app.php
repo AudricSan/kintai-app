@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\ContentSecurityPolicy;
 use App\Http\Middleware\EspaceCentral;
+use App\Http\Middleware\RefuserEcritureLectureSeule;
 use App\Http\Middleware\RequireBundle;
 use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\ResolveOrganization;
@@ -20,6 +21,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -30,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'bundle' => RequireBundle::class,
             'central' => EspaceCentral::class,
             'super-admin' => SuperAdminConnecte::class,
+            'jeton.ecriture' => RefuserEcritureLectureSeule::class,
         ]);
 
         // Proxys de confiance : configurables (KINTAI_TRUSTED_PROXIES), aucun par défaut.

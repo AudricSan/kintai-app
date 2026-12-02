@@ -44,6 +44,12 @@ return [
             'provider' => 'users',
         ],
 
+        // API REST : jeton Bearer d'un utilisateur de l'organisation (voir App\Api\JetonsApi), sans session.
+        'api' => [
+            'driver' => 'jeton',
+            'provider' => 'users',
+        ],
+
         // Super-administrateurs de la plateforme SaaS : identité centrale, sans rapport avec les utilisateurs d'organisation.
         'super_admin' => [
             'driver' => 'session',

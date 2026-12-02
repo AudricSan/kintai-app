@@ -204,7 +204,7 @@ final class PermissionsTest extends TenancyTestCase
             ->set('permissions', [])
             ->call('enregistrer')
             ->assertHasErrors(['nom']);
-        $this->assertCount(18, $owner->permissions());
+        $this->assertCount(count(PermissionCatalog::clesDuNoyau()), $owner->permissions());
     }
 
     public function test_les_composants_roles_exigent_roles_manage(): void
