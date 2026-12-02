@@ -1,6 +1,10 @@
 <div>
     <h1>{{ __('shifts.title') }}</h1>
 
+    @if ($store !== null)
+        <x-planning.onglets actif="liste" :magasin="$store->id" :date="$debut?->format('Y-m-d')" />
+    @endif
+
     <div class="toolbar">
         <div class="field">
             <label for="magasin">{{ __('shifts.store') }}</label>
@@ -21,6 +25,16 @@
             <select id="employe" wire:model.live="employe">
                 <option value="">{{ __('shifts.all_employees') }}</option>
                 @foreach ($employes as $option)
+                    <option value="{{ $option->id }}">{{ $option->nom }}</option>
+                @endforeach
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="type">{{ __('shifts.type') }}</label>
+            <select id="type" wire:model.live="type">
+                <option value="">{{ __('planning.all_types') }}</option>
+                @foreach ($types as $option)
                     <option value="{{ $option->id }}">{{ $option->nom }}</option>
                 @endforeach
             </select>

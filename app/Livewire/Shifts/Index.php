@@ -7,6 +7,7 @@ namespace App\Livewire\Shifts;
 use App\Auth\Permissions;
 use App\Livewire\Concerns\AutorisePermissions;
 use App\Models\Shift;
+use App\Models\ShiftType;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Shifts\SemaineMagasin;
@@ -19,7 +20,7 @@ use Livewire\Component;
 
 /**
  * Liste d'une semaine de shifts pour un magasin (ce n'est pas la grille). Filtres appliqués instantanément :
- * magasin, semaine (n'importe quel jour de la semaine voulue) et employé.
+ * magasin, semaine (n'importe quel jour de la semaine voulue), employé et type.
  */
 class Index extends Component
 {
@@ -31,10 +32,19 @@ class Index extends Component
 
     public string $employe = '';
 
+    public string $type = '';
+
     public function mount(): void
     {
         $this->autoriserQuelquePart('shifts.view');
         $this->semaine = CarbonImmutable::now()->format('Y-m-d');
+    }
+
+    public function updatedMagasin(): void
+    {
+        // Employé et type appartiennent au magasin précédent.
+        $this->employe = '';
+        $this->type = '';
     }
 
     public function supprimer(int $id, ShiftWriter $ecrivain): void
@@ -64,6 +74,7 @@ class Index extends Component
         // Un magasin hors périmètre (identifiant forgé) retombe sur le premier magasin permis.
         $store = $magasins->firstWhere('id', (int) $this->magasin) ?? $magasins->first();
         $shifts = collect();
+        $types = collect();
         $employes = collect();
         $debut = $fin = null;
 
@@ -75,11 +86,14 @@ class Index extends Component
                 ->orderBy('nom')
                 ->get();
 
+            $types = ShiftType::query()->visiblesPour($store->id)->orderBy('ordre')->orderBy('nom')->get();
+
             $shifts = Shift::query()
                 ->with(['employe', 'type', 'store'])
                 ->where('store_id', $store->id)
                 ->whereBetween('date_locale', [$debut->format('Y-m-d'), $fin->format('Y-m-d')])
                 ->when((int) $this->employe > 0, fn ($q) => $q->where('user_id', (int) $this->employe))
+                ->when((int) $this->type > 0, fn ($q) => $q->where('shift_type_id', (int) $this->type))
                 ->ordonnes()
                 ->get();
         }
@@ -88,6 +102,7 @@ class Index extends Component
             'magasins' => $magasins,
             'store' => $store,
             'employes' => $employes,
+            'types' => $types,
             'shifts' => $shifts,
             'debut' => $debut,
             'fin' => $fin,
