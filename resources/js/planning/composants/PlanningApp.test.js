@@ -94,6 +94,35 @@ describe('grille de planning (composant)', () => {
         expect(conteneur.querySelectorAll('.bloc--suite')).toHaveLength(1);
     });
 
+    it('affiche les absences fournies par le serveur sous le jour concerné, avec le nom de l employé', async () => {
+        const absences = [{ user_id: 10, debut: '2027-03-30', fin: '2027-03-31', libelle: 'Congé', bloquante: true }];
+        await monter((url, options) => (options.method === 'GET' ? reponse(200, { ...donnees(), absences }) : null));
+
+        const entetes = [...conteneur.querySelectorAll('.grille__titre')];
+        const textes = entetes.map((entete) => [...entete.querySelectorAll('.grille__absence')].map((li) => li.textContent));
+
+        // Semaine du lundi 29 mars : mardi 30 et mercredi 31 seulement.
+        expect(textes).toEqual([[], ['Ana : Congé'], ['Ana : Congé'], [], [], [], []]);
+    });
+
+    it('sans absence, aucun bloc d absence n est dessiné', async () => {
+        await monter(() => null);
+
+        expect(conteneur.querySelectorAll('.grille__absences')).toHaveLength(0);
+    });
+
+    it('en vue jour, l absence est sous la colonne de l employé concerné', async () => {
+        const absences = [{ user_id: 11, debut: '2027-03-29', fin: '2027-03-29', libelle: 'Congé', bloquante: true }];
+        await monter((url, options) => (options.method === 'GET' ? reponse(200, { ...donnees(), absences }) : null));
+
+        [...conteneur.querySelectorAll('button')].find((bouton) => bouton.textContent === 'Jour')?.click();
+        await attendre();
+
+        const entetes = [...conteneur.querySelectorAll('.grille__titre')];
+        expect(entetes.map((entete) => entete.querySelectorAll('.grille__absence').length)).toEqual([0, 1]);
+        expect(entetes[1].textContent).toContain('Congé');
+    });
+
     it('envoie les cookies et jetons attendus pour la lecture', async () => {
         await monter(() => null);
 

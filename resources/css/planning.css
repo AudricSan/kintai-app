@@ -451,3 +451,21 @@
         font-size: var(--font-size-sm);
     }
 }
+
+/* Absences (fournies par les bundles actifs) : dans l'en-tête de colonne de la grille et dans le calendrier mensuel */
+.grille__absences {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-sm);
+}
+
+.grille__absence,
+.mois__absence {
+    display: block;
+    padding: 0 var(--space-1);
+    border-left: var(--space-1) solid var(--color-danger);
+    background: var(--color-surface-alt);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+}

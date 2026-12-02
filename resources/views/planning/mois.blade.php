@@ -66,6 +66,9 @@
                         @php($urlJour = route('planning.index', ['magasin' => $store->id, 'date' => $cle, 'vue' => 'jour']))
                         <td class="{{ $jour->month !== $premier->month ? 'mois__jour--hors' : '' }} {{ $cle === $aujourdhui ? 'mois__jour--aujourdhui' : '' }}">
                             <a class="mois__numero" href="{{ $urlJour }}" aria-label="{{ __('planning.day_open', ['jour' => $jour->locale(app()->getLocale())->translatedFormat('l j F')]) }}">{{ $jour->day }}</a>
+                            @foreach ($absences[$cle] ?? [] as $absence)
+                                <span class="mois__absence">{{ $absence }}</span>
+                            @endforeach
                             @foreach ($duJour->take(3) as $shift)
                                 <span class="mois__shift" @if ($shift->type) data-couleur="{{ $shift->type->couleur }}" @endif>{{ $shift->debutLocal()->format('H:i') }} {{ $shift->employe?->nom }}</span>
                             @endforeach

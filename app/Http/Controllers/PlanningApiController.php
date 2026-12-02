@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Absences\Absences;
 use App\Auth\Permissions;
 use App\Models\Shift;
 use App\Models\ShiftType;
@@ -18,6 +19,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Kintai\Contract\Absences\Absence;
 
 /**
  * Endpoints internes de la grille de planning (session + CSRF, JSON). Ils ne font qu'autoriser, fusionner
@@ -32,6 +34,7 @@ final class PlanningApiController extends Controller
     public function __construct(
         private readonly ShiftPresenter $presentateur,
         private readonly SemaineMagasin $semaines,
+        private readonly Absences $absences,
     ) {}
 
     /** Magasins, employés, types et shifts d'une fenêtre de dates locales du magasin. */
@@ -78,6 +81,9 @@ final class PlanningApiController extends Controller
 
         $peutModifier = Permissions::allows($acteur, 'shifts.update', $store->id);
 
+        // Absences fournies par les bundles actifs (congés...) des employés du magasin sur la fenêtre, en jours locaux.
+        $absences = $this->absences->pour($employes->modelKeys(), $donnees['debut'], $donnees['fin']);
+
         return response()->json([
             'magasin' => [
                 'id' => $store->id,
@@ -97,6 +103,13 @@ final class PlanningApiController extends Controller
                 'pause_minutes' => $t->pause_minutes,
             ])->values(),
             'shifts' => $shifts->map(fn (Shift $s): array => $this->presentateur->toArray($s, $peutModifier))->values(),
+            'absences' => array_map(fn (Absence $a): array => [
+                'user_id' => $a->utilisateurId,
+                'debut' => $a->debut,
+                'fin' => $a->fin,
+                'libelle' => $a->libelle,
+                'bloquante' => $a->bloquante,
+            ], $absences),
             'droits' => [
                 'creer' => Permissions::allows($acteur, 'shifts.create', $store->id),
                 'modifier' => $peutModifier,

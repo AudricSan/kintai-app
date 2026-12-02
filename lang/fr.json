@@ -302,5 +302,8 @@
     "notifications.msg.approved": "Votre demande (:type : :resume) a été approuvée par :acteur.",
     "notifications.msg.refused": "Votre demande (:type : :resume) a été refusée par :acteur.",
     "notifications.msg.cancelled_by_requester": ":demandeur a annulé sa demande (:type : :resume).",
-    "notifications.msg.cancelled_by_approver": "Votre demande (:type : :resume) a été annulée par :acteur."
+    "notifications.msg.cancelled_by_approver": "Votre demande (:type : :resume) a été annulée par :acteur.",
+    "shifts.error_absence": "Cet employé est absent (:libelle, du :debut au :fin) : impossible de le planifier.",
+    "shifts.warning_absence": "Cet employé est déclaré absent ce jour-là.",
+    "planning.absences": "Absences"
 }

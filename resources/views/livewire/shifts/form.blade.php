@@ -2,6 +2,7 @@
     <h1>{{ $shiftId === null ? __('shifts.create_title') : __('shifts.edit_title') }}</h1>
 
     @error('chevauchement') <p role="alert">{{ $message }}</p> @enderror
+    @error('absence') <p role="alert">{{ $message }}</p> @enderror
 
     <form wire:submit="enregistrer">
         <div class="field">

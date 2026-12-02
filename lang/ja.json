@@ -302,5 +302,8 @@
     "notifications.msg.approved": "あなたのリクエスト（:type：:resume）は :acteur さんが承認しました。",
     "notifications.msg.refused": "あなたのリクエスト（:type：:resume）は :acteur さんが却下しました。",
     "notifications.msg.cancelled_by_requester": ":demandeur さんがリクエスト（:type：:resume）を取り消しました。",
-    "notifications.msg.cancelled_by_approver": "あなたのリクエスト（:type：:resume）は :acteur さんが取り消しました。"
+    "notifications.msg.cancelled_by_approver": "あなたのリクエスト（:type：:resume）は :acteur さんが取り消しました。",
+    "shifts.error_absence": "この従業員は不在です（:libelle、:debut から :fin まで）。シフトを入れられません。",
+    "shifts.warning_absence": "この従業員はその日不在として登録されています。",
+    "planning.absences": "不在"
 }

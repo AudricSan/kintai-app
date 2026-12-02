@@ -410,6 +410,9 @@ const conflit = computed(() => apercu.value !== null && apercu.value.conflit);
             >
                 <span class="grille__titre-principal">{{ colonne.titre }}</span>
                 <span v-if="colonne.sousTitre" class="grille__titre-secondaire">{{ colonne.sousTitre }}</span>
+                <ul v-if="colonne.absences && colonne.absences.length > 0" class="grille__absences" :aria-label="t('planning.absences')">
+                    <li v-for="(absence, position) in colonne.absences" :key="position" class="grille__absence">{{ absence }}</li>
+                </ul>
             </div>
         </div>
 

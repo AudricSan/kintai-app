@@ -302,5 +302,8 @@
     "notifications.msg.approved": "Your request (:type: :resume) was approved by :acteur.",
     "notifications.msg.refused": "Your request (:type: :resume) was refused by :acteur.",
     "notifications.msg.cancelled_by_requester": ":demandeur cancelled their request (:type: :resume).",
-    "notifications.msg.cancelled_by_approver": "Your request (:type: :resume) was cancelled by :acteur."
+    "notifications.msg.cancelled_by_approver": "Your request (:type: :resume) was cancelled by :acteur.",
+    "shifts.error_absence": "This employee is absent (:libelle, from :debut to :fin): they cannot be scheduled.",
+    "shifts.warning_absence": "This employee is marked as absent that day.",
+    "planning.absences": "Absences"
 }

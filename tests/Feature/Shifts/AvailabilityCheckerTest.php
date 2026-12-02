@@ -28,23 +28,23 @@ final class AvailabilityCheckerTest extends TenancyTestCase
     public function test_aucune_declaration_aucun_avertissement(): void
     {
         // 2027-06-14 est un lundi.
-        $this->assertSame([], (new AvailabilityChecker)->warnings($this->employe->id, $this->store->id, '2027-06-14'));
+        $this->assertSame([], app(AvailabilityChecker::class)->warnings($this->employe->id, $this->store->id, '2027-06-14'));
     }
 
     public function test_jour_non_disponible_donne_un_avertissement(): void
     {
         Availability::query()->create(['user_id' => $this->employe->id, 'store_id' => $this->store->id, 'jour_semaine' => 1, 'disponible' => false]);
 
-        $this->assertSame(['shifts.warning_unavailable'], (new AvailabilityChecker)->warnings($this->employe->id, $this->store->id, '2027-06-14'));
+        $this->assertSame(['shifts.warning_unavailable'], app(AvailabilityChecker::class)->warnings($this->employe->id, $this->store->id, '2027-06-14'));
         // Le mardi n'est pas déclaré : rien à signaler.
-        $this->assertSame([], (new AvailabilityChecker)->warnings($this->employe->id, $this->store->id, '2027-06-15'));
+        $this->assertSame([], app(AvailabilityChecker::class)->warnings($this->employe->id, $this->store->id, '2027-06-15'));
     }
 
     public function test_un_jour_disponible_ne_donne_aucun_avertissement(): void
     {
         Availability::query()->create(['user_id' => $this->employe->id, 'store_id' => $this->store->id, 'jour_semaine' => 1, 'disponible' => true]);
 
-        $this->assertSame([], (new AvailabilityChecker)->warnings($this->employe->id, $this->store->id, '2027-06-14'));
+        $this->assertSame([], app(AvailabilityChecker::class)->warnings($this->employe->id, $this->store->id, '2027-06-14'));
     }
 
     public function test_les_disponibilites_d_un_autre_magasin_ou_utilisateur_sont_ignorees(): void
@@ -53,6 +53,6 @@ final class AvailabilityCheckerTest extends TenancyTestCase
         Availability::query()->create(['user_id' => $this->employe->id, 'store_id' => $autre->id, 'jour_semaine' => 1, 'disponible' => false]);
         Availability::query()->create(['user_id' => User::factory()->create()->id, 'store_id' => $this->store->id, 'jour_semaine' => 1, 'disponible' => false]);
 
-        $this->assertSame([], (new AvailabilityChecker)->warnings($this->employe->id, $this->store->id, '2027-06-14'));
+        $this->assertSame([], app(AvailabilityChecker::class)->warnings($this->employe->id, $this->store->id, '2027-06-14'));
     }
 }
