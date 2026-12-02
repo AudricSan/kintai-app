@@ -15,3 +15,7 @@ Schedule::command('kintai:licence:verifier')->daily()->withoutOverlapping();
 // demande n'existe (écran d'administration ou KINTAI_MAJ_AUTO). Le code n'est jamais remplacé dans une requête web.
 Schedule::command('kintai:maj:verifier')->daily()->withoutOverlapping();
 Schedule::command('kintai:maj:appliquer')->everyMinute()->withoutOverlapping(120)->when(fn (): bool => config('kintai.mode') === 'selfhosted');
+
+// Sauvegardes : chaque nuit (bases de toutes les organisations + fichiers, rétention). Un ordonnanceur externe peut
+// aussi appeler POST /api/cron/sauvegarde avec le jeton KINTAI_CRON_TOKEN.
+Schedule::command('kintai:backup')->dailyAt('02:30')->withoutOverlapping();

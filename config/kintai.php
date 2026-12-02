@@ -139,6 +139,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Sauvegardes et tâches planifiées externes
+    |--------------------------------------------------------------------------
+    |
+    | `dossier` : chemin ABSOLU des archives (jamais le disque `local`, déraciné par organisation) ; `conserver` :
+    | nombre d'archives gardées. `cron.token` : jeton Bearer de l'endpoint `POST /api/cron/sauvegarde` pour un
+    | ordonnanceur externe ; sans valeur, l'endpoint n'existe pas (404). Le jeton se règle dans le .env de l'installation.
+    |
+    */
+
+    'sauvegardes' => [
+        'dossier' => env('KINTAI_SAUVEGARDES_DOSSIER', storage_path('app/backups')),
+        'conserver' => (int) env('KINTAI_SAUVEGARDES_CONSERVER', 7),
+    ],
+
+    'cron' => [
+        'token' => (string) env('KINTAI_CRON_TOKEN', ''),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Moteur de plugins (bundles)
     |--------------------------------------------------------------------------
     |

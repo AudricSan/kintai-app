@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\MoiController;
 use App\Http\Controllers\Api\V1\ShiftsController;
 use App\Http\Controllers\Api\V1\TypesDeShiftController;
 use App\Http\Controllers\Api\V1\UtilisateursController;
+use App\Http\Controllers\CronController;
 use App\Http\Middleware\ResolveOrganization;
 use Illuminate\Support\Facades\Route;
 
@@ -40,3 +41,7 @@ Route::prefix('v1')->name('api.v1.')->middleware([ResolveOrganization::class, 'a
     Route::post('/demandes/{id}/approuver', [DemandesController::class, 'approuver'])->whereNumber('id')->name('requests.approve');
     Route::post('/demandes/{id}/refuser', [DemandesController::class, 'refuser'])->whereNumber('id')->name('requests.refuse');
 });
+
+// Ordonnanceur externe : route CENTRALE (aucune organisation, la sauvegarde couvre toute l'installation), jeton Bearer
+// KINTAI_CRON_TOKEN seulement, 404 s'il n'est pas réglé. Listée dans RouteGuardTest.
+Route::post('/cron/sauvegarde', [CronController::class, 'sauvegarde'])->middleware('throttle:10,1')->name('api.cron.backup');

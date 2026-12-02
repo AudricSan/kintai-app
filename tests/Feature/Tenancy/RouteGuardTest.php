@@ -14,6 +14,7 @@ final class RouteGuardTest extends TestCase
     /** URIs des routes centrales déclarées (sans résolution d'organisation). */
     private const ROUTES_CENTRALES = [
         'up', // sonde de santé, exemptée dans le middleware
+        'api/cron/sauvegarde', // ordonnanceur externe : toute l'installation, jeton Bearer (CronController)
     ];
 
     /** Toute route qui n'est pas déclarée centrale doit passer par ResolveOrganization. */
