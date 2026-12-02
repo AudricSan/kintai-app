@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Providers\AppServiceProvider;
+use App\Tenancy\RequiresTenant;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -13,7 +14,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * Même notification, canal e-mail, par la file d'attente : le job porte l'organisation (le worker l'initialise)
  * et le message est rendu dans la langue du destinataire (`User::preferredLocale()`), pas celle de l'auteur de l'action.
  */
-final class NotificationKintaiMail extends NotificationKintai implements ShouldQueue
+final class NotificationKintaiMail extends NotificationKintai implements RequiresTenant, ShouldQueue
 {
     use Queueable;
 

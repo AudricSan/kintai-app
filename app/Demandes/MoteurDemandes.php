@@ -369,6 +369,10 @@ final class MoteurDemandes
             [$demande, $type] = $this->charger($id, verrou: true);
             $ancien = $demande->statut;
 
+            // Même verrou que ShiftWriter (ligne de l'employé) : une décision et l'écriture d'un shift du demandeur, ou deux
+            // dépôts simultanés du même employé, passent l'un après l'autre (MySQL ; SQLite sérialise déjà les écritures).
+            User::query()->whereKey($demande->user_id)->lockForUpdate()->first();
+
             $colonnes = $autoriser($demande, $type);
 
             if (! $ancien->peutPasserA($vers)) {

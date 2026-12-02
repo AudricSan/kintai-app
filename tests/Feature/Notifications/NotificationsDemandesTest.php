@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\Role;
 use App\Models\Store;
 use App\Models\User;
+use App\Notifications\NotificationKintaiMail;
 use App\Notifications\Preferences;
 use App\Notifications\TypeNotification;
 use App\Plugins\BundleActivator;
@@ -19,6 +20,7 @@ use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
@@ -227,7 +229,7 @@ final class NotificationsDemandesTest extends TenancyTestCase
         {
             protected function doSend(SentMessage $message): void
             {
-                throw new \RuntimeException('SMTP en panne');
+                throw new RuntimeException('SMTP en panne');
             }
 
             public function __toString(): string
@@ -271,5 +273,18 @@ final class NotificationsDemandesTest extends TenancyTestCase
         $this->assertStringContainsString('承認しました', (string) $mail->getHtmlBody());
         $this->assertStringContainsString('2027-06-14', (string) $mail->getHtmlBody());
         $this->assertStringContainsString('http://alpha.example.test/demandes/'.$demande->id, (string) $mail->getHtmlBody());
+    }
+
+    public function test_un_courriel_en_file_hors_organisation_est_refuse(): void
+    {
+        config(['queue.default' => 'database']);
+        $destinataire = $this->employe;
+        tenancy()->end();
+
+        // Sans organisation initialisée, le job partirait sans tenant_id : la garde du fournisseur de tenancy l'arrête.
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('exige une organisation');
+
+        $destinataire->notify(new NotificationKintaiMail(TypeNotification::DemandeATraiter, 'notifications.msg.to_handle', [], '/demandes/1'));
     }
 }

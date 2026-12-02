@@ -134,7 +134,8 @@ final class ShiftWriter
                 throw ValidationException::withMessages(['chevauchement' => __('shifts.error_overlap')]);
             }
 
-            // Même verrou que le chevauchement : un congé approuvé en même temps qu'un shift ne passe pas entre les deux.
+            // Sous le verrou de la ligne employé, comme le chevauchement : MoteurDemandes verrouille la même ligne pour
+            // décider d'une demande, donc un congé approuvé en même temps qu'un shift ne passe pas entre les deux (MySQL).
             $this->refuserSiAbsent($userId, $store, $shift);
 
             $shift->fill([

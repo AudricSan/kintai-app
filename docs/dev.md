@@ -384,7 +384,9 @@ Unique point d'écriture (écrans, plus tard API). Tables par organisation : `de
 - Chaque action recharge la demande en base **dans la transaction, ligne verrouillée** (MySQL), vérifie que le type est toujours
   disponible (bundle actif sur l'organisation, sinon 404), **ré-autorise sur le magasin de la demande tel qu'en base**, puis fait
   une mise à jour **conditionnelle sur l'ancien statut** (protège aussi SQLite) : une double décision lève `TransitionInvalide`.
-  Historique et `apresChangement()` du type sont dans la même transaction (une exception du bundle annule le changement).
+  Historique et `apresChangement()` du type sont dans la même transaction (une exception du bundle annule le changement). La ligne
+  de l'employé demandeur est verrouillée comme dans `ShiftWriter` : une décision et l'écriture d'un shift du même employé, ou deux
+  dépôts simultanés (chevauchement, solde), passent l'un après l'autre. Comme pour tout `lockForUpdate`, seul MySQL est protégé (non testable en SQLite).
 - Droits : déposer = permission « demander » du type sur le magasin + compte actif affecté à ce magasin ; approuver, refuser =
   permission « approuver » sur le magasin, **jamais sur sa propre demande** ; annuler = le demandeur (même s'il a perdu le droit de
   déposer) ou un approbateur pour une demande déjà approuvée. Un tiers ne voit pas la demande (404, jamais 403 : on ne révèle
@@ -406,7 +408,8 @@ de l'utilisateur (`notification_preferences`, tout activé par défaut ; écran 
   demandeur) ou demandeur (par un tiers). Un brouillon ne notifie personne, un compte désactivé non plus.
 - In-app écrite tout de suite ; e-mail par la **file d'attente centrale** (`NotificationKintaiMail`, `ShouldQueue`) : le job porte
   `tenant_id`, le worker initialise l'organisation et le destinataire est relu dans sa base. Vérifié avec le vrai worker
-  (`NotificationsDemandesTest`).
+  (`NotificationsDemandesTest`). `NotificationKintaiMail` est `RequiresTenant` : la garde de charge utile regarde aussi la notification
+  portée par `SendQueuedNotifications`, donc un envoi hors organisation échoue au lieu de partir sans `tenant_id`.
 - Le message stocké est une **clé de langue + paramètres** (`Rendu`) : `xxx_cle` est traduit, `demande` devient `:resume`
   (recalculé par le type). Rendu dans la langue du lecteur (écran) ou du destinataire (e-mail, `User::preferredLocale()`).
 - Une panne d'envoi est journalisée et n'annule jamais la décision ; les vues d'e-mail (`resources/views/mail`) n'ont ni
