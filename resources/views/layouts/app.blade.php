@@ -30,6 +30,10 @@
                 @permission('users.view')<a href="{{ route('users.index') }}">{{ __('users.title') }}</a>@endpermission
                 @permission('shift_types.view')<a href="{{ route('shift-types.index') }}">{{ __('shift_types.title') }}</a>@endpermission
                 @permission('roles.manage')<a href="{{ route('roles.index') }}">{{ __('roles.title') }}</a>@endpermission
+                {{-- Entrées déclarées par les bundles actifs sur l'organisation, filtrées par permission. --}}
+                @foreach (app(\App\Plugins\BundleSurface::class)->navigationPour(auth()->user()) as $entree)
+                    <a href="{{ $entree['url'] }}">{{ $entree['libelle'] }}</a>
+                @endforeach
             </nav>
         @endauth
 

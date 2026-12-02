@@ -156,6 +156,7 @@
     "shifts.error_break": "The break must be shorter than the shift.",
     "shifts.error_overlap": "This employee already has a shift in that time slot.",
     "ui.menu": "Menu",
+    "ui.widgets": "Dashboard",
     "shifts.title": "Shifts",
     "shifts.create_title": "New shift",
     "shifts.create_button": "New shift",

@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\View;
 use Kintai\Contract\Bundle;
 use Kintai\Contract\Manifest;
 use Kintai\Contract\ManifestInvalide;
+use Kintai\Contract\Navigation;
+use Kintai\Contract\Widget;
 use RuntimeException;
 use Throwable;
 
@@ -136,19 +138,63 @@ final class BundleLoader
     /**
      * Lit et valide toutes les déclarations du bundle AVANT d'en enregistrer une : pas de demi-bundle.
      *
-     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>}
+     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>}
      */
     private function collecter(Manifest $manifest, Bundle $bundle, string $racine): array
     {
         $permissions = $bundle->permissions();
         PermissionCatalog::valider($manifest->slug, $permissions);
 
+        $connues = [...PermissionCatalog::clesDuNoyau(), ...PermissionCatalog::cles($permissions)];
+        $navigation = [];
+        $widgets = [];
+        $ids = [];
+
+        foreach ($this->elements($bundle->navigation()) as $entree) {
+            if (! $entree instanceof Navigation || trim($entree->libelle) === '' || preg_match('/^[a-z0-9_.-]+$/', $entree->route) !== 1) {
+                throw new RuntimeException('Entrée de navigation invalide.');
+            }
+
+            $this->verifierPermission($entree->permission, $connues, 'navigation');
+            $navigation[] = $entree;
+        }
+
+        foreach ($this->elements($bundle->widgets()) as $widget) {
+            if (! $widget instanceof Widget || preg_match('/^[a-z0-9_-]+$/', $widget->id) !== 1 || isset($ids[$widget->id]) || preg_match('/^[A-Za-z0-9_.-]+$/', $widget->vue) !== 1) {
+                throw new RuntimeException('Widget invalide ou en double.');
+            }
+
+            $this->verifierPermission($widget->permission, $connues, 'widget');
+            $ids[$widget->id] = true;
+            $widgets[] = $widget;
+        }
+
         return [
+            'navigation' => $navigation,
+            'widgets' => $widgets,
             'permissions' => $permissions,
             'routes' => $this->resoudre($racine, $bundle->routes(), true, 'routes'),
             'vues' => $this->resoudre($racine, $bundle->vues(), false, 'vues'),
             'langues' => $this->resoudre($racine, $bundle->langues(), false, 'langues'),
         ];
+    }
+
+    /**
+     * Le code d'un bundle n'est pas de confiance : le type déclaré d'une liste ne garantit pas ses éléments.
+     *
+     * @return array<mixed>
+     */
+    private function elements(mixed $liste): array
+    {
+        return is_array($liste) ? $liste : throw new RuntimeException('Une liste était attendue.');
+    }
+
+    /** @param  list<string>  $connues */
+    private function verifierPermission(?string $permission, array $connues, string $contexte): void
+    {
+        if ($permission !== null && ! in_array($permission, $connues, true)) {
+            throw new RuntimeException("Permission inconnue dans « {$contexte} » : {$permission} (noyau ou propre au bundle seulement).");
+        }
     }
 
     /** Chemin déclaré par le bundle : relatif, existant, et réellement à l'intérieur du dossier du bundle. */
@@ -179,7 +225,7 @@ final class BundleLoader
      * Enregistre ce que le bundle déclare. Global : l'état par organisation est vérifié à chaque usage
      * (middleware `bundle:`, BundleActivations), pas ici.
      *
-     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>}  $declarations
+     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>}  $declarations
      */
     private function enregistrer(Manifest $manifest, array $declarations): void
     {
@@ -213,6 +259,19 @@ final class BundleLoader
             // Chargé après le démarrage (tests, installation à chaud) : les index de noms doivent suivre.
             Route::getRoutes()->refreshNameLookups();
             Route::getRoutes()->refreshActionLookups();
+        }
+
+        // Ce que le menu et le tableau de bord référencent doit exister (sinon page cassée pour toute l'organisation).
+        foreach ($declarations['navigation'] as $entree) {
+            if (! Route::has('bundle.'.$slug.'.'.$entree->route)) {
+                throw new RuntimeException("Navigation : route introuvable bundle.{$slug}.{$entree->route}");
+            }
+        }
+
+        foreach ($declarations['widgets'] as $widget) {
+            if (! View::exists($slug.'::'.$widget->vue)) {
+                throw new RuntimeException("Widget « {$widget->id} » : vue introuvable {$widget->vue}");
+            }
         }
     }
 

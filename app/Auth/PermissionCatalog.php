@@ -186,11 +186,17 @@ final class PermissionCatalog
         return $conteneur->bound(BundleActivations::class) && $conteneur->make(BundleActivations::class)->estActif($slug);
     }
 
+    /** @return list<string> */
+    public static function clesDuNoyau(): array
+    {
+        return self::cles(self::CATEGORIES);
+    }
+
     /**
      * @param  array<string, list<string>>  $categories
      * @return list<string>
      */
-    private static function cles(array $categories): array
+    public static function cles(array $categories): array
     {
         $cles = [];
 

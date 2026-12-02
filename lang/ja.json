@@ -156,6 +156,7 @@
     "shifts.error_break": "休憩はシフトより短くしてください。",
     "shifts.error_overlap": "この従業員は、その時間帯にすでにシフトがあります。",
     "ui.menu": "メニュー",
+    "ui.widgets": "ダッシュボード",
     "shifts.title": "シフト",
     "shifts.create_title": "新しいシフト",
     "shifts.create_button": "新規シフト",

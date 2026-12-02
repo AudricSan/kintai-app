@@ -1,5 +1,6 @@
 {
     "exemple.title": "Notebook",
     "permissions.category.exemple": "Notebook",
+    "exemple.widget": "Example bundle widget: visible only where it is enabled.",
     "exemple.intro": "Page provided by the example bundle, visible only in organisations where it is enabled."
 }

@@ -1,0 +1,14 @@
+/* Widgets de tableau de bord apportés par les bundles. */
+.widgets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+}
+
+.widget {
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}

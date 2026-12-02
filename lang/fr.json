@@ -156,6 +156,7 @@
     "shifts.error_break": "La pause doit être plus courte que le shift.",
     "shifts.error_overlap": "Cet employé a déjà un shift sur ce créneau.",
     "ui.menu": "Menu",
+    "ui.widgets": "Tableau de bord",
     "shifts.title": "Shifts",
     "shifts.create_title": "Nouveau shift",
     "shifts.create_button": "Nouveau shift",
