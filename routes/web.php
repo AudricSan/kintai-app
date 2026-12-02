@@ -7,6 +7,10 @@ use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Availabilities\Edit as AvailabilitiesEdit;
+use App\Livewire\Demandes\ATraiter as DemandesATraiter;
+use App\Livewire\Demandes\Form as DemandesForm;
+use App\Livewire\Demandes\Index as DemandesIndex;
+use App\Livewire\Demandes\Show as DemandesShow;
 use App\Livewire\Roles\Form as RolesForm;
 use App\Livewire\Roles\Index as RolesIndex;
 use App\Livewire\Shifts\Form as ShiftsForm;
@@ -60,6 +64,14 @@ Route::middleware('auth')->group(function (): void {
 
     // Chacun ne modifie que ses propres disponibilités : pas de permission, l'utilisateur est celui de la session.
     Route::livewire('/disponibilites', AvailabilitiesEdit::class)->name('availabilities.edit');
+
+    // Demandes (congés, échanges...) : pas de permission de route, elles dépendent du type et du magasin.
+    // Chaque composant et le moteur revérifient à chaque action ; une demande invisible répond 404.
+    Route::livewire('/demandes', DemandesIndex::class)->name('demandes.index');
+    Route::livewire('/demandes/creer', DemandesForm::class)->name('demandes.create');
+    Route::livewire('/demandes/a-traiter', DemandesATraiter::class)->name('demandes.pending');
+    Route::livewire('/demandes/{id}', DemandesShow::class)->whereNumber('id')->name('demandes.show');
+    Route::livewire('/demandes/{id}/modifier', DemandesForm::class)->whereNumber('id')->name('demandes.edit');
 
     Route::middleware('permission:roles.manage')->group(function (): void {
         Route::livewire('/roles', RolesIndex::class)->name('roles.index');

@@ -8,6 +8,7 @@ use App\Auth\Permissions;
 use App\Demandes\Events\DemandeChangee;
 use App\Models\Demande;
 use App\Models\DemandeEvenement;
+use App\Models\Store;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -259,6 +260,64 @@ final class MoteurDemandes
             $this->types->actifs(),
             fn (TypeDeDemande $type): bool => Permissions::allowsAnywhere($acteur, $type->permissionDemander()),
         );
+    }
+
+    /**
+     * Magasins où l'acteur peut déposer ce type : permission du type sur le magasin ET affectation active.
+     *
+     * @return Collection<int, Store>
+     */
+    public function magasinsPour(User $acteur, TypeDeDemande $type): Collection
+    {
+        $perimetre = Permissions::storeIdsFor($acteur, $type->permissionDemander());
+
+        return Store::query()
+            ->whereIn('id', DB::table('store_user')->where('user_id', $acteur->id)->where('actif', true)->select('store_id'))
+            ->when($perimetre !== null, fn ($q) => $q->whereIn('id', $perimetre))
+            ->orderBy('nom')
+            ->get();
+    }
+
+    /**
+     * Actions que l'interface propose à l'acteur sur cette demande (le moteur les revérifie à l'exécution).
+     *
+     * @return list<'modifier'|'soumettre'|'annuler'|'approuver'|'refuser'>
+     */
+    public function actions(User $acteur, Demande $demande): array
+    {
+        $type = $this->types->trouver($demande->type);
+
+        if ($type === null) {
+            return [];
+        }
+
+        $actions = [];
+
+        if ($demande->user_id === $acteur->id) {
+            if ($demande->statut === Statut::Brouillon && Permissions::allows($acteur, $type->permissionDemander(), $demande->store_id)) {
+                $actions[] = 'modifier';
+                $actions[] = 'soumettre';
+            }
+
+            if ($demande->statut->peutPasserA(Statut::Annulee)) {
+                $actions[] = 'annuler';
+            }
+
+            return $actions;
+        }
+
+        if ($this->peutApprouver($acteur, $type, $demande)) {
+            if ($demande->statut === Statut::EnAttente) {
+                $actions[] = 'approuver';
+                $actions[] = 'refuser';
+            }
+
+            if ($demande->statut === Statut::Approuvee) {
+                $actions[] = 'annuler';
+            }
+        }
+
+        return $actions;
     }
 
     /**

@@ -1,0 +1,45 @@
+/* Demandes : liste, détail, historique. Uniquement des tokens (var(--…)). */
+
+.badge {
+    display: inline-block;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-alt);
+    font-size: var(--font-size-sm);
+}
+
+.badge--approuvee {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.badge--refusee,
+.badge--annulee {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+}
+
+.details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-2) var(--space-4);
+}
+
+.details dt {
+    color: var(--color-text-muted);
+}
+
+.details dd {
+    margin: 0;
+}
+
+.history {
+    padding-left: var(--space-6);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
