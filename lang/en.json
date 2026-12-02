@@ -145,5 +145,14 @@
     "shift_types.stores_hint": "A type with no store is offered nowhere.",
     "shift_types.active": "Active type",
     "shift_types.inactive": "inactive",
-    "shift_types.error_store_required": "Choose at least one of your stores."
+    "shift_types.error_store_required": "Choose at least one of your stores.",
+    "shifts.warning_unavailable": "This employee has declared they are not available that day.",
+    "shifts.error_invalid_date": "The date is not valid.",
+    "shifts.error_invalid_time": "The time is not valid (HH:MM format).",
+    "shifts.error_zero_duration": "The end time must differ from the start time.",
+    "shifts.error_store": "This store does not exist.",
+    "shifts.error_employee": "This employee is inactive or not assigned to this store.",
+    "shifts.error_type": "This shift type is not offered in this store.",
+    "shifts.error_break": "The break must be shorter than the shift.",
+    "shifts.error_overlap": "This employee already has a shift in that time slot."
 }

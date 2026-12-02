@@ -7,6 +7,7 @@ namespace Tests\Feature\Stores;
 use App\Livewire\Stores\Form;
 use App\Livewire\Stores\Index;
 use App\Models\Organization;
+use App\Models\Shift;
 use App\Models\Store;
 use App\Models\User;
 use Livewire\Features\SupportTesting\Testable;
@@ -117,7 +118,40 @@ final class StoreCrudTest extends TenancyTestCase
 
     public function test_un_magasin_avec_des_shifts_futurs_ne_peut_pas_etre_supprime(): void
     {
-        $this->markTestSkipped('Task 5');
+        $store = Store::factory()->create();
+        $employe = User::factory()->create();
+        $demain = now('UTC')->addDay();
+        $shift = Shift::factory()->create([
+            'store_id' => $store->id,
+            'user_id' => $employe->id,
+            'debut_utc' => $demain->format('Y-m-d H:i:s'),
+            'fin_utc' => $demain->copy()->addHours(4)->format('Y-m-d H:i:s'),
+        ]);
+
+        Livewire::test(Index::class)->call('supprimer', $store->id)->assertHasErrors(['suppression']);
+
+        $this->assertNotSoftDeleted($store);
+
+        // Une fois le shift supprimé, ou passé, le magasin peut l'être.
+        $shift->delete();
+        Livewire::test(Index::class)->call('supprimer', $store->id)->assertHasNoErrors();
+        $this->assertSoftDeleted($store);
+    }
+
+    public function test_un_magasin_dont_les_shifts_sont_passes_peut_etre_supprime(): void
+    {
+        $store = Store::factory()->create();
+        $hier = now('UTC')->subDay();
+        Shift::factory()->create([
+            'store_id' => $store->id,
+            'user_id' => User::factory()->create()->id,
+            'debut_utc' => $hier->copy()->subHours(4)->format('Y-m-d H:i:s'),
+            'fin_utc' => $hier->format('Y-m-d H:i:s'),
+        ]);
+
+        Livewire::test(Index::class)->call('supprimer', $store->id)->assertHasNoErrors();
+
+        $this->assertSoftDeleted($store);
     }
 
     public function test_un_utilisateur_peut_etre_affecte_a_un_magasin(): void

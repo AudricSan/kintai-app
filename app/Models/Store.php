@@ -41,9 +41,9 @@ class Store extends Model
             ->withPivot(['code_employe_magasin', 'actif']);
     }
 
-    /** Vrai si le magasin porte des shifts à venir (la suppression est alors refusée). Branché sur les shifts en Task 5. */
+    /** Vrai si le magasin porte des shifts pas encore terminés (la suppression est alors refusée). */
     public function aDesShiftsFuturs(): bool
     {
-        return false;
+        return Shift::query()->where('store_id', $this->id)->aVenir()->exists();
     }
 }

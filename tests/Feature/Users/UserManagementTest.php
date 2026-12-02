@@ -12,10 +12,10 @@ use App\Livewire\Users\Index;
 use App\Models\Organization;
 use App\Models\Role;
 use App\Models\RoleAssignment;
+use App\Models\Shift;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\UserDeactivator;
-use App\Services\UserHasUpcomingShifts;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -224,15 +224,9 @@ final class UserManagementTest extends TenancyTestCase
         $this->assertSame(0, DB::table('sessions')->where('user_id', $employe->id)->count());
         $this->assertFalse($employe->fresh()?->actif);
 
-        // Avec des shifts à venir (implémentation simulée), la désactivation est refusée.
-        $this->app->bind(UserHasUpcomingShifts::class, fn () => new class implements UserHasUpcomingShifts
-        {
-            public function __invoke(User $user): bool
-            {
-                return true;
-            }
-        });
+        // Avec un shift à venir, la désactivation est refusée.
         $autre = User::factory()->create();
+        Shift::factory()->create(['user_id' => $autre->id, 'store_id' => $this->a->id, 'debut_utc' => now('UTC')->addDay()->format('Y-m-d H:i:s'), 'fin_utc' => now('UTC')->addDay()->addHours(4)->format('Y-m-d H:i:s')]);
 
         try {
             app(UserDeactivator::class)->deactivate($autre);
@@ -244,15 +238,9 @@ final class UserManagementTest extends TenancyTestCase
 
     public function test_la_desactivation_par_le_formulaire_est_refusee_avec_des_shifts_a_venir(): void
     {
-        $this->app->bind(UserHasUpcomingShifts::class, fn () => new class implements UserHasUpcomingShifts
-        {
-            public function __invoke(User $user): bool
-            {
-                return true;
-            }
-        });
         $employe = User::factory()->create();
         $employe->stores()->attach($this->a->id);
+        Shift::factory()->create(['user_id' => $employe->id, 'store_id' => $this->a->id, 'debut_utc' => now('UTC')->addDay()->format('Y-m-d H:i:s'), 'fin_utc' => now('UTC')->addDay()->addHours(4)->format('Y-m-d H:i:s')]);
 
         Livewire::test(Form::class, ['user' => $employe])
             ->set('actif', false)

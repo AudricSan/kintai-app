@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Shifts;
+
+use App\Auth\Permissions;
+use App\Models\Shift;
+use App\Models\ShiftType;
+use App\Models\Store;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Unique point d'écriture des shifts : les écrans et, plus tard, l'API passent tous par ici.
+ *
+ * Il autorise (permission sur le magasin du shift tel qu'en base, jamais tel que porté par un modèle ou un
+ * identifiant venu du client), valide, résout les horaires, vérifie les chevauchements dans la transaction
+ * puis écrit. Les disponibilités ne bloquent jamais : elles produisent des avertissements (lastWarnings()) ;
+ * `forcerDisponibilite` signale que l'appelant les a déjà montrés et fait confirmer.
+ *
+ * `$donnees` : store_id, user_id, date (Y-m-d, jour local du début), heure_debut, heure_fin (H:i),
+ * et facultatifs shift_type_id, pause_minutes (défaut : celle du type), notes.
+ * Une instance par opération : lastWarnings() est propre à l'instance.
+ */
+final class ShiftWriter
+{
+    /** @var list<string> */
+    private array $avertissements = [];
+
+    public function __construct(
+        private readonly ShiftTimeResolver $resolveur,
+        private readonly ConflictDetector $conflits,
+        private readonly AvailabilityChecker $disponibilites,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $donnees
+     *
+     * @throws AuthorizationException
+     * @throws ValidationException
+     */
+    public function create(User $acteur, array $donnees, bool $forcerDisponibilite = false): Shift
+    {
+        $this->avertissements = [];
+        $this->autoriser($acteur, 'shifts.create', (int) ($donnees['store_id'] ?? 0));
+
+        return $this->enregistrer($acteur, new Shift, $donnees, $forcerDisponibilite);
+    }
+
+    /**
+     * @param  array<string, mixed>  $donnees
+     *
+     * @throws AuthorizationException
+     * @throws ValidationException
+     */
+    public function update(User $acteur, Shift $shift, array $donnees, bool $forcerDisponibilite = false): Shift
+    {
+        $this->avertissements = [];
+
+        // Seule la base fait foi : le modèle reçu peut avoir été hydraté ou modifié côté client.
+        $actuel = Shift::query()->findOrFail($shift->getKey());
+
+        $this->autoriser($acteur, 'shifts.update', $actuel->store_id);
+        // Déplacer un shift vers un autre magasin demande aussi le droit sur le magasin d'arrivée.
+        $this->autoriser($acteur, 'shifts.update', (int) ($donnees['store_id'] ?? $actuel->store_id));
+
+        return $this->enregistrer($acteur, $actuel, $donnees, $forcerDisponibilite);
+    }
+
+    /** @throws AuthorizationException */
+    public function delete(User $acteur, Shift $shift): void
+    {
+        $actuel = Shift::query()->findOrFail($shift->getKey());
+
+        $this->autoriser($acteur, 'shifts.delete', $actuel->store_id);
+
+        $actuel->delete();
+    }
+
+    /**
+     * Avertissements de la dernière écriture (clés de traduction).
+     *
+     * @return list<string>
+     */
+    public function lastWarnings(): array
+    {
+        return $this->avertissements;
+    }
+
+    /**
+     * @param  array<string, mixed>  $donnees
+     */
+    private function enregistrer(User $acteur, Shift $shift, array $donnees, bool $forcerDisponibilite): Shift
+    {
+        $store = Store::query()->find((int) ($donnees['store_id'] ?? 0));
+
+        if ($store === null) {
+            throw ValidationException::withMessages(['store_id' => __('shifts.error_store')]);
+        }
+
+        $userId = (int) ($donnees['user_id'] ?? 0);
+        $this->verifierEmploye($store, $userId);
+
+        $type = $this->typeVisible($store, $donnees['shift_type_id'] ?? null);
+        $pause = (int) ($donnees['pause_minutes'] ?? $type->pause_minutes ?? 0);
+
+        $horaire = $this->resolveur->resolve(
+            $store->fuseau,
+            (string) ($donnees['date'] ?? ''),
+            (string) ($donnees['heure_debut'] ?? ''),
+            (string) ($donnees['heure_fin'] ?? ''),
+        );
+        $shift->definirHoraire($horaire);
+
+        $brut = intdiv($shift->finUtc()->getTimestamp() - $shift->debutUtc()->getTimestamp(), 60);
+
+        if ($pause < 0 || $pause >= $brut) {
+            throw ValidationException::withMessages(['pause_minutes' => __('shifts.error_break')]);
+        }
+
+        $notes = trim((string) ($donnees['notes'] ?? ''));
+
+        DB::transaction(function () use ($shift, $store, $userId, $type, $pause, $brut, $notes, $acteur): void {
+            // Sérialise les écritures concernant cet employé (MySQL : verrou de ligne ; SQLite sérialise déjà
+            // les écritures) : le chevauchement est vérifié et le shift écrit sans qu'un autre envoi s'intercale.
+            User::query()->whereKey($userId)->lockForUpdate()->first();
+
+            if ($this->conflits->overlapping($userId, $shift->debutUtc(), $shift->finUtc(), $shift->exists ? $shift->id : null)->isNotEmpty()) {
+                throw ValidationException::withMessages(['chevauchement' => __('shifts.error_overlap')]);
+            }
+
+            $shift->fill([
+                'store_id' => $store->id,
+                'user_id' => $userId,
+                'shift_type_id' => $type?->id,
+                'pause_minutes' => $pause,
+                'duree_minutes' => $brut - $pause,
+                'notes' => $notes === '' ? null : $notes,
+            ]);
+
+            if (! $shift->exists) {
+                $shift->created_by = $acteur->id;
+            }
+
+            $shift->save();
+        });
+
+        $this->avertissements = $forcerDisponibilite ? [] : $this->disponibilites->warnings($userId, $store->id, $shift->date_locale);
+
+        return $shift;
+    }
+
+    /** @throws AuthorizationException */
+    private function autoriser(User $acteur, string $cle, int $storeId): void
+    {
+        if (! Permissions::allows($acteur, $cle, $storeId)) {
+            throw new AuthorizationException;
+        }
+    }
+
+    /** L'employé est actif et affecté (actif) au magasin. */
+    private function verifierEmploye(Store $store, int $userId): void
+    {
+        $affecte = User::query()->actifs()->whereKey($userId)->exists()
+            && DB::table('store_user')->where('store_id', $store->id)->where('user_id', $userId)->where('actif', true)->exists();
+
+        if (! $affecte) {
+            throw ValidationException::withMessages(['user_id' => __('shifts.error_employee')]);
+        }
+    }
+
+    /** Le type choisi doit être actif et proposé dans ce magasin. */
+    private function typeVisible(Store $store, mixed $id): ?ShiftType
+    {
+        if ($id === null || $id === '') {
+            return null;
+        }
+
+        $type = ShiftType::query()->visiblesPour($store->id)->whereKey((int) $id)->first();
+
+        if ($type === null) {
+            throw ValidationException::withMessages(['shift_type_id' => __('shifts.error_type')]);
+        }
+
+        return $type;
+    }
+}

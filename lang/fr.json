@@ -145,5 +145,14 @@
     "shift_types.stores_hint": "Un type sans magasin n'est proposé nulle part.",
     "shift_types.active": "Type actif",
     "shift_types.inactive": "inactif",
-    "shift_types.error_store_required": "Choisissez au moins un de vos magasins."
+    "shift_types.error_store_required": "Choisissez au moins un de vos magasins.",
+    "shifts.warning_unavailable": "Cet employé a déclaré ne pas être disponible ce jour-là.",
+    "shifts.error_invalid_date": "La date n'est pas valide.",
+    "shifts.error_invalid_time": "L'heure n'est pas valide (format HH:MM).",
+    "shifts.error_zero_duration": "L'heure de fin doit différer de l'heure de début.",
+    "shifts.error_store": "Ce magasin n'existe pas.",
+    "shifts.error_employee": "Cet employé n'est pas actif ou n'est pas affecté à ce magasin.",
+    "shifts.error_type": "Ce type de shift n'est pas proposé dans ce magasin.",
+    "shifts.error_break": "La pause doit être plus courte que le shift.",
+    "shifts.error_overlap": "Cet employé a déjà un shift sur ce créneau."
 }

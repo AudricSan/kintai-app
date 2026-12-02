@@ -145,5 +145,14 @@
     "shift_types.stores_hint": "店舗が設定されていないタイプは、どこにも表示されません。",
     "shift_types.active": "有効なタイプ",
     "shift_types.inactive": "無効",
-    "shift_types.error_store_required": "ご自身の店舗を1つ以上選んでください。"
+    "shift_types.error_store_required": "ご自身の店舗を1つ以上選んでください。",
+    "shifts.warning_unavailable": "この従業員は、その日は勤務できないと申告しています。",
+    "shifts.error_invalid_date": "日付が正しくありません。",
+    "shifts.error_invalid_time": "時刻が正しくありません（HH:MM 形式）。",
+    "shifts.error_zero_duration": "終了時刻は開始時刻と異なる必要があります。",
+    "shifts.error_store": "この店舗は存在しません。",
+    "shifts.error_employee": "この従業員は無効か、この店舗に所属していません。",
+    "shifts.error_type": "このシフトタイプはこの店舗では使えません。",
+    "shifts.error_break": "休憩はシフトより短くしてください。",
+    "shifts.error_overlap": "この従業員は、その時間帯にすでにシフトがあります。"
 }

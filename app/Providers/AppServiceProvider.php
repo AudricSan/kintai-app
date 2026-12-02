@@ -8,7 +8,7 @@ use App\Auth\TenantSessionGuard;
 use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
-use App\Services\NoUpcomingShifts;
+use App\Services\Shifts\DatabaseUserHasUpcomingShifts;
 use App\Services\UserHasUpcomingShifts;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Foundation\Application;
@@ -32,8 +32,8 @@ class AppServiceProvider extends ServiceProvider
         // Droits calculés une fois par requête (jamais dans le cache applicatif).
         $this->app->scoped(Permissions::class);
 
-        // Implémentation provisoire, remplacée par la vraie quand les shifts existent.
-        $this->app->bind(UserHasUpcomingShifts::class, NoUpcomingShifts::class);
+        // Garde-fou de désactivation d'un employé : lit les vrais shifts à venir.
+        $this->app->bind(UserHasUpcomingShifts::class, DatabaseUserHasUpcomingShifts::class);
     }
 
     /**

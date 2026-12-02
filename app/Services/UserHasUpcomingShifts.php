@@ -6,7 +6,7 @@ namespace App\Services;
 
 use App\Models\User;
 
-/** Vrai si l'utilisateur a des shifts à venir (la désactivation est alors refusée). Branché sur les vrais shifts en Task 5. */
+/** Vrai si l'utilisateur a des shifts à venir (la désactivation est alors refusée). Implémentation : DatabaseUserHasUpcomingShifts. */
 interface UserHasUpcomingShifts
 {
     public function __invoke(User $user): bool;
