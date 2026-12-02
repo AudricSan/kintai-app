@@ -535,5 +535,8 @@
     "webhooks.confirm_delete": "Supprimer ce webhook et son journal ?",
     "webhooks.error_events": "Événement inconnu.",
     "webhooks.error_too_many": "Nombre maximal de webhooks atteint.",
-    "webhooks.doc_help": "Format des livraisons et vérification de la signature : docs/api-v1.md."
+    "webhooks.doc_help": "Format des livraisons et vérification de la signature : docs/api-v1.md.",
+    "pwa.offline_title": "Vous êtes hors ligne",
+    "pwa.offline_text": "Kintai a besoin d'une connexion pour afficher vos données. Reconnectez-vous puis réessayez.",
+    "pwa.offline_retry": "Réessayer"
 }

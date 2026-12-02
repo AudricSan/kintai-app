@@ -4,6 +4,7 @@ use App\Http\Controllers\AdministrationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PlanningApiController;
 use App\Http\Controllers\PlanningController;
+use App\Http\Controllers\PwaController;
 use App\Http\Controllers\SuperAdmin\ConnexionController as SuperAdminConnexionController;
 use App\Http\Controllers\SuperAdmin\OrganisationsController as SuperAdminOrganisationsController;
 use App\Http\Middleware\ResolveOrganization;
@@ -52,6 +53,11 @@ Route::prefix('super-admin')->name('super.')->middleware('central')->withoutMidd
         Route::post('/organisations/{organisation}/reactiver', [SuperAdminOrganisationsController::class, 'reactiver'])->name('organisations.reactivate');
     });
 });
+
+// PWA : manifeste, service worker (portée racine, servi par une route) et page hors ligne publique.
+Route::get('/manifest.webmanifest', [PwaController::class, 'manifeste'])->name('pwa.manifest');
+Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->name('pwa.sw');
+Route::get('/hors-ligne', [PwaController::class, 'horsLigne'])->name('pwa.offline');
 
 Route::view('/', 'welcome')->name('home');
 Route::post('/langue', [LocaleController::class, 'update'])->name('locale.update');

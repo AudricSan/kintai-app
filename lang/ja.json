@@ -535,5 +535,8 @@
     "webhooks.confirm_delete": "このWebhookとログを削除しますか？",
     "webhooks.error_events": "不明なイベントです。",
     "webhooks.error_too_many": "Webhookの上限に達しました。",
-    "webhooks.doc_help": "配信形式と署名の検証：docs/api-v1.md。"
+    "webhooks.doc_help": "配信形式と署名の検証：docs/api-v1.md。",
+    "pwa.offline_title": "オフラインです",
+    "pwa.offline_text": "データを表示するには接続が必要です。再接続してもう一度お試しください。",
+    "pwa.offline_retry": "再試行"
 }

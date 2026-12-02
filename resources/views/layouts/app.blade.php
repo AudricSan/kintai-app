@@ -5,6 +5,12 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="color-scheme" content="light dark">
         <title>{{ $titre ?? config('app.name') }}</title>
+        {{-- Application installable : manifeste, couleur de barre et adresse du service worker (enregistré par app.js). --}}
+        <link rel="manifest" href="{{ route('pwa.manifest', [], false) }}">
+        <meta name="theme-color" content="#1d4ed8">
+        <link rel="icon" href="{{ asset('icons/icon.svg') }}" type="image/svg+xml">
+        <link rel="apple-touch-icon" href="{{ asset('icons/icon-192.png') }}">
+        <meta name="kintai-sw" content="{{ route('pwa.sw', [], false) }}">
         {{-- Vite et Livewire reçoivent le nonce CSP de la requête (Vite::useCspNonce). --}}
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles

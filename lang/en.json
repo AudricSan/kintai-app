@@ -535,5 +535,8 @@
     "webhooks.confirm_delete": "Delete this webhook and its log?",
     "webhooks.error_events": "Unknown event.",
     "webhooks.error_too_many": "Maximum number of webhooks reached.",
-    "webhooks.doc_help": "Delivery format and signature check: docs/api-v1.md."
+    "webhooks.doc_help": "Delivery format and signature check: docs/api-v1.md.",
+    "pwa.offline_title": "You are offline",
+    "pwa.offline_text": "Kintai needs a connection to show your data. Reconnect and try again.",
+    "pwa.offline_retry": "Try again"
 }
