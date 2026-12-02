@@ -71,7 +71,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 ## Points de v1 à traiter avant de la publier
 
 - Générer la paire de clés de release (`php scripts/generate-release-keys.php`) et coller la clé publique dans `App\Maj\ClePublique` ; créer le secret `KINTAI_RELEASE_SIGNING_KEY` côté GitHub.
-- Décider des valeurs du palier gratuit et du nom des assets de release (provisoires).
+- Décider du nom des assets de release (provisoires).
 - Tester la sauvegarde, les mises à jour et l'installateur sur un **vrai MySQL** (seul SQLite est testé en continu).
 - Icônes PWA : PNG générés à partir d'un « K » provisoire ; à remplacer par l'identité visuelle définitive.
 - Webhooks en auto-hébergé : le réseau local est autorisé (décision à confirmer) ; `https` obligatoire et adresses publiques seulement en SaaS.

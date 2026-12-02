@@ -7,6 +7,7 @@ namespace App\Licence;
 use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -81,11 +82,41 @@ class Quotas
         }
     }
 
-    /** @throws QuotaDepasse si la licence n'accorde pas ce bundle */
+    /** Plafond de bundles actifs simultanément (palier gratuit, ou `max_bundles` du jeton) ; null = illimité. */
+    public function limiteBundles(): ?int
+    {
+        return $this->licence->limite('max_bundles');
+    }
+
+    /** Bundles actifs sur l'organisation courante (y compris ceux dont le code est absent de ce serveur). */
+    public function bundlesActifs(): int
+    {
+        return DB::table('bundle_activations')->where('actif', true)->count();
+    }
+
+    /** Plus de bundles actifs que le plafond (retour à un palier inférieur) ? */
+    public function bundlesDepasses(): bool
+    {
+        $limite = $this->limiteBundles();
+
+        return $limite !== null && $this->bundlesActifs() > $limite;
+    }
+
+    /**
+     * À appeler pour l'activation d'un bundle pas encore actif.
+     *
+     * @throws QuotaDepasse si la licence n'accorde pas ce bundle, ou si le plafond de bundles actifs est atteint
+     */
     public function exigerBundle(string $slug): void
     {
         if (! $this->licence->accordeLeBundle($slug)) {
             throw QuotaDepasse::pourBundle($slug);
+        }
+
+        $limite = $this->limiteBundles();
+
+        if ($limite !== null && $this->bundlesActifs() >= $limite) {
+            throw QuotaDepasse::pour('bundles', $limite);
         }
     }
 }

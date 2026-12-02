@@ -80,7 +80,8 @@ return [
     | Parle au serveur de licences (LicenseManager). Sans `url`, ou en mode `saas`, la licence est sans
     | objet : aucun plafond. La clé publique (PEM en base64) vérifie le jeton RS256 du serveur ; la clé
     | produit (jeton Bearer) identifie ce produit auprès de lui. `gratuit` : plafonds sans licence valable
-    | (null = illimité) ; `bundles` : slugs de bundles autorisés sans licence (`*` = tous).
+    | (null = illimité) ; `max_bundles` : nombre de bundles actifs simultanément, au choix ; `bundles` : liste blanche
+    | facultative de slugs en plus de ce quota (vide ou `*` = tous les slugs, dans la limite de `max_bundles`).
     |
     */
 
@@ -93,8 +94,9 @@ return [
         'delai' => (int) env('KINTAI_LICENCE_DELAI', 8), // secondes
         'gratuit' => [
             'max_stores' => (int) env('KINTAI_LICENCE_GRATUIT_MAGASINS', 1),
-            'max_employees' => (int) env('KINTAI_LICENCE_GRATUIT_UTILISATEURS', 10),
+            'max_employees' => (int) env('KINTAI_LICENCE_GRATUIT_UTILISATEURS', 15),
             'max_organizations' => 1,
+            'max_bundles' => (int) env('KINTAI_LICENCE_GRATUIT_BUNDLES_MAX', 5),
             'bundles' => array_values(array_filter(array_map('trim', explode(',', (string) env('KINTAI_LICENCE_GRATUIT_BUNDLES', ''))))),
         ],
     ],

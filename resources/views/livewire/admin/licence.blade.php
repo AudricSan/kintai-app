@@ -72,13 +72,13 @@
                 @endforeach
                 <tr>
                     <th scope="row">{{ __('licence.resource_bundles') }}</th>
-                    <td colspan="2">
-                        @if ($bundlesAccordes === null)
-                            {{ __('licence.all_bundles') }}
-                        @elseif ($bundlesAccordes === [])
-                            {{ __('licence.no_bundles') }}
-                        @else
-                            {{ implode(', ', $bundlesAccordes) }}
+                    <td>{{ $bundlesActifs }}@if ($bundlesDepasses) <span class="badge badge--refusee">{{ __('licence.over_limit') }}</span>@endif</td>
+                    <td>
+                        {{ $bundlesLimite ?? __('licence.unlimited') }}
+                        @if ($bundlesAccordes === [])
+                            ({{ __('licence.no_bundles') }})
+                        @elseif ($bundlesAccordes !== null)
+                            ({{ implode(', ', $bundlesAccordes) }})
                         @endif
                     </td>
                 </tr>

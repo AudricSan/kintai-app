@@ -101,6 +101,9 @@ class Licence extends Component
                 'depasse' => $quotas->depasse($ressource),
             ], [Quotas::MAGASINS, Quotas::UTILISATEURS]),
             'bundlesAccordes' => $accordes,
+            'bundlesActifs' => $quotas->bundlesActifs(),
+            'bundlesLimite' => $quotas->limiteBundles(),
+            'bundlesDepasses' => $quotas->bundlesDepasses(),
             'serveur' => (string) $licence->urlServeur(),
         ])->layout('layouts.app', ['titre' => __('licence.title')]);
     }

@@ -184,19 +184,99 @@ final class QuotasTest extends TenancyTestCase
         $this->assertSame(1, User::query()->count());
     }
 
-    public function test_un_bundle_non_accorde_ne_s_active_pas(): void
+    /** Simule des bundles déjà actifs (le quota compte les lignes d'activation). */
+    private function activerFictifs(int $nombre): void
+    {
+        $this->alpha->run(function () use ($nombre): void {
+            for ($i = 1; $i <= $nombre; $i++) {
+                DB::table('bundle_activations')->insert(['slug' => 'fictif-'.$i, 'actif' => true, 'created_at' => now(), 'updated_at' => now()]);
+            }
+        });
+    }
+
+    private function actifs(): int
+    {
+        return $this->alpha->run(fn (): int => DB::table('bundle_activations')->where('actif', true)->count());
+    }
+
+    public function test_le_palier_gratuit_donne_15_utilisateurs_et_5_bundles(): void
     {
         $this->licenceActive();
-        $activateur = $this->app->make(BundleActivator::class);
+        $quotas = $this->app->make(Quotas::class);
+
+        $this->assertSame(15, $quotas->limite(Quotas::UTILISATEURS));
+        $this->assertSame(5, $quotas->limiteBundles());
+    }
+
+    public function test_le_palier_gratuit_autorise_5_bundles_au_choix(): void
+    {
+        $this->licenceActive();
+        $this->activerFictifs(4);
+
+        $this->app->make(BundleActivator::class)->activer($this->alpha, 'exemple');
+
+        $this->assertSame(5, $this->actifs());
+    }
+
+    public function test_le_6e_bundle_est_refuse_en_gratuit_sans_toucher_aux_autres(): void
+    {
+        $this->licenceActive();
+        $this->activerFictifs(5);
 
         try {
-            $activateur->activer($this->alpha, 'exemple');
-            $this->fail('Le bundle n\'est pas accordé par le palier gratuit.');
+            $this->app->make(BundleActivator::class)->activer($this->alpha, 'exemple');
+            $this->fail('Le plafond de 5 bundles actifs est atteint.');
+        } catch (QuotaDepasse $e) {
+            $this->assertStringContainsString('5', $e->getMessage());
+        }
+
+        $this->assertSame(5, $this->actifs());
+    }
+
+    public function test_les_bundles_actifs_sont_conserves_apres_retour_au_gratuit(): void
+    {
+        $this->licenceActive();
+        $this->installerLicence(['bundles' => '*']);
+        $activateur = $this->app->make(BundleActivator::class);
+        $this->activerFictifs(6);
+        $activateur->activer($this->alpha, 'exemple');
+
+        (new ReglagesCentraux)->oublier('licence.cle');
+        $activateur->activer($this->alpha, 'exemple'); // idempotent : pas refusé
+
+        $this->assertSame(7, $this->actifs());
+        $this->assertTrue($this->app->make(Quotas::class)->bundlesDepasses());
+
+        $activateur->desactiver($this->alpha, 'exemple');
+        $this->expectException(QuotaDepasse::class);
+        $activateur->activer($this->alpha, 'exemple');
+    }
+
+    public function test_une_licence_payante_sans_plafond_de_bundles_reste_inchangee(): void
+    {
+        $this->licenceActive();
+        $this->installerLicence(['bundles' => '*']);
+        $this->activerFictifs(8);
+
+        $this->app->make(BundleActivator::class)->activer($this->alpha, 'exemple');
+
+        $this->assertNull($this->app->make(Quotas::class)->limiteBundles());
+        $this->assertSame(9, $this->actifs());
+    }
+
+    public function test_une_liste_blanche_gratuite_refuse_un_slug_hors_liste(): void
+    {
+        $this->licenceActive();
+        config(['kintai.licence.gratuit.bundles' => ['autre']]);
+
+        try {
+            $this->app->make(BundleActivator::class)->activer($this->alpha, 'exemple');
+            $this->fail('Le slug est hors de la liste blanche.');
         } catch (QuotaDepasse $e) {
             $this->assertStringContainsString('exemple', $e->getMessage());
         }
 
-        $this->assertSame(0, $this->alpha->run(fn (): int => DB::table('bundle_activations')->count()));
+        $this->assertSame(0, $this->actifs());
     }
 
     public function test_un_bundle_accorde_s_active_et_reste_actif_apres_la_perte_de_la_licence(): void
@@ -208,12 +288,13 @@ final class QuotasTest extends TenancyTestCase
 
         // La licence n'accorde plus rien : le bundle déjà actif continue de tourner (pas de blocage) ;
         // une réactivation idempotente n'est pas refusée non plus.
+        config(['kintai.licence.gratuit.bundles' => ['autre']]);
         (new ReglagesCentraux)->oublier('licence.cle');
         $activateur->activer($this->alpha, 'exemple');
 
-        $this->assertSame(1, $this->alpha->run(fn (): int => DB::table('bundle_activations')->where('actif', true)->count()));
+        $this->assertSame(1, $this->actifs());
 
-        // Mais après désactivation, il ne peut plus être réactivé sans licence.
+        // Mais après désactivation, la liste blanche du gratuit le refuse.
         $activateur->desactiver($this->alpha, 'exemple');
         $this->expectException(QuotaDepasse::class);
         $activateur->activer($this->alpha, 'exemple');
