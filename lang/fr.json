@@ -478,5 +478,9 @@
     "super.created_mail_sent": "Organisation « :nom » créée ; le lien de choix du mot de passe a été envoyé au propriétaire.",
     "super.created_mail_failed": "Organisation « :nom » créée, mais l'e-mail n'a pas pu partir : le propriétaire peut demander le lien depuis la page de connexion.",
     "api.read_only_token": "Ce jeton est en lecture seule : il ne peut pas modifier de données.",
-    "permissions.action.api": "Jetons d'API"
+    "permissions.action.api": "Jetons d'API",
+    "webhooks.error_url": "Adresse invalide : une URL complète sans identifiant est attendue.",
+    "webhooks.error_https": "L'adresse doit commencer par https://.",
+    "webhooks.error_private": "Cette adresse n'est pas accessible publiquement (réseau privé ou local refusé).",
+    "permissions.action.webhooks": "Webhooks"
 }

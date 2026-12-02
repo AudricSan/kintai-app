@@ -25,6 +25,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\Shifts\DatabaseUserHasUpcomingShifts;
 use App\Services\UserHasUpcomingShifts;
+use App\Webhooks\EmettreDemandeDecidee;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
@@ -91,6 +92,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Notifications d'une demande : envoyées après validation de la transaction du moteur de demandes.
         Event::listen(DemandeChangee::class, [NotifierChangement::class, 'handle']);
+        Event::listen(DemandeChangee::class, [EmettreDemandeDecidee::class, 'handle']);
 
         // @permission('cle') : permission détenue dans au moins un périmètre (global ou un magasin), pour le menu.
         // @can ne conviendrait pas : sans magasin il exige un rôle global et cacherait le menu aux managers d'un magasin.

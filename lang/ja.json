@@ -478,5 +478,9 @@
     "super.created_mail_sent": "組織「:nom」を作成しました。パスワード設定リンクをオーナーに送信しました。",
     "super.created_mail_failed": "組織「:nom」を作成しましたが、メールを送信できませんでした。オーナーはログインページからリンクを再請求できます。",
     "api.read_only_token": "このトークンは読み取り専用です。データを変更できません。",
-    "permissions.action.api": "APIトークン"
+    "permissions.action.api": "APIトークン",
+    "webhooks.error_url": "無効なアドレスです。認証情報を含まない完全なURLを指定してください。",
+    "webhooks.error_https": "アドレスは https:// で始まる必要があります。",
+    "webhooks.error_private": "このアドレスは公開されていません（プライベート/ローカルネットワークは拒否されます）。",
+    "permissions.action.webhooks": "Webhook"
 }
