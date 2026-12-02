@@ -37,6 +37,27 @@ abstract class Bundle
         return null;
     }
 
+    /**
+     * Fichier de routes de l'API REST (révision 2 du contrat) : préfixe `/api/v1/extensions/<slug>`, noms
+     * `api.v1.bundle.<slug>.*`, sans session, derrière le jeton Bearer, le plafond de requêtes et l'activation du
+     * bundle. L'utilisateur du jeton est `$request->user()`.
+     */
+    public function routesApi(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * Événements de webhook sortant que ce bundle émet (révision 2) : noms `<slug>.<evenement>`. Il les émet avec
+     * `app(\App\Webhooks\Webhooks::class)->emettre($nom, $donnees)` ; l'administrateur s'y abonne dans l'écran des webhooks.
+     *
+     * @return list<string>
+     */
+    public function evenementsWebhook(): array
+    {
+        return [];
+    }
+
     /** Dossier de vues (espace de noms = slug). */
     public function vues(): ?string
     {

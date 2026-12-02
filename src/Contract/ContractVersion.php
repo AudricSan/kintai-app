@@ -13,10 +13,11 @@ namespace Kintai\Contract;
  * affecté, et le noyau refuse un bundle qui exige une révision qu'il ne connaît pas.
  *
  * Révision 1 : `Bundle::typesDeDemande()` (moteur de demandes) et `Bundle::fournisseursAbsences()`.
+ * Révision 2 : `Bundle::routesApi()` (routes de l'API REST) et `Bundle::evenementsWebhook()` (événements de webhook sortant).
  */
 final class ContractVersion
 {
     public const COURANTE = 1;
 
-    public const REVISION = 1;
+    public const REVISION = 2;
 }

@@ -6,6 +6,8 @@ namespace App\Plugins;
 
 use App\Auth\PermissionCatalog;
 use App\Auth\Permissions;
+use App\Http\Middleware\ResolveOrganization;
+use App\Webhooks\Evenements;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
@@ -142,7 +144,7 @@ final class BundleLoader
     /**
      * Lit et valide toutes les déclarations du bundle AVANT d'en enregistrer une : pas de demi-bundle.
      *
-     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>}
+     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, routesApi: ?string, webhooks: list<string>, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>}
      */
     private function collecter(Manifest $manifest, Bundle $bundle, string $racine): array
     {
@@ -201,6 +203,22 @@ final class BundleLoader
             throw new RuntimeException('Types de demande et absences exigent « contrat_revision »: 1 dans bundle.json.');
         }
 
+        $routesApi = $this->resoudre($racine, $bundle->routesApi(), true, 'routesApi');
+        $webhooks = [];
+
+        foreach ($this->elements($bundle->evenementsWebhook()) as $nom) {
+            if (! is_string($nom) || preg_match(Evenements::FORME, $nom) !== 1 || ! str_starts_with($nom, $manifest->slug.'.') || in_array($nom, $webhooks, true)) {
+                throw new RuntimeException("Événement de webhook invalide ou en double (« {$manifest->slug}.<nom> » attendu).");
+            }
+
+            $webhooks[] = $nom;
+        }
+
+        // Révision 2 du contrat : API et webhooks des bundles.
+        if (($routesApi !== null || $webhooks !== []) && $manifest->contratRevision < 2) {
+            throw new RuntimeException('Routes API et webhooks exigent « contrat_revision »: 2 dans bundle.json.');
+        }
+
         $migrations = $this->resoudre($racine, $bundle->migrations(), false, 'migrations');
 
         if ($migrations !== null) {
@@ -209,6 +227,8 @@ final class BundleLoader
 
         return [
             'migrations' => $migrations,
+            'routesApi' => $routesApi,
+            'webhooks' => $webhooks,
             'demandes' => $demandes,
             'absences' => $absences,
             'ecouteurs' => $ecouteurs,
@@ -306,7 +326,7 @@ final class BundleLoader
      * Enregistre ce que le bundle déclare. Global : l'état par organisation est vérifié à chaque usage
      * (middleware `bundle:`, BundleActivations), pas ici.
      *
-     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>}  $declarations
+     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, routesApi: ?string, webhooks: list<string>, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>}  $declarations
      */
     private function enregistrer(Manifest $manifest, array $declarations): void
     {
@@ -349,6 +369,18 @@ final class BundleLoader
                 ->group($declarations['routes']);
 
             // Chargé après le démarrage (tests, installation à chaud) : les index de noms doivent suivre.
+            Route::getRoutes()->refreshNameLookups();
+            Route::getRoutes()->refreshActionLookups();
+        }
+
+        if ($declarations['routesApi'] !== null) {
+            // Sans session : résolution de l'organisation d'abord (le jeton vit dans sa base), puis jeton, plafond,
+            // refus d'écriture d'un jeton en lecture seule et enfin l'activation du bundle (404 sinon).
+            Route::middleware([ResolveOrganization::class, 'auth:api', 'throttle:api', 'jeton.ecriture', 'bundle:'.$slug])
+                ->prefix('api/v1/extensions/'.$slug)
+                ->name('api.v1.bundle.'.$slug.'.')
+                ->group($declarations['routesApi']);
+
             Route::getRoutes()->refreshNameLookups();
             Route::getRoutes()->refreshActionLookups();
         }
