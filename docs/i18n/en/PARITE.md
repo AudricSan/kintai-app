@@ -18,6 +18,7 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Dashboard (widgets) | Core: today's shifts, requests to process, absences; widgets declared by bundles |
 | i18n fr/en/ja | JSON files, fallback to French, `composer check-lang` |
 | REST API v1, tokens | `/api/v1`, tokens per user and organization, pagination, signed outgoing webhooks (new) |
+| Activity log (audit) | Core: tenant table `activity_logs` fed by sensitive actions (sign-in and failures, shifts through `ShiftWriter`, users, stores, roles); filterable, paginated **Administration > Activity log** screen, `GET /api/v1/activity`, `admin.activity` permission (owner), nightly purge `kintai:activite:purger` (retention `KINTAI_ACTIVITE_RETENTION_JOURS`, 365 days by default). Out of scope, still to do: CSV export (Exports row), manual purge from the screen, automatic HTTP access log, error-file view, free-text search, before/after values, retention editable on screen, logging of settings and Excel import (to wire up with their branches) |
 | PWA | Manifest, per-route service worker, offline page |
 | Web installer | `public/install.php`, locked; SQLite or MySQL |
 | Backup | `kintai:backup`, retention, screen, cron endpoint; **manual** restore documented |
@@ -54,7 +55,6 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Instance settings (identity, time zone, maintenance, email, test send) | Remaining | Group into a single tabbed page |
 | Shift cost calculation and per-employee rates | Remaining | A payroll dependency; a single source |
 | PDF/Excel exports (planning, users, activity) | Remaining | A4 printing of the planning is done |
-| Activity log (audit) | Remaining | See also the API (`/activity` of the old API) |
 | iCal and Google calendars | Remaining | Token-based iCal feed, Google sync |
 | Web push notifications | Remaining | The old version's mobile/FCM API is not carried over |
 | Configurable navigation | Remaining | Order and visibility of entries |
@@ -66,7 +66,7 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Instance reset | Remaining (decision deferred) | Danger zone of the settings |
 | Support: reporting an issue to GitHub | Remaining | |
 | Device switching, advanced "remember me" | Partial | "Remember me" is done |
-| API: activity, notifications, push, iCal, preferences, rates | Remaining | API v1 covers stores, users, shifts, types, availabilities, requests; bundles extend it through `routesApi()` |
+| API: notifications, push, iCal, preferences, rates | Remaining | API v1 covers stores, users, shifts, types, availabilities, requests; bundles extend it through `routesApi()` |
 | API: writing availabilities, users and stores | Remaining | Read-only today (shifts: read and write) |
 | Bundle manager (marketplace, installation) | Remaining | Optional package `kintai/bundle-manager` (neighboring repository); the core does not depend on it |
 

@@ -16,6 +16,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Tableau de bord (widgets) | Noyau : shifts du jour, demandes à traiter, absences ; widgets déclarés par les bundles |
 | i18n fr/en/ja | Fichiers JSON, repli sur le français, `composer check-lang` |
 | API REST v1, jetons | `/api/v1`, jetons par utilisateur et organisation, pagination, webhooks sortants signés (nouveau) |
+| Journal d'activité (audit) | Noyau : table tenant `activity_logs` alimentée par les actions sensibles (connexion et échec, shifts via `ShiftWriter`, utilisateurs, magasins, rôles) ; écran **Administration > Journal d'activité** filtrable et paginé, `GET /api/v1/activity`, permission `admin.activity` (propriétaire), purge nocturne `kintai:activite:purger` (rétention `KINTAI_ACTIVITE_RETENTION_JOURS`, 365 jours par défaut). Hors périmètre, resté à faire : export CSV (ligne Exports), purge manuelle depuis l'écran, journal d'accès HTTP automatique, vue du fichier d'erreurs, recherche libre, valeurs avant/après, rétention réglable à l'écran, journalisation des réglages et de l'import Excel (à brancher avec leurs branches) |
 | PWA | Manifeste, service worker par route, page hors ligne |
 | Installateur web | `public/install.php`, verrouillé ; SQLite ou MySQL |
 | Sauvegarde | `kintai:backup`, rétention, écran, endpoint cron ; restauration **manuelle** documentée |
@@ -52,7 +53,6 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Réglages d'instance (identité, fuseau, maintenance, e-mail, test d'envoi) | Reste | Regrouper en une page par onglets |
 | Calcul de coût de shift et taux par employé | Reste | Dépendance du salaire ; une source unique |
 | Exports PDF/Excel (planning, utilisateurs, activité) | Reste | Impression A4 du planning faite |
-| Journal d'activité (audit) | Reste | Voir aussi l'API (`/activity` de l'ancienne API) |
 | Agendas iCal et Google | Reste | Flux iCal par jeton, synchronisation Google |
 | Notifications push web | Reste | L'API mobile/FCM de l'ancienne version n'est pas reprise |
 | Navigation configurable | Reste | Ordre et visibilité des entrées |
@@ -64,7 +64,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Réinitialisation de l'instance | Reste (décision reportée) | Zone dangereuse des réglages |
 | Support : signalement d'un problème vers GitHub | Reste | |
 | Changement d'appareil, « se souvenir de moi » avancé | Partiel | « Se souvenir de moi » est fait |
-| API : activité, notifications, push, iCal, préférences, taux | Reste | L'API v1 couvre magasins, utilisateurs, shifts, types, disponibilités, demandes ; les bundles étendent par `routesApi()` |
+| API : notifications, push, iCal, préférences, taux | Reste | L'API v1 couvre magasins, utilisateurs, shifts, types, disponibilités, demandes ; les bundles étendent par `routesApi()` |
 | API : écriture des disponibilités, des utilisateurs et des magasins | Reste | Lecture seule aujourd'hui (shifts : lecture et écriture) |
 | Gestionnaire de bundles (marché, installation) | Reste | Paquet optionnel `kintai/bundle-manager` (dépôt voisin) ; le noyau n'en dépend pas |
 

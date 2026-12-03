@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Livewire\Users;
 
+use App\Activite\Actions;
+use App\Activite\Journal;
 use App\Auth\Permissions;
 use App\Exceptions\ActionRefusee;
 use App\Licence\QuotaDepasse;
@@ -120,8 +122,11 @@ class Form extends Component
             return;
         }
 
+        $champs = [];
+        $etat = null;
+
         try {
-            DB::transaction(function () use ($cible, $creation, $donnees, $choisis, $gerables, $global, $acteur, $assigner, $deactivator): void {
+            DB::transaction(function () use ($cible, $creation, $donnees, $choisis, $gerables, $global, $acteur, $assigner, $deactivator, &$champs, &$etat): void {
                 $cible->fill([
                     'nom' => $donnees['nom'],
                     'email' => $donnees['email'],
@@ -134,6 +139,8 @@ class Form extends Component
                 }
 
                 $cible->save();
+                // Noms des champs modifiés seulement : jamais les valeurs (adresse e-mail, code employé).
+                $champs = array_values(array_diff(array_keys($cible->getChanges()), ['updated_at']));
 
                 $this->synchroniserMagasinsEtRoles($acteur, $cible, $assigner, $gerables, $choisis, $donnees['roles_magasin'] ?? []);
 
@@ -146,8 +153,10 @@ class Form extends Component
 
                     if (! $actif && $cible->actif) {
                         $deactivator->deactivate($cible);
+                        $etat = Actions::UTILISATEUR_DESACTIVE;
                     } elseif ($actif && ! $cible->actif) {
                         $deactivator->reactivate($cible);
+                        $etat = Actions::UTILISATEUR_REACTIVE;
                     }
                 }
             });
@@ -157,6 +166,19 @@ class Form extends Component
             return;
         } finally {
             Permissions::flush();
+        }
+
+        // Après la transaction : un refus (dernier propriétaire, shifts à venir) rétablit tout et ne journalise rien.
+        $journal = app(Journal::class);
+
+        if ($creation) {
+            $journal->enregistrer(Actions::UTILISATEUR_CREE, $acteur, $cible);
+        } elseif ($champs !== []) {
+            $journal->enregistrer(Actions::UTILISATEUR_MODIFIE, $acteur, $cible, null, ['champs' => $champs]);
+        }
+
+        if ($etat !== null) {
+            $journal->enregistrer($etat, $acteur, $cible);
         }
 
         if ($creation) {
