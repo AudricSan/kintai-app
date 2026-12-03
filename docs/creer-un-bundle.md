@@ -58,16 +58,40 @@ Toutes les méthodes sont optionnelles ; on ne déclare que ce qu'on apporte. Le
 | `fournisseursPointages()`, `fournisseursVentes()` | sources de pointages et de ventes lues par le noyau (révision 3) |
 | `tachesCron()` | tâches périodiques exécutées pour chaque organisation où le bundle est activé (révision 3) |
 | `sectionsProfil()`, `fonctionsMagasin()` | sections de la fiche employé et fonctions de magasin, filtrées par activation et permission (révision 3) |
+| `typesNotification()` | types de notification réglables par l'utilisateur, utilisables avec la façade `Notificateur` (révision 4) |
 
 ### Révision 3 du contrat
 
-Ajouts compatibles, tous optionnels (valeur par défaut `[]`) : un bundle qui n'en déclare aucun n'est jamais affecté. Un bundle qui en déclare **doit** avoir `"contrat_revision": 3` ; un bundle qui exige une révision supérieure (4...) est refusé au chargement avec un message clair.
+Ajouts compatibles, tous optionnels (valeur par défaut `[]`) : un bundle qui n'en déclare aucun n'est jamais affecté. Un bundle qui en déclare **doit** avoir `"contrat_revision": 3` ; un bundle qui exige une révision supérieure (5...) est refusé au chargement avec un message clair.
 
 - **Fournisseurs** : `FournisseurPointages::pointagesDu(int $magasinId, CarbonInterface $du, CarbonInterface $au)` renvoie des `Pointage` ; `FournisseurVentes::ventesDu(int $magasinId, CarbonInterface $jour)` renvoie des `Vente`. Le noyau les agrège (`App\Pointage\Pointages`, `App\Ventes\Ventes`) : sans fournisseur, liste vide ; un fournisseur qui lève une exception est journalisé et ignoré, les autres répondent.
 - **Tâches cron** : `TacheCron` (`cle()`, `frequence()` = expression cron à cinq champs, `executer(TenantContext $tenant)`). La commande `kintai:bundles:cron`, planifiée chaque minute, lance chaque tâche échue pour chaque organisation active où le bundle est activé (organisation déjà initialisée pendant `executer()`). L'échec sur une organisation est journalisé et n'arrête pas les autres ; la tâche doit être idempotente. Le planificateur Laravel doit tourner (`php artisan schedule:run` chaque minute).
 - **Sections de profil** : `SectionProfil` (`cle()`, `vue()`, `permission()`), exposées par `BundleSurface::sectionsProfilPour($user)` sous la forme `<slug>::<vue>`.
 - **Fonctions de magasin** : `FonctionMagasin` (`cle()`, `libelle()` traduit par `__()`, `permission()`), exposées par `BundleSurface::fonctionsMagasinPour($user)`.
 - **Événements du noyau**, à écouter via `ecouteurs()` (classes dans `Kintai\Contract\Evenements`) : `EmployeCree` (création d'un employé, `utilisateurId`), `ShiftEnregistre` (création ou modification d'un shift par `ShiftWriter`, donc écrans, API et import ; `shiftId`, `utilisateurId`, `magasinId`, `creation`), `ShiftOuvertClos` (classe seule : le noyau n'a pas de shift ouvert, c'est le bundle qui le porte qui l'émet). Un écouteur ne tourne que pour une organisation où le bundle est actif ; son échec n'interrompt jamais l'opération du noyau.
+
+### Révision 4 du contrat
+
+Ajouts compatibles, tous optionnels : un bundle qui n'en déclare aucun n'est jamais affecté. Un bundle qui en déclare (types de notification, ou type de demande qui implémente `DestinatairesSupplementaires` ou `RefusDelegue`) **doit** avoir `"contrat_revision": 4` ; un bundle qui exige la révision 5 ou plus est refusé au chargement (« Révision 5 du contrat non prise en charge (maximum : 4) »). Les services ci-dessous se résolvent par le conteneur (`app(Interface::class)`) : un bundle n'importe jamais de classe `App\`.
+
+- **Types de notification** : `Bundle::typesNotification()` renvoie des `Kintai\Contract\Notifications\TypeDeNotification` (`cle()` : `^[a-z][a-z0-9_]*$`, `libelle()` : clé de langue). Le type apparaît dans les préférences de l'utilisateur (canaux in-app et e-mail) tant que le bundle est actif ; son identifiant global est `<slug>:<cle>`.
+- **Notifier des destinataires précis** : `Kintai\Contract\Notifications\Notificateur` :
+
+  ```php
+  app(Notificateur::class)->envoyer(array $destinataires, string $type, string $titre, array $params, string $chemin): int
+  ```
+
+  `$destinataires` : identifiants d'utilisateurs ; `$type` : identifiant global d'un type déclaré par un bundle actif (`monbundle:avis`) ; `$titre` : clé de langue du message (les paramètres `xxx_cle` sont traduits, rendu dans la langue du lecteur) ; `$chemin` : URL relative commençant par `/` (jamais `//`, jamais d'URL absolue). Le noyau respecte les préférences et les canaux de chaque destinataire, ignore les comptes désactivés, cherche les destinataires dans l'organisation courante seulement (un identifiant d'une autre organisation est ignoré) et renvoie le nombre de destinataires notifiés. Exceptions : `LogicException` hors organisation, `InvalidArgumentException` pour un type inconnu (ou d'un bundle inactif, ou du noyau) ou un chemin invalide.
+- **Événement `Evenements\DemandeModifiee`** (via `ecouteurs()`) : une demande est créée ou change de statut, pour **tous** les types (filtrer sur `$type`). Champs : `demandeId`, `type` (`<slug>.<cle>`), `ancien` (`?Statut`, nul à la création), `nouveau`, `acteurId`, `demandeurId`, `magasinId`. Émis après la transaction, en plus de l'événement interne du noyau ; l'échec d'un écouteur est journalisé et n'annule rien.
+- **Écriture de shifts** : `Kintai\Contract\Shifts\EcritureShifts` (`app(EcritureShifts::class)`), qui passe par le point d'écriture unique du noyau (droits de l'acteur sur le magasin, validation, chevauchements, absences bloquantes, journal d'activité, webhook, événement `ShiftEnregistre`) :
+  - `creer(int $acteurId, array $donnees): int` (identifiant du shift) ;
+  - `modifier(int $acteurId, int $shiftId, array $donnees): void` (les clés absentes gardent leur valeur) ;
+  - `reassigner(int $acteurId, int $shiftId, int $utilisateurId): void` ;
+  - `supprimer(int $acteurId, int $shiftId): void`.
+
+  `$donnees` : `store_id`, `user_id`, `date` (Y-m-d, jour local du début), `heure_debut`, `heure_fin` (H:i, heure du magasin), et facultatifs `shift_type_id`, `pause_minutes`, `notes`. Tout refus lève `EcritureRefusee` (`nonAutorise` vrai si l'acteur n'a pas le droit ou n'existe pas, sinon `erreurs` : champ => message). L'acteur doit être un utilisateur actif de l'organisation courante.
+- **Destinataires supplémentaires** (optionnel pour un type de demande) : le type implémente aussi `Demandes\DestinatairesSupplementaires` (`destinatairesSupplementaires(DemandeVue $demande, Statut $nouveau): array` d'identifiants). Le noyau notifie ces utilisateurs (type du noyau « Demande qui me concerne ») à chaque changement hors brouillon, en écartant le demandeur, l'acteur, les approbateurs déjà notifiés et les comptes inactifs. Typiquement : le collègue d'un échange de shifts.
+- **Refus délégué** (optionnel) : le type implémente aussi `Demandes\RefusDelegue` (`peutRefuser(DemandeVue $demande, int $acteurId): bool`). Un utilisateur ainsi désigné, sans permission d'approbation, voit la demande (hors brouillon) et peut la **refuser** tant qu'elle est en attente ; il ne peut ni l'approuver ni l'annuler, et le demandeur ne peut pas être son propre délégué. Limite : la demande n'apparaît pas pour lui dans « À traiter » (il y accède par le lien de la notification).
 
 ### Permissions et sécurité
 

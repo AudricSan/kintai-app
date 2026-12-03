@@ -4,6 +4,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ## Non publié (jalon 6b : finitions de la v1)
 
+### Ajouté (jalon 7, tâche 0 bis : révision 4 du contrat des bundles)
+
+- `ContractVersion::REVISION` passe à 4 (`COURANTE` reste 1). Tout est optionnel, un bundle qui n'en déclare rien n'est jamais affecté ; un bundle qui en déclare exige `contrat_revision` 4, et un bundle qui exige la révision 5 est refusé avec un message clair.
+- **Types de notification** : `Bundle::typesNotification()` (`Notifications\TypeDeNotification`), affichés dans les préférences de l'utilisateur (clé `<slug>:<cle>`, sans effet si le bundle est inactif) ; façade `Kintai\Contract\Notifications\Notificateur::envoyer()` pour notifier des utilisateurs précis (préférences et canaux respectés, garde de tenant, type d'un bundle actif seulement, chemin relatif seulement).
+- **Événement `Evenements\DemandeModifiee`** (demande, type, ancien et nouveau statut, acteur, demandeur, magasin), émis par le moteur de demandes après la transaction, en plus de `DemandeChangee`, écoutable via `ecouteurs()`.
+- **Service `Shifts\EcritureShifts`** (`creer`, `modifier`, `reassigner`, `supprimer`) : écriture de shifts pour un acteur donné par `ShiftWriter` (droits, chevauchement, journal, webhook, `ShiftEnregistre`), refus signalés par `EcritureRefusee`.
+- **Types de demande** : `Demandes\DestinatairesSupplementaires` (notifier d'autres utilisateurs, ex. le collègue d'un échange de shifts ; nouveau type de notification du noyau « Demande qui me concerne ») et `Demandes\RefusDelegue` (un utilisateur désigné sans permission d'approbation voit la demande et peut la refuser, jamais l'approuver). Non fait : la demande n'apparaît pas dans « À traiter » du délégué.
+- **Modifié** : `NotificationKintai::$type` est désormais une chaîne ; un e-mail déjà en file d'attente avec l'ancienne forme (énumération) ne se désérialise plus.
 ### Ajouté (jalon 7, tâche 0 : révision 3 du contrat des bundles)
 
 - `ContractVersion::REVISION` passe à 3. Ajouts compatibles et optionnels de `Bundle` (défaut `[]`) : `fournisseursPointages()`, `fournisseursVentes()`, `tachesCron()`, `sectionsProfil()`, `fonctionsMagasin()` ; un bundle qui n'en déclare pas n'est jamais affecté, un bundle qui en déclare exige `contrat_revision` 3, et un bundle qui exige la révision 4 est refusé avec un message clair.

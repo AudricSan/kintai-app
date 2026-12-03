@@ -60,16 +60,40 @@ mon-bundle/
 | `fournisseursPointages()`, `fournisseursVentes()` | コアが読み取る打刻と売上のプロバイダー（リビジョン3） |
 | `tachesCron()` | バンドルが有効な各組織で実行される定期タスク（リビジョン3） |
 | `sectionsProfil()`, `fonctionsMagasin()` | 従業員プロフィールのセクションと店舗機能。有効化と権限で絞り込まれます（リビジョン3） |
+| `typesNotification()` | ユーザーが設定できる通知タイプ。`Notificateur` ファサードで利用できます（リビジョン4） |
 
 ### コントラクト リビジョン3
 
-互換性のある追加で、すべて任意（既定値は `[]`）です。これらを一切宣言しないバンドルは影響を受けません。いずれかを宣言する場合は `"contrat_revision": 3` が**必須**で、より高いリビジョン（4 以降）を要求するバンドルは、読み込み時に分かりやすいメッセージで拒否されます。
+互換性のある追加で、すべて任意（既定値は `[]`）です。これらを一切宣言しないバンドルは影響を受けません。いずれかを宣言する場合は `"contrat_revision": 3` が**必須**で、より高いリビジョン（5 以降）を要求するバンドルは、読み込み時に分かりやすいメッセージで拒否されます。
 
 - **プロバイダー**：`FournisseurPointages::pointagesDu(int $magasinId, CarbonInterface $du, CarbonInterface $au)` は `Pointage` を、`FournisseurVentes::ventesDu(int $magasinId, CarbonInterface $jour)` は `Vente` を返します。コアが集約します（`App\Pointage\Pointages`、`App\Ventes\Ventes`）。プロバイダーが無ければ空のリスト、例外を投げたプロバイダーはログに記録されて無視され、他のプロバイダーは応答します。
 - **cron タスク**：`TacheCron`（`cle()`、5項目の cron 式を返す `frequence()`、`executer(TenantContext $tenant)`）。毎分スケジュールされる `kintai:bundles:cron` コマンドが、バンドルが有効な各アクティブ組織について、実行時刻に達したタスクを実行します（`executer()` の間、組織は初期化済み）。ある組織での失敗はログに記録され、他の組織は止まりません。タスクは冪等にしてください。Laravel のスケジューラ（毎分 `php artisan schedule:run`）が必要です。
 - **プロフィールのセクション**：`SectionProfil`（`cle()`、`vue()`、`permission()`）。`BundleSurface::sectionsProfilPour($user)` が `<slug>::<ビュー>` の形で公開します。
 - **店舗機能**：`FonctionMagasin`（`cle()`、`__()` で翻訳される `libelle()`、`permission()`）。`BundleSurface::fonctionsMagasinPour($user)` が公開します。
 - **コアのイベント**：`ecouteurs()` で購読します（クラスは `Kintai\Contract\Evenements`）。`EmployeCree`（従業員の作成、`utilisateurId`）、`ShiftEnregistre`（`ShiftWriter` によるシフトの作成または更新。画面、API、インポートのすべてが対象。`shiftId`、`utilisateurId`、`magasinId`、`creation`）、`ShiftOuvertClos`（クラスのみ。コアにオープンシフトの概念は無く、それを持つバンドルが送出します）。リスナーはバンドルが有効な組織でのみ動作し、その失敗がコアの処理を中断することはありません。
+
+### コントラクト リビジョン4
+
+互換性のある追加で、すべて任意です。これらを一切宣言しないバンドルは影響を受けません。いずれかを宣言する場合（通知タイプ、または `DestinatairesSupplementaires` か `RefusDelegue` を実装する申請タイプ）は `"contrat_revision": 4` が**必須**で、リビジョン5以上を要求するバンドルは読み込み時に拒否されます（メッセージはフランス語です：« Révision 5 du contrat non prise en charge (maximum : 4) »）。以下のサービスはコンテナから取得します（`app(Interface::class)`）。バンドルが `App\` のクラスをインポートすることはありません。
+
+- **通知タイプ**：`Bundle::typesNotification()` は `Kintai\Contract\Notifications\TypeDeNotification` を返します（`cle()`：`^[a-z][a-z0-9_]*$`、`libelle()`：言語キー）。バンドルが有効な間、このタイプはユーザーの設定（アプリ内と e メールのチャネル）に表示されます。グローバル識別子は `<slug>:<cle>` です。
+- **特定の宛先への通知**：`Kintai\Contract\Notifications\Notificateur`：
+
+  ```php
+  app(Notificateur::class)->envoyer(array $destinataires, string $type, string $titre, array $params, string $chemin): int
+  ```
+
+  `$destinataires`：ユーザー ID、`$type`：有効なバンドルが宣言したタイプのグローバル識別子（`monbundle:avis`）、`$titre`：メッセージの言語キー（`xxx_cle` のパラメータは翻訳され、閲覧者の言語で表示）、`$chemin`：`/` で始まる相対 URL（`//` や絶対 URL は不可）。コアは各宛先の設定とチャネルを尊重し、無効なアカウントを除外し、現在の組織内でのみ宛先を検索し（他の組織の ID は無視）、通知した宛先の数を返します。例外：組織外では `LogicException`、未知のタイプ（無効なバンドルやコアのタイプを含む）または無効なパスでは `InvalidArgumentException`。
+- **`Evenements\DemandeModifiee` イベント**（`ecouteurs()` で購読）：申請の作成またはステータス変更時に、**すべて**のタイプで送出されます（`$type` で絞り込み）。フィールド：`demandeId`、`type`（`<slug>.<cle>`）、`ancien`（`?Statut`、作成時は null）、`nouveau`、`acteurId`、`demandeurId`、`magasinId`。トランザクション後に、コア内部のイベントに加えて送出されます。リスナーの失敗はログに記録され、何も取り消しません。
+- **シフトの書き込み**：`Kintai\Contract\Shifts\EcritureShifts`（`app(EcritureShifts::class)`）。コアの唯一の書き込み経路（操作者の店舗権限、検証、重複、ブロックする欠勤、アクティビティログ、Webhook、`ShiftEnregistre` イベント）を通ります：
+  - `creer(int $acteurId, array $donnees): int`（シフトの ID）
+  - `modifier(int $acteurId, int $shiftId, array $donnees): void`（省略したキーは現在の値を保持）
+  - `reassigner(int $acteurId, int $shiftId, int $utilisateurId): void`
+  - `supprimer(int $acteurId, int $shiftId): void`
+
+  `$donnees`：`store_id`、`user_id`、`date`（Y-m-d、開始のローカル日付）、`heure_debut`、`heure_fin`（H:i、店舗の時刻）、任意で `shift_type_id`、`pause_minutes`、`notes`。拒否はすべて `EcritureRefusee` を投げます（操作者に権限が無い、または存在しない場合は `nonAutorise` が true、それ以外は `erreurs`：フィールド => メッセージ）。操作者は現在の組織の有効なユーザーである必要があります。
+- **追加の宛先**（申請タイプの任意機能）：タイプが `Demandes\DestinatairesSupplementaires`（ID の配列を返す `destinatairesSupplementaires(DemandeVue $demande, Statut $nouveau): array`）も実装します。コアは下書き以外の変更ごとにそれらのユーザーへ通知します（コアのタイプ「自分に関係するリクエスト」）。申請者、操作者、通知済みの承認者、無効なアカウントは除外されます。典型例：シフト交換の相手の同僚。
+- **委任された却下**（任意）：タイプが `Demandes\RefusDelegue`（`peutRefuser(DemandeVue $demande, int $acteurId): bool`）も実装します。こうして指名され、承認権限を持たないユーザーは、下書き以外の申請を閲覧でき、保留中は**却下**できます。承認や取消はできず、申請者自身が自分の代理人になることはできません。制限：申請はそのユーザーの「処理待ち」一覧には表示されません（通知のリンクから開きます）。
 
 ### 権限とセキュリティ
 

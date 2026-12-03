@@ -60,16 +60,40 @@ All methods are optional; declare only what you provide. Declarations are read o
 | `fournisseursPointages()`, `fournisseursVentes()` | clock-in and sales sources read by the core (revision 3) |
 | `tachesCron()` | periodic tasks run for every organization where the bundle is enabled (revision 3) |
 | `sectionsProfil()`, `fonctionsMagasin()` | employee profile sections and store features, filtered by activation and permission (revision 3) |
+| `typesNotification()` | notification types the user can configure, usable with the `Notificateur` facade (revision 4) |
 
 ### Contract revision 3
 
-Compatible additions, all optional (default `[]`): a bundle that declares none of them is never affected. A bundle that declares any **must** set `"contrat_revision": 3`; a bundle that requires a higher revision (4...) is refused at load time with a clear message.
+Compatible additions, all optional (default `[]`): a bundle that declares none of them is never affected. A bundle that declares any **must** set `"contrat_revision": 3`; a bundle that requires a higher revision (5...) is refused at load time with a clear message.
 
 - **Providers**: `FournisseurPointages::pointagesDu(int $magasinId, CarbonInterface $du, CarbonInterface $au)` returns `Pointage` objects; `FournisseurVentes::ventesDu(int $magasinId, CarbonInterface $jour)` returns `Vente` objects. The core aggregates them (`App\Pointage\Pointages`, `App\Ventes\Ventes`): no provider means an empty list; a provider that throws is logged and skipped, the others still answer.
 - **Cron tasks**: `TacheCron` (`cle()`, `frequence()` = five-field cron expression, `executer(TenantContext $tenant)`). The `kintai:bundles:cron` command, scheduled every minute, runs each due task for every active organization where the bundle is enabled (the organization is already initialized during `executer()`). A failure on one organization is logged and does not stop the others; tasks must be idempotent. The Laravel scheduler must be running (`php artisan schedule:run` every minute).
 - **Profile sections**: `SectionProfil` (`cle()`, `vue()`, `permission()`), exposed by `BundleSurface::sectionsProfilPour($user)` as `<slug>::<view>`.
 - **Store features**: `FonctionMagasin` (`cle()`, `libelle()` translated with `__()`, `permission()`), exposed by `BundleSurface::fonctionsMagasinPour($user)`.
 - **Core events**, listened to through `ecouteurs()` (classes in `Kintai\Contract\Evenements`): `EmployeCree` (an employee was created, `utilisateurId`), `ShiftEnregistre` (a shift was created or updated by `ShiftWriter`, so screens, API and import; `shiftId`, `utilisateurId`, `magasinId`, `creation`), `ShiftOuvertClos` (class only: the core has no open shifts, the bundle that owns them emits it). A listener only runs for an organization where the bundle is active; its failure never interrupts the core operation.
+
+### Contract revision 4
+
+Compatible additions, all optional: a bundle that declares none of them is never affected. A bundle that declares any (notification types, or a request type implementing `DestinatairesSupplementaires` or `RefusDelegue`) **must** set `"contrat_revision": 4`; a bundle that requires revision 5 or higher is refused at load time (the message is in French: « Révision 5 du contrat non prise en charge (maximum : 4) »). The services below are resolved from the container (`app(Interface::class)`): a bundle never imports an `App\` class.
+
+- **Notification types**: `Bundle::typesNotification()` returns `Kintai\Contract\Notifications\TypeDeNotification` objects (`cle()`: `^[a-z][a-z0-9_]*$`, `libelle()`: language key). The type shows up in the user's preferences (in-app and e-mail channels) while the bundle is active; its global identifier is `<slug>:<cle>`.
+- **Notifying specific recipients**: `Kintai\Contract\Notifications\Notificateur`:
+
+  ```php
+  app(Notificateur::class)->envoyer(array $destinataires, string $type, string $titre, array $params, string $chemin): int
+  ```
+
+  `$destinataires`: user ids; `$type`: global identifier of a type declared by an active bundle (`mybundle:avis`); `$titre`: language key of the message (`xxx_cle` parameters are translated, rendered in the reader's language); `$chemin`: relative URL starting with `/` (never `//`, never an absolute URL). The core honours each recipient's preferences and channels, skips disabled accounts, looks recipients up in the current organization only (an id from another organization is ignored) and returns the number of recipients notified. Exceptions: `LogicException` outside an organization, `InvalidArgumentException` for an unknown type (or one of an inactive bundle, or a core type) or an invalid path.
+- **`Evenements\DemandeModifiee` event** (through `ecouteurs()`): a request is created or changes status, for **all** types (filter on `$type`). Fields: `demandeId`, `type` (`<slug>.<cle>`), `ancien` (`?Statut`, null on creation), `nouveau`, `acteurId`, `demandeurId`, `magasinId`. Emitted after the transaction, in addition to the core's internal event; a listener failure is logged and cancels nothing.
+- **Writing shifts**: `Kintai\Contract\Shifts\EcritureShifts` (`app(EcritureShifts::class)`), which goes through the core's single write point (actor's rights on the store, validation, overlaps, blocking absences, activity log, webhook, `ShiftEnregistre` event):
+  - `creer(int $acteurId, array $donnees): int` (the shift id);
+  - `modifier(int $acteurId, int $shiftId, array $donnees): void` (omitted keys keep their value);
+  - `reassigner(int $acteurId, int $shiftId, int $utilisateurId): void`;
+  - `supprimer(int $acteurId, int $shiftId): void`.
+
+  `$donnees`: `store_id`, `user_id`, `date` (Y-m-d, local day of the start), `heure_debut`, `heure_fin` (H:i, store time), and optional `shift_type_id`, `pause_minutes`, `notes`. Any refusal throws `EcritureRefusee` (`nonAutorise` true when the actor lacks the right or does not exist, otherwise `erreurs`: field => message). The actor must be an active user of the current organization.
+- **Extra recipients** (optional for a request type): the type also implements `Demandes\DestinatairesSupplementaires` (`destinatairesSupplementaires(DemandeVue $demande, Statut $nouveau): array` of ids). The core notifies those users (core type "Request that concerns me") on every non-draft change, skipping the requester, the actor, approvers already notified and inactive accounts. Typically: the colleague in a shift swap.
+- **Delegated refusal** (optional): the type also implements `Demandes\RefusDelegue` (`peutRefuser(DemandeVue $demande, int $acteurId): bool`). A user designated this way, without approval permission, can see the request (unless it is a draft) and **refuse** it while it is pending; they can neither approve nor cancel it, and the requester cannot be their own delegate. Limitation: the request does not appear in their "To handle" list (they reach it through the notification link).
 
 ### Permissions and security
 
