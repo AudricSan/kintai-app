@@ -38,6 +38,27 @@ final class UserAccess
         return true;
     }
 
+    /**
+     * Voir l'avatar d'un utilisateur : le sien, celui d'un collègue d'un même magasin, ou celui d'un utilisateur
+     * du périmètre de `users.view` de l'acteur (global ou magasins communs). Un employé sans magasin commun n'y a pas accès.
+     */
+    public function peutVoirAvatar(User $acteur, User $cible): bool
+    {
+        if ($acteur->is($cible)) {
+            return true;
+        }
+
+        $magasinsCible = $this->magasinsDe($cible);
+
+        if (array_intersect($this->magasinsDe($acteur), $magasinsCible) !== []) {
+            return true;
+        }
+
+        $perimetre = Permissions::storeIdsFor($acteur, 'users.view');
+
+        return $perimetre === null || array_intersect($perimetre, $magasinsCible) !== [];
+    }
+
     /** @return list<int> */
     public function magasinsDe(User $user): array
     {

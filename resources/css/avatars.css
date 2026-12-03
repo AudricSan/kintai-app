@@ -1,0 +1,47 @@
+/* Avatars : image ronde ou initiales (repli). Tailles par classes, jamais d'attribut style (CSP). */
+
+.avatar {
+    display: inline-block;
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+    vertical-align: middle;
+}
+
+.avatar--sm {
+    width: 2rem;
+    height: 2rem;
+}
+
+.avatar--lg {
+    width: 8rem;
+    height: 8rem;
+}
+
+.avatar--initiales {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-bold);
+}
+
+.avatar--lg.avatar--initiales {
+    font-size: var(--font-size-lg);
+}
+
+.user-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.avatar-editor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+}
