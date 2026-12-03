@@ -46,6 +46,8 @@ final class Actions
 
     public const REGLAGES_MODIFIES = 'settings.updated';
 
+    public const TAUX_HORAIRE_DEFINI = 'salaries.rate_set';
+
     public const IMPORT_TERMINE = 'import.completed';
 
     public const JOURNAL_PURGE = 'activity.purged';
@@ -59,7 +61,7 @@ final class Actions
             self::UTILISATEUR_CREE, self::UTILISATEUR_MODIFIE, self::UTILISATEUR_DESACTIVE, self::UTILISATEUR_REACTIVE,
             self::MAGASIN_CREE, self::MAGASIN_MODIFIE, self::MAGASIN_SUPPRIME,
             self::ROLE_CREE, self::ROLE_MODIFIE, self::ROLE_SUPPRIME, self::ROLE_ATTRIBUE, self::ROLE_RETIRE,
-            self::REGLAGES_MODIFIES, self::IMPORT_TERMINE, self::JOURNAL_PURGE,
+            self::REGLAGES_MODIFIES, self::TAUX_HORAIRE_DEFINI, self::IMPORT_TERMINE, self::JOURNAL_PURGE,
         ];
     }
 }

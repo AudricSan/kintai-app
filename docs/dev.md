@@ -211,6 +211,25 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
 - Menu (`layouts/app.blade.php`) : directive `@permission('cle')` (`AppServiceProvider`) = permission détenue dans au
   moins un périmètre, comme le middleware `permission:`. Ne pas utiliser `@can` pour le menu (rôle global exigé sans magasin).
 
+### Coût de shift et taux horaires
+
+- `App\Services\Shifts\CoutShift` est la **seule** source du coût (à réutiliser par le futur bundle `salary-report`, jamais un second calcul) :
+  `taux × duree_minutes / 60`, où `duree_minutes` est déjà nette (pause déduite, durée réelle entre deux instants UTC : une
+  nuit à cheval sur minuit n'a aucun cas particulier). Entier, arrondi au demi vers le haut, sans flottant (`intdiv`).
+  Sans taux applicable le coût est `null` (« aucun taux »), jamais 0, et il est exclu des totaux (`resume()` compte `sans_taux`).
+- Taux : table `taux_horaires` (employé, magasin, `montant`, `effectif_du`) ; on ajoute une ligne à chaque changement.
+  Le taux d'un shift est la ligne la plus récente avec `effectif_du <= date_locale` (un shift de nuit prend le taux de son
+  jour de début) : ajouter un taux plus récent ne change jamais le coût du passé. Écriture par `TauxHoraires::definir`
+  (revérifie `salaries.manage` sur le magasin ; une ligne au même jour est corrigée, une date passée est donc une correction).
+- Devise : `config('kintai.devise')` (`KINTAI_DEVISE`, JPY), montants entiers sans décimales ; à terme à passer dans les réglages.
+- Permissions `salaries.view` (voir les coûts) et `salaries.manage` (fixer les taux), par magasin, accordées au seul
+  propriétaire par migration. Le coût n'est calculé et rendu que si `salaries.view` est détenue sur le magasin affiché
+  (liste des shifts) ; `ShiftPresenter` (JSON de la grille, API REST v1) n'expose volontairement **aucun** coût.
+  Le formulaire utilisateur n'affiche et n'écrit que les magasins où l'acteur a `salaries.manage` (revérifié à l'enregistrement).
+- Hors périmètre, noté : majorations nuit/jour férié, taux par type de shift (tranches de `ShiftWageCalculator`), taux par défaut
+  du type, ajustement par shift, coût dans la grille et l'API.
+- Journal : `TauxHoraires::definir` journalise `salaries.rate_set` (sujet : l'employé, magasin ; métadonnées : magasin, date d'effet, montant, aucun nom).
+
 ### Import Excel de shifts
 
 - `ShiftImportController` (`/shifts/importer`, permission `shifts.import` revérifiée sur le magasin à chaque requête) : envoi, aperçu, alias, confirmation. Le magasin et le fichier de l'import en cours sont en session, jamais dans un champ du client ; la confirmation relit le fichier stocké (`imports/shifts/` du disque privé de l'organisation, 1 h de vie, purge à chaque envoi) et réévalue la base.

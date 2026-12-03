@@ -25,6 +25,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Moteur de bundles | Contrat versionné (révision 2), activation par organisation, écran d'administration |
 | Profil, avatars, optimisation d'images, stockage de fichiers | Noyau : page Profil (nom, langue, avatar), avatar d'un employé modifiable par qui peut le modifier, service de fichiers par organisation (disque privé, route tenant authentifiée), ré-encodage GD (EXIF supprimé, 256 px + miniature). Hors périmètre : changement de mot de passe connecté, avatar dans la grille du planning, anonymisation (point d'ancrage prêt), thème enregistré côté serveur |
 | Multi-tenant SaaS, super-admin | Une base par organisation ; espace super-admin (organisations, suspension) |
+| Calcul de coût de shift et taux par employé | Noyau : `CoutShift` (source unique : durée nette × taux, entier, arrondi au demi vers le haut, devise `KINTAI_DEVISE`, JPY par défaut) ; taux par employé et par magasin, historisés par date d'effet ; permissions `salaries.view` / `salaries.manage` (propriétaire seulement par défaut) ; coût, sous-totaux et total de semaine dans la liste des shifts ; taux saisi dans le formulaire utilisateur. **Hors périmètre** : majorations nuit/jour férié, taux par type de shift (tranches de `ShiftWageCalculator`), ajustement du taux ou des minutes par shift, coût dans la grille et l'API REST. Les changements de taux sont écrits au journal d'activité (`salaries.rate_set`) |
 
 ## Bundles officiels pas encore faits
 
@@ -34,7 +35,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Échanges de shifts (`shift-swap`) | Proposition, acceptation, application par un manager | Type de demande du moteur ; chevauche les shifts ouverts |
 | Shifts ouverts (`shift-claim`) | Publication, candidatures, approbation | Type de demande ; section du formulaire de shift |
 | Rapport journalier (`daily-report`) | Brouillon, soumis, validé ; ventes | Fournit les ventes lues par le salaire |
-| Salaire (`salary-report`) | Rapports mensuels préremplis, PDF | Dépend du rapport journalier ; reprendre `ShiftWageCalculator::costOf` comme source unique |
+| Salaire (`salary-report`) | Rapports mensuels préremplis, PDF | Dépend du rapport journalier ; s'appuyer sur `CoutShift` (noyau) comme source unique, sans second calcul |
 | Messagerie (`messaging`) | Messagerie interne | Notifications existantes à réutiliser |
 | Annuaire (`team-directory`) | Profil enrichi et annuaire | Section de profil |
 | Photos de magasin (`store-photos`) | Photos hebdomadaires de l'espace de vente | Utilise le service de fichiers par organisation (fait avec les avatars, voir `docs/dev.md`) |
@@ -52,7 +53,6 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Thèmes éditables | Reste | Aujourd'hui : thème clair/sombre fixe + bascule ; palette modifiable par l'owner à faire |
 | Édition des traductions depuis l'interface | Reste | Les fichiers `lang/*.json` se modifient à la main ; l'ancienne page « Langues » n'existe pas |
 | Réglages d'instance (identité, fuseau, maintenance, e-mail, test d'envoi) | Reste | Regrouper en une page par onglets |
-| Calcul de coût de shift et taux par employé | Reste | Dépendance du salaire ; une source unique |
 | Exports PDF/Excel (planning, utilisateurs, activité) | Reste | Impression A4 du planning faite |
 | Agendas iCal et Google | Reste | Flux iCal par jeton, synchronisation Google |
 | Notifications push web | Reste | L'API mobile/FCM de l'ancienne version n'est pas reprise |

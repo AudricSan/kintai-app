@@ -27,6 +27,7 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Bundle engine | Versioned contract (revision 2), per-organization activation, administration screen |
 | Profile, avatars, image optimization, file storage | Core: Profile page (name, language, avatar), employee avatar editable by whoever can edit that employee, per-organization file service (private disk, authenticated tenant route), GD re-encoding (EXIF removed, 256 px + thumbnail). Out of scope: password change while signed in, avatars in the planning grid, anonymization (hook ready), theme stored server-side |
 | Multi-tenant SaaS, super-admin | One database per organization; super-admin area (organizations, suspension) |
+| Shift cost calculation and per-employee rates | Core: `CoutShift` (single source: net duration x rate, integer, rounded half up, currency `KINTAI_DEVISE`, JPY by default); rate per employee and per store, history by effective date; `salaries.view` / `salaries.manage` permissions (owner only by default); cost, per-employee subtotals and week total in the shift list; rate entered in the user form. **Out of scope**: night/holiday premiums, per-shift-type rates (`ShiftWageCalculator` bands), per-shift rate or minutes override, cost in the grid and REST API. Rate changes are written to the activity log (`salaries.rate_set`) |
 
 ## Official bundles not yet built
 
@@ -36,7 +37,7 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Shift swaps (`shift-swap`) | Proposal, acceptance, application by a manager | Request engine type; overlaps with open shifts |
 | Open shifts (`shift-claim`) | Publishing, applications, approval | Request type; section of the shift form |
 | Daily report (`daily-report`) | Draft, submitted, validated; sales | Provides the sales read by payroll |
-| Payroll (`salary-report`) | Pre-filled monthly reports, PDF | Depends on the daily report; reuse `ShiftWageCalculator::costOf` as the single source |
+| Payroll (`salary-report`) | Pre-filled monthly reports, PDF | Depends on the daily report; build on the core `CoutShift` as the single source, with no second calculation |
 | Messaging (`messaging`) | Internal messaging | Reuse existing notifications |
 | Directory (`team-directory`) | Extended profile and directory | Profile section |
 | Store photos (`store-photos`) | Weekly photos of the sales floor | Uses the per-organization file service (done with avatars, see `docs/dev.md`) |
@@ -54,7 +55,6 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Editable themes | Remaining | Today: fixed light/dark theme with a toggle; an owner-editable palette is still to do |
 | Editing translations from the interface | Remaining | The `lang/*.json` files are edited by hand; the old "Languages" page does not exist |
 | Instance settings (identity, time zone, maintenance, email, test send) | Remaining | Group into a single tabbed page |
-| Shift cost calculation and per-employee rates | Remaining | A payroll dependency; a single source |
 | PDF/Excel exports (planning, users, activity) | Remaining | A4 printing of the planning is done |
 | iCal and Google calendars | Remaining | Token-based iCal feed, Google sync |
 | Web push notifications | Remaining | The old version's mobile/FCM API is not carried over |

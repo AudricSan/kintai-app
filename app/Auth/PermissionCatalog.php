@@ -25,6 +25,8 @@ final class PermissionCatalog
         'shifts' => ['view', 'create', 'update', 'delete', 'import'],
         'shift_types' => ['view', 'manage'],
         'roles' => ['manage'],
+        // Taux horaires et coût des shifts : voir les coûts, fixer les taux (par magasin, jamais aux employés par défaut).
+        'salaries' => ['view', 'manage'],
         // Administration de l'installation : écran des bundles, licence, mises à jour et jetons d'API (rôle global).
         'admin' => ['bundles', 'license', 'updates', 'api', 'webhooks', 'backups', 'activity'],
     ];
