@@ -26,7 +26,7 @@ mon-bundle/
     "slug": "mon-bundle",
     "nom": "Mon bundle",
     "version": "1.0.0",
-    "noyau_min": "0.4.0",
+    "noyau_min": "0.0.1",
     "auteur": "Moi",
     "confiance": "tiers",
     "classe": "Kintai\\Bundles\\MonBundle\\MonBundle",

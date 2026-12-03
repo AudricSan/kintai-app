@@ -73,9 +73,9 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 ## v1 items to address before publishing it
 
 - Generate the release key pair (`php scripts/generate-release-keys.php`) and paste the public key into `App\Maj\ClePublique`; create the `KINTAI_RELEASE_SIGNING_KEY` secret on the GitHub side.
-- Decide the names of the release assets (provisional).
-- Test backup, updates and the installer on a **real MySQL** (only SQLite is continuously tested).
+- Release asset names: decided, `Kintai-{version}.zip` and `.zip.sig` (first published version: 0.0.1).
+- MySQL/MariaDB: backup, updates and the installer are validated against MariaDB 11.8 (`mariadb` CI job); MySQL 8 and restoring remain to be tested.
 - PWA icons: PNGs generated from a provisional "K"; to be replaced by the final visual identity.
-- Webhooks when self-hosted: the local network is allowed (decision to be confirmed); `https` is mandatory and only public addresses are allowed in SaaS.
-- Documentation in French only: the English and Japanese translations of `docs/` and the README are still to be done.
-- The core version (`config/kintai.php`) has not been bumped: it is bumped at publication time.
+- Webhooks when self-hosted: the local network is allowed (decision made); `https` is mandatory and only public addresses are allowed in SaaS.
+- Documentation: the README and `docs/` are translated into English and Japanese (`README.en.md`, `README.ja.md`, `docs/i18n/`), except `docs/dev.md` and `CHANGELOG.md` (French only).
+- Core version: 0.0.1 (first published version), bumped with each later release.

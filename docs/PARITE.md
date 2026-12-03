@@ -72,8 +72,8 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 
 - Générer la paire de clés de release (`php scripts/generate-release-keys.php`) et coller la clé publique dans `App\Maj\ClePublique` ; créer le secret `KINTAI_RELEASE_SIGNING_KEY` côté GitHub.
 - Nom des assets de release : décidé, `Kintai-{version}.zip` et `.zip.sig` (première version publiée : 0.0.1).
-- Tester la sauvegarde, les mises à jour et l'installateur sur un **vrai MySQL** (seul SQLite est testé en continu).
+- MySQL/MariaDB : sauvegarde, mises à jour et installateur validés contre MariaDB 11.8 (tâche CI `mariadb`) ; MySQL 8 et la restauration restent à tester.
 - Icônes PWA : PNG générés à partir d'un « K » provisoire ; à remplacer par l'identité visuelle définitive.
 - Webhooks en auto-hébergé : le réseau local est autorisé (décision prise) ; `https` obligatoire et adresses publiques seulement en SaaS.
-- Documentation en français seulement : les traductions anglaise et japonaise de `docs/` et du README restent à faire.
-- La version du noyau (`config/kintai.php`) n'a pas été incrémentée : elle l'est au moment de la publication.
+- Documentation : README et `docs/` traduits en anglais et en japonais (`README.en.md`, `README.ja.md`, `docs/i18n/`), sauf `docs/dev.md` et `CHANGELOG.md` (français seulement).
+- Version du noyau : 0.0.1 (première version publiée), incrémentée à chaque release suivante.
