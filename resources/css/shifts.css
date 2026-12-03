@@ -1,0 +1,22 @@
+/* Menu principal et écrans de shifts : uniquement des tokens (var(--…)), aucune couleur en dur. */
+
+.site-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-6);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.site-nav a {
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+}
+
+.confirm-box {
+    margin-bottom: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--color-danger);
+    border-radius: var(--radius-sm);
+}

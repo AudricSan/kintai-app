@@ -56,7 +56,8 @@ class Login extends Component
             ? ['email' => strtolower($identifiant)]
             : ['code_employe' => $identifiant];
 
-        if (! Auth::attempt($credentials + ['password' => $this->password], $this->remember)) {
+        // Un compte désactivé est refusé avec le même message qu'un mauvais mot de passe (pas d'énumération).
+        if (! Auth::attempt($credentials + ['password' => $this->password, 'actif' => true], $this->remember)) {
             RateLimiter::hit($cle, self::DUREE_BLOCAGE);
             RateLimiter::hit($cleIp, (int) config('kintai.auth.ip_fenetre'));
 

@@ -118,7 +118,97 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
   les composants d'authentification n'ont aucun état d'organisation, donc rien à craindre pour eux.
 - Règle : ré-autoriser à chaque action (méthode appelée), et ne jamais faire confiance à un identifiant verrouillé
   (`#[Locked]`) ou public hydraté depuis le snapshot : recharger l'enregistrement par la base de l'organisation
-  courante et vérifier les droits à chaque appel. Pas de hook global prévu.
+  courante et vérifier les droits à chaque appel. Pas de hook global prévu. Dans un composant : trait
+  `App\Livewire\Concerns\AutorisePermissions` (`autoriser($cle, $storeId)`, `autoriserQuelquePart($cle)`).
+
+## Autorisations (jalon 2)
+
+- Un seul contrôle d'accès : les permissions. Catalogue en code (`App\Auth\PermissionCatalog`, clés `categorie.action`),
+  rôles en base (`roles`, `role_permissions`), attribués par `role_assignments` (`store_id` nul = toute l'organisation).
+  Les rôles `owner` (système, immuable), `manager` et `employee` sont créés par migration (donc aussi dans les
+  organisations existantes via `kintai:tenants:migrate`).
+- `Permissions::allows($user, $cle, $storeId)` : sans magasin, seul un rôle global compte ; avec un magasin, un rôle
+  global ou propre à ce magasin. Gate : `can('shifts.create', $store)` ; sans argument = rôle global seulement.
+  `Permissions::allowsAnywhere` et `storeIdsFor` servent aux écrans de liste (filtrer sur son périmètre).
+  Mémorisation par requête seulement (instance `scoped`) ; toute écriture sur rôles ou attributions appelle
+  `Permissions::flush()`.
+- Routes : middleware `permission:cle` (permission détenue dans au moins un périmètre, après `auth`), puis chaque
+  composant revérifie par magasin à chaque action. On n'utilise pas `can:` sur les routes, car il exigerait un rôle
+  global et fermerait les écrans aux managers d'un seul magasin.
+- Attribuer ou retirer un rôle passe par `App\Services\RoleAssigner` : pas d'escalade (il faut détenir toutes les
+  permissions du rôle dans le périmètre visé, donc un manager ne se donne pas `owner`) et le dernier propriétaire
+  global garde son rôle (`ActionRefusee`).
+- Utilisateurs : l'acteur voit et modifie ceux de ses magasins (`UserAccess::peutGerer`), à condition de détenir toutes
+  les permissions de chaque rôle de la cible (un manager ne modifie pas un owner : changer l'e-mail d'un compte, c'est
+  le prendre). Le mot de passe n'est jamais saisi : un lien de réinitialisation part à la création. Désactiver
+  (`UserDeactivator`) refuse le dernier propriétaire actif et, via `UserHasUpcomingShifts`, un utilisateur avec shifts
+  à venir ; les sessions ouvertes sont fermées et la connexion refusée (même message qu'un mauvais mot de passe).
+- Premier utilisateur d'une organisation : aucune procédure de création d'organisation ne crée encore d'utilisateur ;
+  appeler `RoleAssignment::grantOwner($user)` dans le contexte de l'organisation.
+
+## Noyau métier (jalon 2)
+
+### Types de shift
+
+- `shift_types` + pivot `shift_type_store`. Un type sans magasin lié n'est proposé **nulle part** (jamais « tous ») ;
+  `ShiftType::visiblesPour($storeId)` ne renvoie que les types actifs liés au magasin.
+- Un type est partagé entre ses magasins : le modifier change ce que voient tous. `ShiftTypeAccess::peutGerer` exige
+  donc `shift_types.manage` sur **chacun** de ses magasins (ou globalement) ; un type sans magasin n'est modifiable
+  que par un rôle global. Un manager limité à ses magasins ne touche qu'aux liens de son périmètre et en garde au moins un.
+- Heure de fin avant l'heure de début = shift de nuit (finit le lendemain) ; fin = début est refusé. Pas de
+  suppression de type : on le désactive (`actif`).
+- Couleur `#RRGGBB` validée côté serveur. La CSP interdit `style=""` : la vue pose `data-couleur` et `resources/js/app.js`
+  copie la valeur dans la variable CSS `--color-chip` via le CSSOM (`element.style.setProperty`, non bloqué par la CSP),
+  au chargement puis à chaque mutation du DOM (rendus Livewire). Le CSS (`.color-chip`) ne contient aucune couleur.
+
+### Shifts, fuseaux et conflits
+
+- Les instants sont stockés en UTC (`debut_utc`, `fin_utc`) ; `date_locale` est le jour **du début** dans le fuseau du
+  magasin (un shift de nuit reste sur son jour de début). `ShiftTimeResolver` est le seul point de conversion : la
+  durée est l'écart réel entre deux instants (nuit du passage à l'heure d'été : 7 h, retour d'hiver : 9 h). Heure locale
+  inexistante (saut de printemps) : décalée vers l'avant ; heure ambiguë : première occurrence.
+- Les colonnes `*_utc` ne se lisent ni ne s'écrivent hors de `Shift` et `ShiftTimeResolver` (test `ColonnesUtcTest`) :
+  utiliser `Shift::definirHoraire()`, `debutUtc()`, `debutLocal()` et les scopes `chevauchant`, `aVenir`, `ordonnes`.
+- `ShiftWriter` est l'unique point d'écriture (écrans, plus tard API). Il autorise sur le magasin du shift **tel qu'en
+  base** (jamais sur un modèle ou un identifiant venu du client), vérifie employé actif et affecté, type visible, et le
+  chevauchement dans la transaction (verrou de la ligne employé sur MySQL). Chevauchement strict : fin = début n'est pas
+  un conflit ; tous magasins confondus ; shifts supprimés ignorés.
+- Disponibilités : une information, jamais bloquante. `ShiftWriter::lastWarnings()` renvoie les avertissements ; le
+  formulaire les demande avant d'écrire (`AvailabilityChecker`), affiche une confirmation, puis appelle le writer avec
+  `forcerDisponibilite: true`. Toute modification d'un champ annule la confirmation en attente.
+- « À venir » : un shift est à venir tant qu'il n'est pas **terminé** (`fin > maintenant`), donc un shift en cours
+  compte. C'est ce qui bloque la suppression d'un magasin (`Store::aDesShiftsFuturs`) et la désactivation d'un
+  employé (`UserHasUpcomingShifts`, implémenté par `DatabaseUserHasUpcomingShifts`).
+- `lockForUpdate` n'a aucun effet sur SQLite : la sérialisation des écritures y suffit ; seul MySQL est protégé par le
+  verrou (la CI ne teste que SQLite, voir « Logs et CI »).
+
+### Écrans et menu
+
+- Routes : `/shifts` (liste d'une semaine pour un magasin, filtres instantanés : magasin, semaine, employé ; la semaine
+  commence au `semaine_debut` du magasin), `/shifts/creer`, `/shifts/{shift}`, `/disponibilites` (chaque utilisateur
+  ne voit que les siennes, aucun identifiant d'utilisateur dans le composant).
+- Menu (`layouts/app.blade.php`) : directive `@permission('cle')` (`AppServiceProvider`) = permission détenue dans au
+  moins un périmètre, comme le middleware `permission:`. Ne pas utiliser `@can` pour le menu (rôle global exigé sans magasin).
+
+### Parcours manuel du jalon 2
+
+Mêmes prérequis que le parcours du jalon 1 (deux organisations `alpha` et `beta`). Dans chacune, via `tinker` dans
+`$organisation->run(...)` : un owner (`RoleAssignment::grantOwner($user)`), puis dans l'interface :
+
+1. Owner : créer un magasin `Europe/Paris` (code `PAR01`), puis un second (`LYO01`) ; créer un type de shift de nuit
+   22:00 → 06:00 lié à `PAR01` seulement.
+2. Owner : créer un manager affecté à `PAR01` avec le rôle Manager sur ce magasin, et un employé affecté à `PAR01`
+   (le lien de réinitialisation part par e-mail).
+3. Manager : `/shifts/creer`, magasin `PAR01`, employé, type de nuit, date `2027-03-27` (nuit du changement d'heure) :
+   le shift apparaît dans la liste de la semaine, durée 7h00, jour du début `2027-03-27`.
+4. Manager : le second magasin n'apparaît ni dans les filtres ni dans le formulaire ; `/shifts/{id}` d'un shift de `LYO01`
+   répond 403 ; le menu n'affiche pas « Rôles ».
+5. Employé : déclarer un jour indisponible (`/disponibilites`), puis, côté manager, créer un shift ce jour-là : la
+   confirmation s'affiche avant l'enregistrement.
+6. Recréer le même shift : erreur de chevauchement. Se connecter sur `beta` : aucune donnée d'`alpha`.
+
+Non rejoué à la main (comme celui du jalon 1) : les tests `ShiftScreensTest`, `ShiftWriterTest`,
+`ShiftTimeResolverTest`, `ShiftTypeTest` et `UserManagementTest` couvrent les mêmes cas.
 
 ## Logs et CI
 

@@ -21,6 +21,18 @@
             </nav>
         </header>
 
+        @auth
+            {{-- Entrées filtrées par permission détenue dans au moins un périmètre ; chaque écran revérifie par magasin. --}}
+            <nav class="site-nav" aria-label="{{ __('ui.menu') }}">
+                @permission('shifts.view')<a href="{{ route('shifts.index') }}">{{ __('shifts.title') }}</a>@endpermission
+                <a href="{{ route('availabilities.edit') }}">{{ __('availabilities.title') }}</a>
+                @permission('stores.view')<a href="{{ route('stores.index') }}">{{ __('stores.title') }}</a>@endpermission
+                @permission('users.view')<a href="{{ route('users.index') }}">{{ __('users.title') }}</a>@endpermission
+                @permission('shift_types.view')<a href="{{ route('shift-types.index') }}">{{ __('shift_types.title') }}</a>@endpermission
+                @permission('roles.manage')<a href="{{ route('roles.index') }}">{{ __('roles.title') }}</a>@endpermission
+            </nav>
+        @endauth
+
         <main id="contenu" class="site-main">
             {{ $slot }}
         </main>

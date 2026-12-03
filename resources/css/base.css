@@ -107,3 +107,41 @@ a {
 [role='alert'] {
     color: var(--color-danger);
 }
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-bottom: var(--space-3);
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.table th,
+.table td {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+}
+
+/* Pastille de couleur d'un type de shift : la couleur vient de data-couleur (posée par app.js, jamais de style=""). */
+.color-chip {
+    display: inline-block;
+    width: var(--space-3);
+    height: var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--color-chip, var(--color-border));
+    vertical-align: middle;
+}

@@ -4,6 +4,17 @@ use App\Http\Controllers\LocaleController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
+use App\Livewire\Availabilities\Edit as AvailabilitiesEdit;
+use App\Livewire\Roles\Form as RolesForm;
+use App\Livewire\Roles\Index as RolesIndex;
+use App\Livewire\Shifts\Form as ShiftsForm;
+use App\Livewire\Shifts\Index as ShiftsIndex;
+use App\Livewire\ShiftTypes\Form as ShiftTypesForm;
+use App\Livewire\ShiftTypes\Index as ShiftTypesIndex;
+use App\Livewire\Stores\Form as StoresForm;
+use App\Livewire\Stores\Index as StoresIndex;
+use App\Livewire\Users\Form as UsersForm;
+use App\Livewire\Users\Index as UsersIndex;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
@@ -13,4 +24,32 @@ Route::middleware('guest')->group(function (): void {
     Route::livewire('/connexion', Login::class)->name('login');
     Route::livewire('/mot-de-passe-oublie', ForgotPassword::class)->name('password.request');
     Route::livewire('/reinitialisation/{token}', ResetPassword::class)->name('password.reset');
+});
+
+Route::middleware('auth')->group(function (): void {
+    // `permission:` = détenue dans au moins un périmètre ; chaque composant revérifie par magasin.
+    Route::livewire('/magasins', StoresIndex::class)->middleware('permission:stores.view')->name('stores.index');
+    Route::livewire('/magasins/creer', StoresForm::class)->middleware('permission:stores.create')->name('stores.create');
+    Route::livewire('/magasins/{store}', StoresForm::class)->middleware('permission:stores.update')->name('stores.edit');
+
+    Route::livewire('/utilisateurs', UsersIndex::class)->middleware('permission:users.view')->name('users.index');
+    Route::livewire('/utilisateurs/creer', UsersForm::class)->middleware('permission:users.create')->name('users.create');
+    Route::livewire('/utilisateurs/{user}', UsersForm::class)->middleware('permission:users.update')->name('users.edit');
+
+    Route::livewire('/types-de-shift', ShiftTypesIndex::class)->middleware('permission:shift_types.view')->name('shift-types.index');
+    Route::livewire('/types-de-shift/creer', ShiftTypesForm::class)->middleware('permission:shift_types.manage')->name('shift-types.create');
+    Route::livewire('/types-de-shift/{shiftType}', ShiftTypesForm::class)->middleware('permission:shift_types.manage')->name('shift-types.edit');
+
+    Route::livewire('/shifts', ShiftsIndex::class)->middleware('permission:shifts.view')->name('shifts.index');
+    Route::livewire('/shifts/creer', ShiftsForm::class)->middleware('permission:shifts.create')->name('shifts.create');
+    Route::livewire('/shifts/{shift}', ShiftsForm::class)->middleware('permission:shifts.update')->name('shifts.edit');
+
+    // Chacun ne modifie que ses propres disponibilités : pas de permission, l'utilisateur est celui de la session.
+    Route::livewire('/disponibilites', AvailabilitiesEdit::class)->name('availabilities.edit');
+
+    Route::middleware('permission:roles.manage')->group(function (): void {
+        Route::livewire('/roles', RolesIndex::class)->name('roles.index');
+        Route::livewire('/roles/creer', RolesForm::class)->name('roles.create');
+        Route::livewire('/roles/{role}', RolesForm::class)->name('roles.edit');
+    });
 });

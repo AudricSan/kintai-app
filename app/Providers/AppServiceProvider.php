@@ -2,11 +2,19 @@
 
 namespace App\Providers;
 
+use App\Auth\PermissionCatalog;
+use App\Auth\Permissions;
 use App\Auth\TenantSessionGuard;
 use App\Models\Organization;
+use App\Models\Store;
+use App\Models\User;
+use App\Services\Shifts\DatabaseUserHasUpcomingShifts;
+use App\Services\UserHasUpcomingShifts;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password as PasswordRule;
@@ -21,6 +29,12 @@ class AppServiceProvider extends ServiceProvider
         // Langue par défaut figée au démarrage : app()->setLocale() réécrit config('app.locale'),
         // on ne peut donc pas la relire plus tard (SetLocale la restaure à chaque requête).
         $this->app->instance('kintai.default_locale', (string) config('app.locale'));
+
+        // Droits calculés une fois par requête (jamais dans le cache applicatif).
+        $this->app->scoped(Permissions::class);
+
+        // Garde-fou de désactivation d'un employé : lit les vrais shifts à venir.
+        $this->app->bind(UserHasUpcomingShifts::class, DatabaseUserHasUpcomingShifts::class);
     }
 
     /**
@@ -28,6 +42,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Un seul contrôle d'accès : une capacité Gate par clé du catalogue. Sans magasin, seul un rôle
+        // global compte ; avec un Store, un rôle global ou propre à ce magasin. Un invité est refusé
+        // (le premier paramètre n'accepte pas null).
+        foreach (PermissionCatalog::all() as $cle) {
+            Gate::define($cle, fn (User $user, ?Store $store = null): bool => Permissions::allows($user, $cle, $store?->id));
+        }
+
+        // @permission('cle') : permission détenue dans au moins un périmètre (global ou un magasin), pour le menu.
+        // @can ne conviendrait pas : sans magasin il exige un rôle global et cacherait le menu aux managers d'un magasin.
+        Blade::if('permission', fn (string $cle): bool => (($user = Auth::user()) instanceof User) && Permissions::allowsAnywhere($user, $cle));
+
         // Lien de réinitialisation : jamais construit depuis l'en-tête Host de la requête (url() s'y fie,
         // et en auto-hébergé n'importe quel Host est accepté). Base = domaine de l'organisation en SaaS,
         // APP_URL en auto-hébergé.
