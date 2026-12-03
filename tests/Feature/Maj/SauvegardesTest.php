@@ -15,11 +15,13 @@ use App\Maj\SauvegardeSqlite;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\ExecuteurFictif;
 use Tests\Concerns\FabriqueArchives;
+use Tests\Concerns\NecessiteSqlite;
 use Tests\TestCase;
 
 final class SauvegardesTest extends TestCase
 {
     use FabriqueArchives;
+    use NecessiteSqlite;
     use RefreshDatabase;
 
     public function test_sqlite_sauvegarde_et_restaure_les_bases_avec_leurs_fichiers_wal(): void
@@ -126,6 +128,8 @@ final class SauvegardesTest extends TestCase
 
     public function test_la_fabrique_choisit_la_sauvegarde_sqlite(): void
     {
+        $this->exigerSqlite();
+
         config(['tenancy.database.central_connection' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
 
         $this->assertInstanceOf(SauvegardeSqlite::class, FabriqueSauvegarde::creer(new ExecuteurFictif));
