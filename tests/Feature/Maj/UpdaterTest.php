@@ -317,7 +317,7 @@ final class UpdaterTest extends TestCase
         $this->expectException(MajRefusee::class);
         $this->expectExceptionMessage('clé publique');
 
-        $this->updater(verificateur: new VerificateurSignature)->appliquer($release);
+        $this->updater(verificateur: new VerificateurSignature(''))->appliquer($release);
     }
 
     public function test_en_saas_la_mise_a_jour_par_l_application_est_refusee(): void

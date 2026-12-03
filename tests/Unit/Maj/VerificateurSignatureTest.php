@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Maj;
 
-use App\Maj\ClePublique;
 use App\Maj\VerificateurSignature;
 use Tests\Concerns\SigneReleases;
 use Tests\TestCase;
@@ -53,10 +52,8 @@ final class VerificateurSignatureTest extends TestCase
 
     public function test_sans_cle_publique_embarquee_rien_n_est_installable(): void
     {
-        // État livré : la clé du propriétaire n'est pas encore renseignée.
-        $this->assertSame('', ClePublique::BASE64);
-
-        $verificateur = new VerificateurSignature;
+        // Une clé vide (installation sans clé de release) ne vérifie rien, quelle que soit la clé embarquée.
+        $verificateur = new VerificateurSignature('');
 
         $this->assertFalse($verificateur->disponible());
         $this->assertFalse($verificateur->verifier('1.2.0', self::EMPREINTE, $this->signerRelease('1.2.0', self::EMPREINTE)));

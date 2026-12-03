@@ -13,5 +13,5 @@ namespace App\Maj;
  */
 final class ClePublique
 {
-    public const BASE64 = '';
+    public const BASE64 = 'r+l4IP1Vp7ohSvM3lt32OeGx6A6SXkFF/Kb1TyUC8SA=';
 }
