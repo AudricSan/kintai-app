@@ -36,7 +36,7 @@ final class UpdaterTest extends TestCase
     use RefreshDatabase;
     use SigneReleases;
 
-    private const ARCHIVE = 'https://github.com/acme/kintai/releases/download/v1.1.0/kintai-1.1.0.zip';
+    private const ARCHIVE = 'https://github.com/acme/kintai/releases/download/v1.1.0/Kintai-1.1.0.zip';
 
     private const SIGNATURE = self::ARCHIVE.'.sig';
 

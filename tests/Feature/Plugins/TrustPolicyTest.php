@@ -69,11 +69,11 @@ final class TrustPolicyTest extends TestCase
         config(['kintai.mode' => 'saas']);
         $hote = $this->app->make(PluginHost::class);
         $base = [
-            'slug' => 'x-y', 'nom' => 'X', 'version' => '1.0.0', 'noyau_min' => '0.3.0', 'auteur' => 'a',
+            'slug' => 'x-y', 'nom' => 'X', 'version' => '1.0.0', 'noyau_min' => '0.0.1', 'auteur' => 'a',
             'confiance' => 'tiers', 'classe' => 'A\\B', 'autoload' => ['A\\' => 'src'], 'contrat' => 1,
         ];
 
-        $this->assertSame('0.4.0', $hote->versionNoyau());
+        $this->assertSame('0.0.1', $hote->versionNoyau());
         $this->assertNotNull($hote->refus(Manifest::fromArray($base)));
         $this->assertNotNull($hote->refus(Manifest::fromArray(['noyau_min' => '9.0.0'] + $base)));
 

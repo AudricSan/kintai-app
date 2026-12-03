@@ -71,9 +71,9 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 ## Points de v1 à traiter avant de la publier
 
 - Générer la paire de clés de release (`php scripts/generate-release-keys.php`) et coller la clé publique dans `App\Maj\ClePublique` ; créer le secret `KINTAI_RELEASE_SIGNING_KEY` côté GitHub.
-- Décider du nom des assets de release (provisoires).
+- Nom des assets de release : décidé, `Kintai-{version}.zip` et `.zip.sig` (première version publiée : 0.0.1).
 - Tester la sauvegarde, les mises à jour et l'installateur sur un **vrai MySQL** (seul SQLite est testé en continu).
 - Icônes PWA : PNG générés à partir d'un « K » provisoire ; à remplacer par l'identité visuelle définitive.
-- Webhooks en auto-hébergé : le réseau local est autorisé (décision à confirmer) ; `https` obligatoire et adresses publiques seulement en SaaS.
+- Webhooks en auto-hébergé : le réseau local est autorisé (décision prise) ; `https` obligatoire et adresses publiques seulement en SaaS.
 - Documentation en français seulement : les traductions anglaise et japonaise de `docs/` et du README restent à faire.
 - La version du noyau (`config/kintai.php`) n'a pas été incrémentée : elle l'est au moment de la publication.

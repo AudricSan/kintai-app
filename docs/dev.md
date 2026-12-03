@@ -490,7 +490,7 @@ Code dans `App\Maj`. En SaaS : aucune mise à jour par l'interface (déploiement
 
 - Source (`SourceReleases`) : liste des releases GitHub (`KINTAI_MAJ_DEPOT` = `propriétaire/dépôt`, ou `KINTAI_MAJ_URL` en https), tags
   semver, brouillons ignorés, préversions seulement avec `KINTAI_MAJ_PRERELEASES`. Convention d'assets, une seule définition
-  (`Release::nomArchive()`) partagée avec le workflow : `kintai-{version}.zip` et `kintai-{version}.zip.sig`.
+  (`Release::nomArchive()`) partagée avec le workflow : `Kintai-{version}.zip` et `Kintai-{version}.zip.sig`.
 - **Signature Ed25519** (`VerificateurSignature`, `paragonie/sodium_compat` si l'extension sodium manque) : le message signé est
   `kintai|{version}|{sha256 de l'archive}`, ce qui interdit de rejouer une ancienne archive signée sous un autre numéro. La clé publique
   est **dans le code** (`App\Maj\ClePublique::BASE64`), pas dans l'environnement. **Elle est vide tant que le propriétaire n'a pas

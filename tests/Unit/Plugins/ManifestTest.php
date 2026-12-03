@@ -15,7 +15,7 @@ final class ManifestTest extends TestCase
     private function valide(): array
     {
         return [
-            'slug' => 'exemple', 'nom' => 'Exemple', 'version' => '1.2.3', 'noyau_min' => '0.3.0',
+            'slug' => 'exemple', 'nom' => 'Exemple', 'version' => '1.2.3', 'noyau_min' => '0.0.1',
             'auteur' => 'Kintai', 'confiance' => 'officiel', 'classe' => 'A\\B\\Bundle',
             'autoload' => ['A\\B\\' => 'src/'], 'contrat' => 1,
         ];
@@ -27,9 +27,9 @@ final class ManifestTest extends TestCase
 
         $this->assertSame('exemple', $manifest->slug);
         $this->assertSame(['A\\B\\' => 'src'], $manifest->autoload);
-        $this->assertNull($manifest->compatibleAvec('0.3.0'));
+        $this->assertNull($manifest->compatibleAvec('0.0.1'));
         $this->assertNull($manifest->compatibleAvec('1.0.0'));
-        $this->assertNotNull($manifest->compatibleAvec('0.2.9'));
+        $this->assertNotNull($manifest->compatibleAvec('0.0.0'));
     }
 
     public function test_la_revision_du_contrat_est_facultative(): void

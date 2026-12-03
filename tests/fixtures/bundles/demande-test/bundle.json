@@ -2,7 +2,7 @@
     "slug": "demande-test",
     "nom": "Demande test",
     "version": "1.0.0",
-    "noyau_min": "0.4.0",
+    "noyau_min": "0.0.1",
     "auteur": "Test",
     "confiance": "tiers",
     "classe": "Kintai\\Bundles\\DemandeTest\\DemandeTestBundle",
