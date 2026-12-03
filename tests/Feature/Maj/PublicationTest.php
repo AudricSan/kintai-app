@@ -53,7 +53,7 @@ final class PublicationTest extends TestCase
     public function test_l_archive_construite_est_recevable_par_l_updater_et_sans_donnees_locales(): void
     {
         $racine = $this->arbre();
-        $sortie = $this->dossierTemporaire('dist').'/kintai-2.0.0.zip';
+        $sortie = $this->dossierTemporaire('dist').'/Kintai-2.0.0.zip';
 
         (new ConstructeurArchive)->construire($racine, $sortie);
 
@@ -83,7 +83,7 @@ final class PublicationTest extends TestCase
     public function test_l_archive_est_deterministe_dans_ses_permissions(): void
     {
         $racine = $this->arbre();
-        $sortie = $this->dossierTemporaire('dist').'/kintai-2.0.0.zip';
+        $sortie = $this->dossierTemporaire('dist').'/Kintai-2.0.0.zip';
         (new ConstructeurArchive)->construire($racine, $sortie);
 
         $zip = new ZipArchive;
@@ -226,9 +226,9 @@ final class PublicationTest extends TestCase
     {
         $workflow = (string) file_get_contents(base_path('.github/workflows/release.yml'));
 
-        $this->assertStringContainsString('kintai-${VERSION}.zip', $workflow);
-        $this->assertSame('kintai-1.2.3.zip', Release::nomArchive('1.2.3'));
-        $this->assertSame('kintai-1.2.3.zip.sig', Release::nomSignature('1.2.3'));
-        $this->assertStringContainsString('kintai-${VERSION}.zip.sig', $workflow);
+        $this->assertStringContainsString('Kintai-${VERSION}.zip', $workflow);
+        $this->assertSame('Kintai-1.2.3.zip', Release::nomArchive('1.2.3'));
+        $this->assertSame('Kintai-1.2.3.zip.sig', Release::nomSignature('1.2.3'));
+        $this->assertStringContainsString('Kintai-${VERSION}.zip.sig', $workflow);
     }
 }

@@ -50,7 +50,7 @@ trait ChargeBundles
             'slug' => $slug,
             'nom' => ucfirst($slug),
             'version' => '1.0.0',
-            'noyau_min' => '0.3.0',
+            'noyau_min' => '0.0.1',
             'auteur' => 'Test',
             'confiance' => 'tiers',
             'classe' => $espace.'\\TestBundle',

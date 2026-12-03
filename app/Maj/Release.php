@@ -17,13 +17,13 @@ final class Release
         public readonly ?string $publieeLe = null,
     ) {}
 
-    /** Nom de l'archive d'une version : `kintai-1.2.3.zip` (même convention dans le workflow de release). */
+    /** Nom de l'archive d'une version : `Kintai-1.2.3.zip` (même convention dans le workflow de release). */
     public static function nomArchive(string $version): string
     {
-        return "kintai-{$version}.zip";
+        return "Kintai-{$version}.zip";
     }
 
-    /** Nom de la signature : `kintai-1.2.3.zip.sig` (Ed25519 en base64). */
+    /** Nom de la signature : `Kintai-1.2.3.zip.sig` (Ed25519 en base64). */
     public static function nomSignature(string $version): string
     {
         return self::nomArchive($version).'.sig';

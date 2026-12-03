@@ -62,8 +62,8 @@ final class SourceReleasesTest extends TestCase
         $this->assertSame('1.10.0', $release->version);
         $this->assertSame('v1.10.0', $release->tag);
         $this->assertSame('Notes de v1.10.0', $release->notes);
-        $this->assertSame('https://github.com/acme/kintai/releases/download/v1.10.0/kintai-1.10.0.zip', $release->urlArchive);
-        $this->assertSame('https://github.com/acme/kintai/releases/download/v1.10.0/kintai-1.10.0.zip.sig', $release->urlSignature);
+        $this->assertSame('https://github.com/acme/kintai/releases/download/v1.10.0/Kintai-1.10.0.zip', $release->urlArchive);
+        $this->assertSame('https://github.com/acme/kintai/releases/download/v1.10.0/Kintai-1.10.0.zip.sig', $release->urlSignature);
         Http::assertSent(fn (Request $requete): bool => $requete->url() === self::API && $requete->method() === 'GET');
     }
 
@@ -102,7 +102,7 @@ final class SourceReleasesTest extends TestCase
         $sansSignature = $this->release('v1.3.0');
         $sansSignature['assets'] = [$sansSignature['assets'][0]];
         $enClair = $this->release('v1.4.0');
-        $enClair['assets'][0]['browser_download_url'] = 'http://github.com/x/kintai-1.4.0.zip';
+        $enClair['assets'][0]['browser_download_url'] = 'http://github.com/x/Kintai-1.4.0.zip';
 
         $this->serveur([$sansSignature, $enClair, $this->release('v1.5.0', [], avecAssets: false), $this->release('v1.1.0')]);
 

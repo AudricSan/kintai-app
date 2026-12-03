@@ -70,7 +70,7 @@ return [
     |
     */
 
-    'version' => '0.4.0',
+    'version' => '0.0.1',
 
     /*
     |--------------------------------------------------------------------------
@@ -107,7 +107,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | Source : releases GitHub (`depot` = « propriétaire/dépôt »), ou `url` (https, même forme de réponse).
-    | Chaque release publie `kintai-{version}.zip` et `kintai-{version}.zip.sig` (signature Ed25519, clé publique
+    | Chaque release publie `Kintai-{version}.zip` et `Kintai-{version}.zip.sig` (signature Ed25519, clé publique
     | embarquée dans App\Maj\ClePublique). `automatique` : applique sans demande de l'administrateur.
     | `mysqldump` / `mysql` : binaires de sauvegarde et de restauration (SQLite : copie de fichiers).
     | `conserver` : nombre de sauvegardes (code + bases) gardées après une mise à jour réussie.

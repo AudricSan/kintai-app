@@ -4,6 +4,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ## Non publié (jalon 6b : finitions de la v1)
 
+### Modifié
+
+- **Numérotation** : la première version publiée est **0.0.1** (majeur.mineur.correctif) ; `config/kintai.php` passe de 0.4.0 à 0.0.1. Conséquence : un bundle dont le `noyau_min` dépasse 0.0.1 (ex. l'ancien « congés » à 0.4.0) est refusé comme trop récent tant que son manifeste n'est pas aligné.
+- **Fichiers de release** : `Kintai-{version}.zip` et `Kintai-{version}.zip.sig` (majuscule), nom partagé entre `Release::nomArchive()` et le workflow.
+- **Webhooks en auto-hébergé** : le réseau local est autorisé (décision prise) ; en SaaS, https et adresses publiques seulement.
+
 ### Ajouté
 
 - **API REST v1** (`/api/v1`) : jetons Bearer par utilisateur dans la base de l'organisation (hachés, montrés une seule fois, expiration, lecture seule), droits RBAC relus à chaque requête, pagination `{data, meta}` (20 par défaut, 200 au plus), plafond par jeton. Ressources : magasins, utilisateurs, types de shift, shifts (écriture par `ShiftWriter`), disponibilités, demandes (décision par le moteur). Documentation : `docs/api-v1.md`.

@@ -81,20 +81,20 @@ jobs:
           rm -f .env
 
       - name: Construire l'archive
-        run: php scripts/build-release.php "dist/kintai-${VERSION}.zip"
+        run: php scripts/build-release.php "dist/Kintai-${VERSION}.zip"
 
       - name: Signer l'archive
         env:
           KINTAI_RELEASE_SIGNING_KEY: ${{ secrets.KINTAI_RELEASE_SIGNING_KEY }}
-        run: php scripts/sign-release.php "dist/kintai-${VERSION}.zip" "$VERSION"
+        run: php scripts/sign-release.php "dist/Kintai-${VERSION}.zip" "$VERSION"
 
       - name: Publier la release en brouillon
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v${VERSION}" \
-            "dist/kintai-${VERSION}.zip" \
-            "dist/kintai-${VERSION}.zip.sig" \
+            "dist/Kintai-${VERSION}.zip" \
+            "dist/Kintai-${VERSION}.zip.sig" \
             --draft \
             --target "${{ github.sha }}" \
             --title "Kintai ${VERSION}" \

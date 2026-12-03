@@ -111,7 +111,7 @@ final class CommandesMajTest extends TestCase
         $this->demande()->demander(new Release('1.1.0', 'v1.1.0', '', 'https://x/y.zip', 'https://x/y.zip.sig'), 7);
         $this->mock(Updater::class, fn (MockInterface $m) => $m->shouldReceive('appliquer')
             ->once()
-            ->withArgs(fn (Release $release, int $conserver): bool => $release->version === '1.1.0' && $release->urlArchive === 'https://github.com/acme/kintai/releases/download/v1.1.0/kintai-1.1.0.zip' && $conserver === 2));
+            ->withArgs(fn (Release $release, int $conserver): bool => $release->version === '1.1.0' && $release->urlArchive === 'https://github.com/acme/kintai/releases/download/v1.1.0/Kintai-1.1.0.zip' && $conserver === 2));
 
         $this->artisan('kintai:maj:appliquer')->expectsOutputToContain('terminée')->assertExitCode(0);
 
