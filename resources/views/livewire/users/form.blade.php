@@ -3,6 +3,16 @@
 
     @error('enregistrement') <p role="alert">{{ $message }}</p> @enderror
 
+    @if ($cible !== null)
+        <section aria-labelledby="titre-avatar">
+            <h2 id="titre-avatar">{{ __('profile.avatar') }}</h2>
+            @if (session('statut'))
+                <p role="status">{{ session('statut') }}</p>
+            @endif
+            @include('livewire.profil.avatar-editor', ['user' => $cible])
+        </section>
+    @endif
+
     <form wire:submit="enregistrer">
         <div class="field">
             <label for="nom">{{ __('users.name') }}</label>

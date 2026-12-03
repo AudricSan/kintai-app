@@ -22,6 +22,9 @@
             <a class="site-header__brand" href="{{ route('home') }}">{{ config('app.name') }}</a>
 
             <nav class="site-header__tools" aria-label="{{ __('ui.main_nav') }}">
+                @auth
+                    <a class="user-chip" href="{{ route('profile.edit') }}" title="{{ __('profile.title') }}"><x-avatar :user="auth()->user()" /> <span>{{ auth()->user()->nom }}</span></a>
+                @endauth
                 <x-language-switcher />
                 <button class="button button--ghost" type="button" data-theme-toggle>{{ __('ui.theme_toggle') }}</button>
             </nav>
