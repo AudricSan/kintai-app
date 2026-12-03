@@ -25,11 +25,14 @@ use App\Services\UserDeactivator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Kintai\Contract\Evenements\EmployeCree;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Throwable;
 
 /**
  * Création et édition d'un utilisateur : identité, magasins et rôles.
@@ -205,6 +208,13 @@ class Form extends Component
 
         if ($creation) {
             $journal->enregistrer(Actions::UTILISATEUR_CREE, $acteur, $cible);
+
+            // Événement pour les bundles (révision 3) : l'échec d'un écouteur ne défait pas la création.
+            try {
+                event(new EmployeCree($cible->id));
+            } catch (Throwable $e) {
+                Log::warning("Écouteur de EmployeCree en échec : {$e->getMessage()}");
+            }
         } elseif ($champs !== []) {
             $journal->enregistrer(Actions::UTILISATEUR_MODIFIE, $acteur, $cible, null, ['champs' => $champs]);
         }

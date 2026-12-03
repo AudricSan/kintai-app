@@ -35,7 +35,7 @@ mon-bundle/
 ```
 
 - `slug` : minuscules, chiffres et tirets, 2 à 40 caractères. Il préfixe tout ce que le bundle déclare (routes, permissions, tables, événements).
-- `contrat_revision` : à déclarer dès qu'on utilise un ajout du contrat (types de demande et absences : 1 ; routes d'API et webhooks : 2). Le noyau refuse un bundle qui exige une révision qu'il ne connaît pas ; un bundle qui n'en déclare pas n'est jamais affecté par les ajouts.
+- `contrat_revision` : à déclarer dès qu'on utilise un ajout du contrat (types de demande et absences : 1 ; routes d'API et webhooks : 2 ; pointages, ventes, tâches cron, sections de profil et fonctions de magasin : 3). Le noyau refuse un bundle qui exige une révision qu'il ne connaît pas ; un bundle qui n'en déclare pas n'est jamais affecté par les ajouts.
 - `confiance` est **informatif** : le niveau réel (officiel, validé, tiers) est décidé par la configuration du serveur (`KINTAI_PLUGINS_OFFICIELS`, `KINTAI_PLUGINS_VALIDES`), jamais par le bundle. En SaaS, seuls les bundles officiels ou validés sont chargés ; en auto-hébergé, tout bundle présent l'est, sous la responsabilité de l'administrateur.
 
 ## La classe du bundle
@@ -55,6 +55,19 @@ Toutes les méthodes sont optionnelles ; on ne déclare que ce qu'on apporte. Le
 | `typesDeDemande()` | types de demande pris en charge par le moteur du noyau (statuts, approbation, notifications) |
 | `fournisseursAbsences()` | absences lues par le planning, le tableau de bord et la création de shifts |
 | `evenementsWebhook()` | noms d'événements de webhook que le bundle émet, `<slug>.<evenement>` (révision 2) |
+| `fournisseursPointages()`, `fournisseursVentes()` | sources de pointages et de ventes lues par le noyau (révision 3) |
+| `tachesCron()` | tâches périodiques exécutées pour chaque organisation où le bundle est activé (révision 3) |
+| `sectionsProfil()`, `fonctionsMagasin()` | sections de la fiche employé et fonctions de magasin, filtrées par activation et permission (révision 3) |
+
+### Révision 3 du contrat
+
+Ajouts compatibles, tous optionnels (valeur par défaut `[]`) : un bundle qui n'en déclare aucun n'est jamais affecté. Un bundle qui en déclare **doit** avoir `"contrat_revision": 3` ; un bundle qui exige une révision supérieure (4...) est refusé au chargement avec un message clair.
+
+- **Fournisseurs** : `FournisseurPointages::pointagesDu(int $magasinId, CarbonInterface $du, CarbonInterface $au)` renvoie des `Pointage` ; `FournisseurVentes::ventesDu(int $magasinId, CarbonInterface $jour)` renvoie des `Vente`. Le noyau les agrège (`App\Pointage\Pointages`, `App\Ventes\Ventes`) : sans fournisseur, liste vide ; un fournisseur qui lève une exception est journalisé et ignoré, les autres répondent.
+- **Tâches cron** : `TacheCron` (`cle()`, `frequence()` = expression cron à cinq champs, `executer(TenantContext $tenant)`). La commande `kintai:bundles:cron`, planifiée chaque minute, lance chaque tâche échue pour chaque organisation active où le bundle est activé (organisation déjà initialisée pendant `executer()`). L'échec sur une organisation est journalisé et n'arrête pas les autres ; la tâche doit être idempotente. Le planificateur Laravel doit tourner (`php artisan schedule:run` chaque minute).
+- **Sections de profil** : `SectionProfil` (`cle()`, `vue()`, `permission()`), exposées par `BundleSurface::sectionsProfilPour($user)` sous la forme `<slug>::<vue>`.
+- **Fonctions de magasin** : `FonctionMagasin` (`cle()`, `libelle()` traduit par `__()`, `permission()`), exposées par `BundleSurface::fonctionsMagasinPour($user)`.
+- **Événements du noyau**, à écouter via `ecouteurs()` (classes dans `Kintai\Contract\Evenements`) : `EmployeCree` (création d'un employé, `utilisateurId`), `ShiftEnregistre` (création ou modification d'un shift par `ShiftWriter`, donc écrans, API et import ; `shiftId`, `utilisateurId`, `magasinId`, `creation`), `ShiftOuvertClos` (classe seule : le noyau n'a pas de shift ouvert, c'est le bundle qui le porte qui l'émet). Un écouteur ne tourne que pour une organisation où le bundle est actif ; son échec n'interrompt jamais l'opération du noyau.
 
 ### Permissions et sécurité
 

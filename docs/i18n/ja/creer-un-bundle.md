@@ -37,7 +37,7 @@ mon-bundle/
 ```
 
 - `slug`：小文字、数字、ハイフン、2〜40文字。バンドルが宣言するすべてのもの（ルート、権限、テーブル、イベント）の接頭辞になります。
-- `contrat_revision`：コントラクトの追加機能を使う場合は必ず宣言します（申請タイプと欠勤は1、API ルートと Webhook は2）。コアは、自分が知らないリビジョンを要求するバンドルを拒否します。リビジョンを宣言しないバンドルは、追加機能の影響を受けません。
+- `contrat_revision`：コントラクトの追加機能を使う場合は必ず宣言します（申請タイプと欠勤は1、API ルートと Webhook は2、打刻・売上・cron タスク・プロフィールのセクション・店舗機能は3）。コアは、自分が知らないリビジョンを要求するバンドルを拒否します。リビジョンを宣言しないバンドルは、追加機能の影響を受けません。
 - `confiance` は**参考情報**です。実際のレベル（公式、検証済み、サードパーティ）はサーバーの設定（`KINTAI_PLUGINS_OFFICIELS`、`KINTAI_PLUGINS_VALIDES`）で決まり、バンドル側では決められません。SaaS では公式または検証済みのバンドルだけが読み込まれます。セルフホストでは、置かれているバンドルがすべて読み込まれ、その責任は管理者にあります。
 
 ## バンドルのクラス
@@ -57,6 +57,19 @@ mon-bundle/
 | `typesDeDemande()` | コアの申請エンジンが扱う申請タイプ（ステータス、承認、通知） |
 | `fournisseursAbsences()` | シフト表、ダッシュボード、シフト作成が参照する欠勤 |
 | `evenementsWebhook()` | バンドルが送出する Webhook イベント名。`<slug>.<evenement>`（リビジョン2） |
+| `fournisseursPointages()`, `fournisseursVentes()` | コアが読み取る打刻と売上のプロバイダー（リビジョン3） |
+| `tachesCron()` | バンドルが有効な各組織で実行される定期タスク（リビジョン3） |
+| `sectionsProfil()`, `fonctionsMagasin()` | 従業員プロフィールのセクションと店舗機能。有効化と権限で絞り込まれます（リビジョン3） |
+
+### コントラクト リビジョン3
+
+互換性のある追加で、すべて任意（既定値は `[]`）です。これらを一切宣言しないバンドルは影響を受けません。いずれかを宣言する場合は `"contrat_revision": 3` が**必須**で、より高いリビジョン（4 以降）を要求するバンドルは、読み込み時に分かりやすいメッセージで拒否されます。
+
+- **プロバイダー**：`FournisseurPointages::pointagesDu(int $magasinId, CarbonInterface $du, CarbonInterface $au)` は `Pointage` を、`FournisseurVentes::ventesDu(int $magasinId, CarbonInterface $jour)` は `Vente` を返します。コアが集約します（`App\Pointage\Pointages`、`App\Ventes\Ventes`）。プロバイダーが無ければ空のリスト、例外を投げたプロバイダーはログに記録されて無視され、他のプロバイダーは応答します。
+- **cron タスク**：`TacheCron`（`cle()`、5項目の cron 式を返す `frequence()`、`executer(TenantContext $tenant)`）。毎分スケジュールされる `kintai:bundles:cron` コマンドが、バンドルが有効な各アクティブ組織について、実行時刻に達したタスクを実行します（`executer()` の間、組織は初期化済み）。ある組織での失敗はログに記録され、他の組織は止まりません。タスクは冪等にしてください。Laravel のスケジューラ（毎分 `php artisan schedule:run`）が必要です。
+- **プロフィールのセクション**：`SectionProfil`（`cle()`、`vue()`、`permission()`）。`BundleSurface::sectionsProfilPour($user)` が `<slug>::<ビュー>` の形で公開します。
+- **店舗機能**：`FonctionMagasin`（`cle()`、`__()` で翻訳される `libelle()`、`permission()`）。`BundleSurface::fonctionsMagasinPour($user)` が公開します。
+- **コアのイベント**：`ecouteurs()` で購読します（クラスは `Kintai\Contract\Evenements`）。`EmployeCree`（従業員の作成、`utilisateurId`）、`ShiftEnregistre`（`ShiftWriter` によるシフトの作成または更新。画面、API、インポートのすべてが対象。`shiftId`、`utilisateurId`、`magasinId`、`creation`）、`ShiftOuvertClos`（クラスのみ。コアにオープンシフトの概念は無く、それを持つバンドルが送出します）。リスナーはバンドルが有効な組織でのみ動作し、その失敗がコアの処理を中断することはありません。
 
 ### 権限とセキュリティ
 

@@ -37,7 +37,7 @@ mon-bundle/
 ```
 
 - `slug`: lowercase letters, digits and hyphens, 2 to 40 characters. It prefixes everything the bundle declares (routes, permissions, tables, events).
-- `contrat_revision`: declare it as soon as you use an addition to the contract (request types and absences: 1; API routes and webhooks: 2). The core rejects a bundle that requires a revision it does not know; a bundle that declares none is never affected by additions.
+- `contrat_revision`: declare it as soon as you use an addition to the contract (request types and absences: 1; API routes and webhooks: 2; clock-ins, sales, cron tasks, profile sections and store features: 3). The core rejects a bundle that requires a revision it does not know; a bundle that declares none is never affected by additions.
 - `confiance` is **informational**: the actual level (official, validated, third-party) is decided by the server configuration (`KINTAI_PLUGINS_OFFICIELS`, `KINTAI_PLUGINS_VALIDES`), never by the bundle. In SaaS, only official or validated bundles are loaded; when self-hosted, every bundle present is loaded, under the administrator's responsibility.
 
 ## The bundle class
@@ -57,6 +57,19 @@ All methods are optional; declare only what you provide. Declarations are read o
 | `typesDeDemande()` | request types handled by the core's request engine (statuses, approval, notifications) |
 | `fournisseursAbsences()` | absences read by the planning, the dashboard and shift creation |
 | `evenementsWebhook()` | names of the webhook events the bundle emits, `<slug>.<evenement>` (revision 2) |
+| `fournisseursPointages()`, `fournisseursVentes()` | clock-in and sales sources read by the core (revision 3) |
+| `tachesCron()` | periodic tasks run for every organization where the bundle is enabled (revision 3) |
+| `sectionsProfil()`, `fonctionsMagasin()` | employee profile sections and store features, filtered by activation and permission (revision 3) |
+
+### Contract revision 3
+
+Compatible additions, all optional (default `[]`): a bundle that declares none of them is never affected. A bundle that declares any **must** set `"contrat_revision": 3`; a bundle that requires a higher revision (4...) is refused at load time with a clear message.
+
+- **Providers**: `FournisseurPointages::pointagesDu(int $magasinId, CarbonInterface $du, CarbonInterface $au)` returns `Pointage` objects; `FournisseurVentes::ventesDu(int $magasinId, CarbonInterface $jour)` returns `Vente` objects. The core aggregates them (`App\Pointage\Pointages`, `App\Ventes\Ventes`): no provider means an empty list; a provider that throws is logged and skipped, the others still answer.
+- **Cron tasks**: `TacheCron` (`cle()`, `frequence()` = five-field cron expression, `executer(TenantContext $tenant)`). The `kintai:bundles:cron` command, scheduled every minute, runs each due task for every active organization where the bundle is enabled (the organization is already initialized during `executer()`). A failure on one organization is logged and does not stop the others; tasks must be idempotent. The Laravel scheduler must be running (`php artisan schedule:run` every minute).
+- **Profile sections**: `SectionProfil` (`cle()`, `vue()`, `permission()`), exposed by `BundleSurface::sectionsProfilPour($user)` as `<slug>::<view>`.
+- **Store features**: `FonctionMagasin` (`cle()`, `libelle()` translated with `__()`, `permission()`), exposed by `BundleSurface::fonctionsMagasinPour($user)`.
+- **Core events**, listened to through `ecouteurs()` (classes in `Kintai\Contract\Evenements`): `EmployeCree` (an employee was created, `utilisateurId`), `ShiftEnregistre` (a shift was created or updated by `ShiftWriter`, so screens, API and import; `shiftId`, `utilisateurId`, `magasinId`, `creation`), `ShiftOuvertClos` (class only: the core has no open shifts, the bundle that owns them emits it). A listener only runs for an organization where the bundle is active; its failure never interrupts the core operation.
 
 ### Permissions and security
 

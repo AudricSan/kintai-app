@@ -15,7 +15,10 @@ use App\Models\User;
 use App\Webhooks\Webhooks;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Kintai\Contract\Evenements\ShiftEnregistre;
+use Throwable;
 
 /**
  * Unique point d'écriture des shifts : les écrans et, plus tard, l'API passent tous par ici.
@@ -54,6 +57,7 @@ final class ShiftWriter
 
         $shift = $this->enregistrer($acteur, new Shift, $donnees, $forcerDisponibilite);
         $this->emettre('shift.created', $shift, Actions::SHIFT_CREE, $acteur);
+        $this->notifierBundles($shift, true);
 
         return $shift;
     }
@@ -77,8 +81,22 @@ final class ShiftWriter
 
         $shift = $this->enregistrer($acteur, $actuel, $donnees, $forcerDisponibilite);
         $this->emettre('shift.updated', $shift, Actions::SHIFT_MODIFIE, $acteur);
+        $this->notifierBundles($shift, false);
 
         return $shift;
+    }
+
+    /**
+     * Événement du noyau pour les bundles (révision 3), après l'écriture : sans écouteur déclaré il ne fait rien, et
+     * l'échec d'un écouteur est journalisé sans jamais défaire ni faire échouer un shift déjà enregistré.
+     */
+    private function notifierBundles(Shift $shift, bool $creation): void
+    {
+        try {
+            event(new ShiftEnregistre($shift->id, $shift->user_id, $shift->store_id, $creation));
+        } catch (Throwable $e) {
+            Log::warning("Écouteur de ShiftEnregistre en échec : {$e->getMessage()}");
+        }
     }
 
     /** @throws AuthorizationException */

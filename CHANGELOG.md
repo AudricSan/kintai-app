@@ -4,6 +4,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ## Non publié (jalon 6b : finitions de la v1)
 
+### Ajouté (jalon 7, tâche 0 : révision 3 du contrat des bundles)
+
+- `ContractVersion::REVISION` passe à 3. Ajouts compatibles et optionnels de `Bundle` (défaut `[]`) : `fournisseursPointages()`, `fournisseursVentes()`, `tachesCron()`, `sectionsProfil()`, `fonctionsMagasin()` ; un bundle qui n'en déclare pas n'est jamais affecté, un bundle qui en déclare exige `contrat_revision` 3, et un bundle qui exige la révision 4 est refusé avec un message clair.
+- Événements du noyau écoutables via `ecouteurs()` : `EmployeCree` (création d'un employé), `ShiftEnregistre` (émis par `ShiftWriter`, donc écrans, API et import) et `ShiftOuvertClos` (classe seule, émise par le bundle qui porte les shifts ouverts). Sans écouteur : aucun effet ; l'échec d'un écouteur est journalisé et n'annule rien.
+- Agrégateurs `App\Pointage\Pointages` et `App\Ventes\Ventes` (liste vide sans fournisseur, fournisseur en panne journalisé et ignoré) et exécuteur `App\Plugins\ExecuteurCron` : commande `kintai:bundles:cron` planifiée chaque minute, chaque organisation active x chaque bundle activé, l'échec d'une organisation n'arrête pas les autres.
+- `BundleSurface::sectionsProfilPour()` et `fonctionsMagasinPour()` (filtrées par activation et permission). Documentation : `docs/creer-un-bundle.md` (et traductions).
+
 ### Ajouté (journal d'activité)
 
 - **Journal d'activité** par organisation (table `activity_logs`, migrations tenant `2026_12_10_*`) : connexions et échecs, shifts (créés, modifiés, supprimés, par `ShiftWriter`, donc écrans, API et futur import), utilisateurs, magasins, rôles et attributions de rôle. Métadonnées minimales : jamais de secret, de note ni d'identifiant saisi ; l'IP n'est gardée que pour les connexions.

@@ -621,6 +621,7 @@ Non rejoué à la main (couvert par les tests ci-dessus) :
   et adresses publiques (toutes les adresses résolues, adresse contrôlée = adresse utilisée via `CURLOPT_RESOLVE`) ; auto-hébergé = réseau
   local autorisé (décision de l'administrateur). Le secret est chiffré (cast `encrypted`) : changer `APP_KEY` le rend illisible.
 - Contrat, révision 2 : `routesApi()` (préfixe `/api/v1/extensions/<slug>`, middlewares ajoutés par le chargeur) et `evenementsWebhook()`.
+- Contrat, révision 3 : `fournisseursPointages()`, `fournisseursVentes()`, `tachesCron()` (exécuteur `App\Plugins\ExecuteurCron`, commande `kintai:bundles:cron` chaque minute), `sectionsProfil()`, `fonctionsMagasin()` et les événements `EmployeCree`, `ShiftEnregistre`, `ShiftOuvertClos` ; voir `docs/creer-un-bundle.md`.
 - Écrans : un jeton ou un secret affiché une fois passe par une propriété `#[Locked]` du composant, effacée à l'action suivante.
 
 ### PWA

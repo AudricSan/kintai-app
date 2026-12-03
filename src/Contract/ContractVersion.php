@@ -14,10 +14,12 @@ namespace Kintai\Contract;
  *
  * Révision 1 : `Bundle::typesDeDemande()` (moteur de demandes) et `Bundle::fournisseursAbsences()`.
  * Révision 2 : `Bundle::routesApi()` (routes de l'API REST) et `Bundle::evenementsWebhook()` (événements de webhook sortant).
+ * Révision 3 : `Bundle::fournisseursPointages()`, `fournisseursVentes()`, `tachesCron()`, `sectionsProfil()`, `fonctionsMagasin()`, et les événements
+ * du noyau `Evenements\EmployeCree`, `Evenements\ShiftEnregistre` et `Evenements\ShiftOuvertClos` (écoutables via `Bundle::ecouteurs()`).
  */
 final class ContractVersion
 {
     public const COURANTE = 1;
 
-    public const REVISION = 2;
+    public const REVISION = 3;
 }
