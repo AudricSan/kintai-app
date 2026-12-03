@@ -1,0 +1,8 @@
+{
+    "exemple.title": "Carnet de notes",
+    "permissions.category.exemple": "Carnet de notes",
+    "exemple.widget": "Widget du bundle d'exemple : visible seulement là où il est activé.",
+    "exemple.empty": "Aucune note.",
+    "exemple.total": "Notes : :n",
+    "exemple.intro": "Page fournie par le bundle d'exemple, visible seulement dans les organisations où il est activé."
+}

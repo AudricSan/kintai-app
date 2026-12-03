@@ -35,11 +35,18 @@ class Role extends Model
         return self::query()->where('slug', self::OWNER)->firstOrFail();
     }
 
-    /** @return list<string> */
+    /**
+     * Clés du rôle disponibles pour l'organisation courante : celles d'un bundle inactif (ou plus installé)
+     * restent en base mais n'existent pas ici (ni dans le formulaire, ni dans la règle anti-escalade).
+     *
+     * @return list<string>
+     */
     public function permissions(): array
     {
-        /** @var list<string> */
-        return DB::table('role_permissions')->where('role_id', $this->id)->orderBy('cle')->pluck('cle')->all();
+        /** @var list<string> $cles */
+        $cles = DB::table('role_permissions')->where('role_id', $this->id)->orderBy('cle')->pluck('cle')->all();
+
+        return array_values(array_filter($cles, PermissionCatalog::disponible(...)));
     }
 
     /**
@@ -58,7 +65,8 @@ class Role extends Model
         }
 
         DB::transaction(function () use ($cles): void {
-            DB::table('role_permissions')->where('role_id', $this->id)->delete();
+            // Les clés des bundles inactifs ne sont pas visibles ici : on ne les efface pas (réactivation du bundle).
+            DB::table('role_permissions')->where('role_id', $this->id)->whereIn('cle', PermissionCatalog::all())->delete();
             DB::table('role_permissions')->insert(array_map(fn (string $cle): array => ['role_id' => $this->id, 'cle' => $cle], $cles));
         });
 

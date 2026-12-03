@@ -1,0 +1,361 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Plugins;
+
+use App\Auth\PermissionCatalog;
+use App\Auth\Permissions;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\View;
+use Kintai\Contract\Bundle;
+use Kintai\Contract\Manifest;
+use Kintai\Contract\ManifestInvalide;
+use Kintai\Contract\Navigation;
+use Kintai\Contract\Widget;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Découvre et charge les bundles au démarrage de l'application (global, indépendant de l'organisation).
+ *
+ * Chaque phase est isolée : un bundle qui échoue est marqué (Etat), un avertissement est journalisé, et
+ * l'application démarre quand même. Le code d'un bundle n'est jamais chargé avant que son manifeste, sa
+ * compatibilité et sa confiance aient été validés.
+ */
+final class BundleLoader
+{
+    /** @var list<LoadedBundle> */
+    private array $liste = [];
+
+    /** @var array<string, LoadedBundle> bundles chargés, par slug */
+    private array $parSlug = [];
+
+    /** @var array<string, true> préfixes d'autoload déjà enregistrés (préfixe + dossier) */
+    private static array $autoloads = [];
+
+    public function __construct(private readonly TrustPolicy $confiance) {}
+
+    /**
+     * Charge tous les bundles des dossiers donnés (un sous-dossier = un bundle).
+     *
+     * @param  list<string>  $dossiers
+     */
+    public function charger(array $dossiers): void
+    {
+        foreach ($dossiers as $dossier) {
+            if (! is_dir($dossier)) {
+                continue;
+            }
+
+            $sousDossiers = glob(rtrim($dossier, '/\\').DIRECTORY_SEPARATOR.'*', GLOB_ONLYDIR) ?: [];
+            sort($sousDossiers);
+
+            foreach ($sousDossiers as $sousDossier) {
+                if (is_file($sousDossier.DIRECTORY_SEPARATOR.'bundle.json')) {
+                    $this->chargerUn($sousDossier);
+                }
+            }
+        }
+    }
+
+    /** Charge un bundle depuis son dossier ; ne lève jamais d'exception. */
+    public function chargerUn(string $dossier): LoadedBundle
+    {
+        $chemin = realpath($dossier) ?: $dossier;
+
+        foreach ($this->liste as $deja) {
+            if ($deja->chemin === $chemin) {
+                return $deja;
+            }
+        }
+
+        $resultat = $this->examiner($chemin);
+        $this->liste[] = $resultat;
+
+        if ($resultat->estCharge()) {
+            $this->parSlug[$resultat->slug()] = $resultat;
+        } else {
+            Log::warning("Bundle désactivé ({$resultat->etat->value}) : {$resultat->raison}", [
+                'bundle' => $resultat->slug(),
+                'dossier' => $chemin,
+            ]);
+        }
+
+        return $resultat;
+    }
+
+    /** @return list<LoadedBundle> */
+    public function tous(): array
+    {
+        return $this->liste;
+    }
+
+    public function charge(string $slug): ?LoadedBundle
+    {
+        return $this->parSlug[$slug] ?? null;
+    }
+
+    private function examiner(string $chemin): LoadedBundle
+    {
+        try {
+            $manifest = Manifest::fromFile($chemin.DIRECTORY_SEPARATOR.'bundle.json');
+        } catch (ManifestInvalide $e) {
+            return new LoadedBundle($chemin, Etat::Invalide, $e->getMessage());
+        }
+
+        $niveau = $this->confiance->niveau($manifest);
+
+        if (($raison = $manifest->compatibleAvec((string) config('kintai.version'))) !== null) {
+            return new LoadedBundle($chemin, Etat::Incompatible, $raison, $manifest, niveau: $niveau);
+        }
+
+        // Avant tout chargement du code du bundle : la confiance est une décision du serveur.
+        if (($raison = $this->confiance->refus($manifest)) !== null) {
+            return new LoadedBundle($chemin, Etat::Refuse, $raison, $manifest, niveau: $niveau);
+        }
+
+        if (isset($this->parSlug[$manifest->slug])) {
+            return new LoadedBundle($chemin, Etat::Invalide, "Slug « {$manifest->slug} » déjà utilisé par {$this->parSlug[$manifest->slug]->chemin}.", $manifest, niveau: $niveau);
+        }
+
+        $resultat = new LoadedBundle($chemin, Etat::Charge, null, $manifest, niveau: $niveau);
+
+        try {
+            $resultat->bundle = $this->instancier($manifest, $chemin);
+            $resultat->declarations = $this->collecter($manifest, $resultat->bundle, $chemin);
+            $this->enregistrer($manifest, $resultat->declarations);
+        } catch (Throwable $e) {
+            $resultat->etat = Etat::EnErreur;
+            $resultat->raison = $e::class.' : '.$e->getMessage();
+        }
+
+        return $resultat;
+    }
+
+    /**
+     * Lit et valide toutes les déclarations du bundle AVANT d'en enregistrer une : pas de demi-bundle.
+     *
+     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string}
+     */
+    private function collecter(Manifest $manifest, Bundle $bundle, string $racine): array
+    {
+        $permissions = $bundle->permissions();
+        PermissionCatalog::valider($manifest->slug, $permissions);
+
+        $connues = [...PermissionCatalog::clesDuNoyau(), ...PermissionCatalog::cles($permissions)];
+        $navigation = [];
+        $widgets = [];
+        $ids = [];
+
+        foreach ($this->elements($bundle->navigation()) as $entree) {
+            if (! $entree instanceof Navigation || trim($entree->libelle) === '' || preg_match('/^[a-z0-9_.-]+$/', $entree->route) !== 1) {
+                throw new RuntimeException('Entrée de navigation invalide.');
+            }
+
+            $this->verifierPermission($entree->permission, $connues, 'navigation');
+            $navigation[] = $entree;
+        }
+
+        foreach ($this->elements($bundle->widgets()) as $widget) {
+            if (! $widget instanceof Widget || preg_match('/^[a-z0-9_-]+$/', $widget->id) !== 1 || isset($ids[$widget->id]) || preg_match('/^[A-Za-z0-9_.-]+$/', $widget->vue) !== 1) {
+                throw new RuntimeException('Widget invalide ou en double.');
+            }
+
+            $this->verifierPermission($widget->permission, $connues, 'widget');
+            $ids[$widget->id] = true;
+            $widgets[] = $widget;
+        }
+
+        $ecouteurs = [];
+
+        foreach ($this->elements($bundle->ecouteurs()) as $evenement => $classes) {
+            foreach ($this->elements($classes) as $classe) {
+                if (! is_string($evenement) || ! is_string($classe) || ! class_exists($classe) || ! method_exists($classe, 'handle')) {
+                    throw new RuntimeException('Écouteur invalide : une classe avec une méthode handle() est attendue.');
+                }
+
+                $ecouteurs[$evenement][] = $classe;
+            }
+        }
+
+        $migrations = $this->resoudre($racine, $bundle->migrations(), false, 'migrations');
+
+        if ($migrations !== null) {
+            BundleMigrator::verifierNoms($manifest->slug, $migrations);
+        }
+
+        return [
+            'migrations' => $migrations,
+            'ecouteurs' => $ecouteurs,
+            'navigation' => $navigation,
+            'widgets' => $widgets,
+            'permissions' => $permissions,
+            'routes' => $this->resoudre($racine, $bundle->routes(), true, 'routes'),
+            'vues' => $this->resoudre($racine, $bundle->vues(), false, 'vues'),
+            'langues' => $this->resoudre($racine, $bundle->langues(), false, 'langues'),
+        ];
+    }
+
+    /**
+     * Le code d'un bundle n'est pas de confiance : le type déclaré d'une liste ne garantit pas ses éléments.
+     *
+     * @return array<mixed>
+     */
+    private function elements(mixed $liste): array
+    {
+        return is_array($liste) ? $liste : throw new RuntimeException('Une liste était attendue.');
+    }
+
+    /** @param  list<string>  $connues */
+    private function verifierPermission(?string $permission, array $connues, string $contexte): void
+    {
+        if ($permission !== null && ! in_array($permission, $connues, true)) {
+            throw new RuntimeException("Permission inconnue dans « {$contexte} » : {$permission} (noyau ou propre au bundle seulement).");
+        }
+    }
+
+    /** Chemin déclaré par le bundle : relatif, existant, et réellement à l'intérieur du dossier du bundle. */
+    private function resoudre(string $racine, ?string $relatif, bool $fichier, string $nom): ?string
+    {
+        if ($relatif === null) {
+            return null;
+        }
+
+        if (! Manifest::cheminRelatifSur($relatif)) {
+            throw new RuntimeException("Chemin « {$nom} » invalide : {$relatif}");
+        }
+
+        $reel = realpath($racine.DIRECTORY_SEPARATOR.$relatif);
+
+        if ($reel === false || ! ($fichier ? is_file($reel) : is_dir($reel))) {
+            throw new RuntimeException("Chemin « {$nom} » introuvable : {$relatif}");
+        }
+
+        if (! str_starts_with($reel, rtrim($racine, '/\\').DIRECTORY_SEPARATOR)) {
+            throw new RuntimeException("Chemin « {$nom} » hors du bundle : {$relatif}");
+        }
+
+        return $reel;
+    }
+
+    /**
+     * Enregistre ce que le bundle déclare. Global : l'état par organisation est vérifié à chaque usage
+     * (middleware `bundle:`, BundleActivations), pas ici.
+     *
+     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string}  $declarations
+     */
+    private function enregistrer(Manifest $manifest, array $declarations): void
+    {
+        $slug = $manifest->slug;
+
+        if ($declarations['permissions'] !== []) {
+            PermissionCatalog::etendre($slug, $declarations['permissions']);
+
+            // Une capacité Gate par clé, comme pour le noyau (indépendant de l'ordre des fournisseurs de services).
+            foreach (PermissionCatalog::clesDuBundle($slug) as $cle) {
+                Permissions::definirGate($cle);
+            }
+        }
+
+        // Écouteurs globaux, mais n'agissent que pour une organisation où le bundle est actif (jamais hors organisation).
+        foreach ($declarations['ecouteurs'] as $evenement => $classes) {
+            foreach ($classes as $classe) {
+                Event::listen($evenement, function (mixed ...$arguments) use ($slug, $classe): void {
+                    if (app(BundleActivations::class)->estActif($slug)) {
+                        app($classe)->handle(...$arguments);
+                    }
+                });
+            }
+        }
+
+        if ($declarations['vues'] !== null) {
+            View::addNamespace($slug, $declarations['vues']);
+        }
+
+        if ($declarations['langues'] !== null) {
+            Lang::addJsonPath($declarations['langues']);
+            // Les traductions déjà lues pour une langue ne verraient pas le nouveau dossier.
+            Lang::setLoaded([]);
+        }
+
+        if ($declarations['routes'] !== null) {
+            Route::middleware(['web', 'auth', 'bundle:'.$slug])
+                ->prefix('extensions/'.$slug)
+                ->name('bundle.'.$slug.'.')
+                ->group($declarations['routes']);
+
+            // Chargé après le démarrage (tests, installation à chaud) : les index de noms doivent suivre.
+            Route::getRoutes()->refreshNameLookups();
+            Route::getRoutes()->refreshActionLookups();
+        }
+
+        // Ce que le menu et le tableau de bord référencent doit exister (sinon page cassée pour toute l'organisation).
+        foreach ($declarations['navigation'] as $entree) {
+            if (! Route::has('bundle.'.$slug.'.'.$entree->route)) {
+                throw new RuntimeException("Navigation : route introuvable bundle.{$slug}.{$entree->route}");
+            }
+        }
+
+        foreach ($declarations['widgets'] as $widget) {
+            if (! View::exists($slug.'::'.$widget->vue)) {
+                throw new RuntimeException("Widget « {$widget->id} » : vue introuvable {$widget->vue}");
+            }
+        }
+    }
+
+    private function instancier(Manifest $manifest, string $chemin): Bundle
+    {
+        foreach ($manifest->autoload as $espace => $dossier) {
+            $this->enregistrerAutoload($espace, $chemin.DIRECTORY_SEPARATOR.$dossier);
+        }
+
+        $classe = $manifest->classe;
+
+        if (! class_exists($classe)) {
+            throw new RuntimeException("Classe {$classe} introuvable.");
+        }
+
+        if (! is_subclass_of($classe, Bundle::class)) {
+            throw new RuntimeException("La classe {$classe} doit étendre ".Bundle::class.'.');
+        }
+
+        $bundle = new $classe;
+        $bundle->installerDans($chemin);
+
+        return $bundle;
+    }
+
+    /** Autoload PSR-4 limité au dossier déclaré : le nom de classe ne peut pas en sortir. */
+    private function enregistrerAutoload(string $espace, string $dossier): void
+    {
+        $cle = $espace."\0".$dossier;
+
+        if (isset(self::$autoloads[$cle])) {
+            return;
+        }
+
+        self::$autoloads[$cle] = true;
+
+        spl_autoload_register(static function (string $classe) use ($espace, $dossier): void {
+            if (! str_starts_with($classe, $espace)) {
+                return;
+            }
+
+            $relatif = substr($classe, strlen($espace));
+
+            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/', $relatif) !== 1) {
+                return;
+            }
+
+            $fichier = $dossier.DIRECTORY_SEPARATOR.str_replace('\\', DIRECTORY_SEPARATOR, $relatif).'.php';
+
+            if (is_file($fichier)) {
+                require $fichier;
+            }
+        });
+    }
+}

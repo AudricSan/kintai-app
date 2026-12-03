@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
+use App\Models\Store;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Calcul des permissions d'un utilisateur. Un rôle attribué sans magasin vaut pour toute
@@ -29,6 +31,15 @@ final class Permissions
         }
 
         return false;
+    }
+
+    /**
+     * Définit la capacité Gate d'une clé : sans magasin, rôle global seulement ; avec un Store, rôle global
+     * ou propre à ce magasin. Un invité est refusé (le premier paramètre n'accepte pas null).
+     */
+    public static function definirGate(string $cle): void
+    {
+        Gate::define($cle, fn (User $user, ?Store $store = null): bool => self::allows($user, $cle, $store?->id));
     }
 
     /** Vrai si la clé est détenue dans au moins un périmètre (global ou un magasin) : accès à un écran de liste. */
@@ -106,6 +117,9 @@ final class Permissions
                     'cle' => (string) $ligne->cle,
                     'store_id' => $ligne->store_id === null ? null : (int) $ligne->store_id,
                 ])
+                // Les clés d'un bundle inactif sur l'organisation (ou plus installé) ne donnent aucun droit.
+                ->filter(fn (array $droit): bool => PermissionCatalog::disponible($droit['cle']))
+                ->values()
                 ->all();
 
             $this->cache[$cle] = $droits;

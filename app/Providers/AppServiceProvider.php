@@ -45,8 +45,9 @@ class AppServiceProvider extends ServiceProvider
         // Un seul contrôle d'accès : une capacité Gate par clé du catalogue. Sans magasin, seul un rôle
         // global compte ; avec un Store, un rôle global ou propre à ce magasin. Un invité est refusé
         // (le premier paramètre n'accepte pas null).
-        foreach (PermissionCatalog::all() as $cle) {
-            Gate::define($cle, fn (User $user, ?Store $store = null): bool => Permissions::allows($user, $cle, $store?->id));
+        // Les clés des bundles sont définies par le chargeur de bundles (BundleLoader), à leur enregistrement.
+        foreach (PermissionCatalog::toutesConnues() as $cle) {
+            Permissions::definirGate($cle);
         }
 
         // @permission('cle') : permission détenue dans au moins un périmètre (global ou un magasin), pour le menu.

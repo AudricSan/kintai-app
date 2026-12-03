@@ -61,4 +61,38 @@ return [
         'ip_fenetre' => (int) env('KINTAI_LOGIN_IP_WINDOW', 900), // secondes
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Version du noyau
+    |--------------------------------------------------------------------------
+    |
+    | Comparée au `noyau_min` du manifeste de chaque bundle.
+    |
+    */
+
+    'version' => '0.3.0',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Moteur de plugins (bundles)
+    |--------------------------------------------------------------------------
+    |
+    | dossiers : un sous-dossier = un bundle (`<dossier>/<slug>/bundle.json`) ; KINTAI_BUNDLES_PATH
+    |            accepte plusieurs chemins séparés par `;` ou `,`. Le premier reçoit les installations.
+    | officiels / valides : listes blanches de slugs (KINTAI_PLUGINS_OFFICIELS, KINTAI_PLUGINS_VALIDES).
+    |            En mode `saas`, seuls ces bundles sont chargés ; en auto-hébergé tout bundle présent l'est.
+    |            Le champ `confiance` d'un `bundle.json` n'est jamais pris pour argent comptant.
+    |
+    */
+
+    'plugins' => [
+        // Un chemin relatif se lit depuis la racine de l'application (jamais depuis le dossier de travail du serveur).
+        'dossiers' => array_values(array_map(
+            fn (string $chemin): string => preg_match('#^([A-Za-z]:|[/\\\\])#', $chemin) === 1 ? $chemin : base_path($chemin),
+            array_filter(array_map('trim', preg_split('/[;,]/', (string) env('KINTAI_BUNDLES_PATH', storage_path('bundles'))) ?: [])),
+        )),
+        'officiels' => array_values(array_filter(array_map('trim', explode(',', (string) env('KINTAI_PLUGINS_OFFICIELS', ''))))),
+        'valides' => array_values(array_filter(array_map('trim', explode(',', (string) env('KINTAI_PLUGINS_VALIDES', ''))))),
+    ],
+
 ];

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ContentSecurityPolicy;
+use App\Http\Middleware\RequireBundle;
 use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\ResolveOrganization;
 use App\Http\Middleware\SetLocale;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'organization' => ResolveOrganization::class,
             'permission' => RequirePermission::class,
+            'bundle' => RequireBundle::class,
         ]);
 
         // Proxys de confiance : configurables (KINTAI_TRUSTED_PROXIES), aucun par défaut.

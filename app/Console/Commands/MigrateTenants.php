@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\Organization;
+use App\Plugins\BundleMigrator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Throwable;
@@ -20,7 +21,7 @@ class MigrateTenants extends Command
 
     protected $description = 'Migre la base de toutes les organisations (continue après un échec)';
 
-    public function handle(): int
+    public function handle(BundleMigrator $migrateur): int
     {
         /** @var array<string, mixed> $parametres */
         $parametres = (array) config('tenancy.migration_parameters');
@@ -30,7 +31,16 @@ class MigrateTenants extends Command
 
         foreach (Organization::query()->orderBy('slug')->lazy() as $organization) {
             try {
-                $code = $organization->run(fn () => Artisan::call('migrate', $parametres));
+                $code = $organization->run(function () use ($parametres, $migrateur): int {
+                    $code = Artisan::call('migrate', $parametres);
+
+                    if ($code === 0) {
+                        // Puis les bundles actifs de l'organisation (la table des activations vient peut-être d'être créée).
+                        $migrateur->migrerOrganisationCourante();
+                    }
+
+                    return $code;
+                });
 
                 if ($code !== 0) {
                     throw new \RuntimeException("La migration a retourné le code {$code}.");
