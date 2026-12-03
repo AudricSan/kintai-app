@@ -74,6 +74,58 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Licence (auto-hébergé)
+    |--------------------------------------------------------------------------
+    |
+    | Parle au serveur de licences (LicenseManager). Sans `url`, ou en mode `saas`, la licence est sans
+    | objet : aucun plafond. La clé publique (PEM en base64) vérifie le jeton RS256 du serveur ; la clé
+    | produit (jeton Bearer) identifie ce produit auprès de lui. `gratuit` : plafonds sans licence valable
+    | (null = illimité) ; `bundles` : slugs de bundles autorisés sans licence (`*` = tous).
+    |
+    */
+
+    'licence' => [
+        'url' => env('KINTAI_LICENCE_URL', ''),
+        'cle_produit' => env('KINTAI_LICENCE_CLE_PRODUIT', ''),
+        'cle_publique_b64' => env('KINTAI_LICENCE_CLE_PUBLIQUE_B64', ''),
+        'produit' => env('KINTAI_LICENCE_PRODUIT', 'kintai'),
+        'emetteur' => env('KINTAI_LICENCE_EMETTEUR', ''),
+        'delai' => (int) env('KINTAI_LICENCE_DELAI', 8), // secondes
+        'gratuit' => [
+            'max_stores' => (int) env('KINTAI_LICENCE_GRATUIT_MAGASINS', 1),
+            'max_employees' => (int) env('KINTAI_LICENCE_GRATUIT_UTILISATEURS', 10),
+            'max_organizations' => 1,
+            'bundles' => array_values(array_filter(array_map('trim', explode(',', (string) env('KINTAI_LICENCE_GRATUIT_BUNDLES', ''))))),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Mises à jour (auto-hébergé)
+    |--------------------------------------------------------------------------
+    |
+    | Source : releases GitHub (`depot` = « propriétaire/dépôt »), ou `url` (https, même forme de réponse).
+    | Chaque release publie `kintai-{version}.zip` et `kintai-{version}.zip.sig` (signature Ed25519, clé publique
+    | embarquée dans App\Maj\ClePublique). `automatique` : applique sans demande de l'administrateur.
+    | `mysqldump` / `mysql` : binaires de sauvegarde et de restauration (SQLite : copie de fichiers).
+    | `conserver` : nombre de sauvegardes (code + bases) gardées après une mise à jour réussie.
+    |
+    */
+
+    'maj' => [
+        'depot' => env('KINTAI_MAJ_DEPOT', ''),
+        'url' => env('KINTAI_MAJ_URL', ''),
+        'prereleases' => (bool) env('KINTAI_MAJ_PRERELEASES', false),
+        'automatique' => (bool) env('KINTAI_MAJ_AUTO', false),
+        'delai' => (int) env('KINTAI_MAJ_DELAI', 15), // secondes (détection)
+        'delai_telechargement' => (int) env('KINTAI_MAJ_DELAI_TELECHARGEMENT', 300), // secondes
+        'mysqldump' => env('KINTAI_MAJ_MYSQLDUMP', 'mysqldump'),
+        'mysql' => env('KINTAI_MAJ_MYSQL', 'mysql'),
+        'conserver' => (int) env('KINTAI_MAJ_CONSERVER', 2),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Moteur de plugins (bundles)
     |--------------------------------------------------------------------------
     |

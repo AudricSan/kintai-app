@@ -1,0 +1,101 @@
+name: Release
+
+# Construit l'archive de release (code + vendor sans dev + assets compilés), la signe (Ed25519) et la publie
+# EN BROUILLON : un humain relit puis publie. Aucun secret dans ce fichier : la clé de signature vient du secret
+# GitHub KINTAI_RELEASE_SIGNING_KEY (voir docs/dev.md, « Publier une version »).
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version à publier (ex. 1.2.0, sans le v)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      # La suite complète dépasse les 300 s par défaut de Composer pour ses scripts.
+      COMPOSER_PROCESS_TIMEOUT: 0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Déterminer la version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          VERSION_SAISIE: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            version="$VERSION_SAISIE"
+          else
+            version="${REF_NAME#v}"
+          fi
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "Version invalide : $version" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, sqlite3, sodium, zip
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Vérifier que la version publiée est celle du code
+        run: |
+          code=$(php scripts/release-version.php)
+          if [ "$code" != "$VERSION" ]; then
+            echo "config/kintai.php dit $code, la release demandée est $VERSION." >&2
+            exit 1
+          fi
+
+      - name: Tests (avec les dépendances de développement)
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist
+          php artisan key:generate
+          composer test
+          npm ci
+          npm test
+
+      - name: Assets compilés et dépendances de production
+        run: |
+          npm run build
+          composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+          rm -f .env
+
+      - name: Construire l'archive
+        run: php scripts/build-release.php "dist/kintai-${VERSION}.zip"
+
+      - name: Signer l'archive
+        env:
+          KINTAI_RELEASE_SIGNING_KEY: ${{ secrets.KINTAI_RELEASE_SIGNING_KEY }}
+        run: php scripts/sign-release.php "dist/kintai-${VERSION}.zip" "$VERSION"
+
+      - name: Publier la release en brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${VERSION}" \
+            "dist/kintai-${VERSION}.zip" \
+            "dist/kintai-${VERSION}.zip.sig" \
+            --draft \
+            --target "${{ github.sha }}" \
+            --title "Kintai ${VERSION}" \
+            --generate-notes

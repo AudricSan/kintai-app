@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Http\Middleware\EspaceCentral;
 use App\Http\Middleware\ResolveOrganization;
 use App\Tenancy\IsolationGuard;
 use App\Tenancy\RequiresTenant;
@@ -92,5 +93,7 @@ class TenancyServiceProvider extends ServiceProvider
 
         // L'initialisation du tenant doit passer avant les autres middlewares.
         $this->app[Kernel::class]->prependToMiddlewarePriority(ResolveOrganization::class);
+        // Espace du super-admin (domaine central) : son cookie de session est posé avant StartSession.
+        $this->app[Kernel::class]->prependToMiddlewarePriority(EspaceCentral::class);
     }
 }

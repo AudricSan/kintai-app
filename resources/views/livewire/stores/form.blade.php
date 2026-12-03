@@ -1,6 +1,8 @@
 <div>
     <h1>{{ $storeId === null ? __('stores.create_title') : __('stores.edit_title') }}</h1>
 
+    @error('quota') <p role="alert">{{ $message }}</p> @enderror
+
     <form wire:submit="enregistrer">
         <div class="field">
             <label for="nom">{{ __('stores.name') }}</label>

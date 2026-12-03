@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Licence\Quotas;
 use Database\Factories\StoreFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -27,6 +28,12 @@ class Store extends Model
 {
     /** @use HasFactory<StoreFactory> */
     use HasFactory, SoftDeletes;
+
+    /** Un seul point d'application du plafond de magasins de la licence : toute création (écran, import, API) y passe. */
+    protected static function booted(): void
+    {
+        static::creating(fn () => app(Quotas::class)->exigerCreation(Quotas::MAGASINS));
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Tenancy;
 
+use App\Http\Middleware\EspaceCentral;
 use App\Http\Middleware\ResolveOrganization;
 use Illuminate\Routing\Router;
 use Tests\TestCase;
@@ -25,6 +26,18 @@ final class RouteGuardTest extends TestCase
             // Assets statiques de Livewire (scripts, cartes, CSS/JS de composants) : pas de tenant.
             // Update, upload-file et preview-file restent soumis à la règle (ils touchent aux données).
             if (in_array($route->uri(), self::ROUTES_CENTRALES, true) || $this->estAssetLivewire($route->uri())) {
+                continue;
+            }
+
+            // Espace du super-admin : routes centrales, mais jamais sans la garde de domaine central et de mode SaaS.
+            if (str_starts_with($route->uri(), 'super-admin')) {
+                $this->assertContains(
+                    EspaceCentral::class,
+                    $router->resolveMiddleware($route->gatherMiddleware(), $route->excludedMiddleware()),
+                    'Route du super-admin sans garde de domaine central : '.$route->uri(),
+                );
+                $this->assertNotContains(ResolveOrganization::class, $router->resolveMiddleware($route->gatherMiddleware(), $route->excludedMiddleware()));
+
                 continue;
             }
 

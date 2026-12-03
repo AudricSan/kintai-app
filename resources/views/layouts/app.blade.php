@@ -27,10 +27,6 @@
                 @permission('shifts.view')<a href="{{ route('planning.index') }}">{{ __('planning.title') }}</a>@endpermission
                 @permission('shifts.view')<a href="{{ route('shifts.index') }}">{{ __('shifts.title') }}</a>@endpermission
                 <a href="{{ route('availabilities.edit') }}">{{ __('availabilities.title') }}</a>
-                @permission('stores.view')<a href="{{ route('stores.index') }}">{{ __('stores.title') }}</a>@endpermission
-                @permission('users.view')<a href="{{ route('users.index') }}">{{ __('users.title') }}</a>@endpermission
-                @permission('shift_types.view')<a href="{{ route('shift-types.index') }}">{{ __('shift_types.title') }}</a>@endpermission
-                @permission('roles.manage')<a href="{{ route('roles.index') }}">{{ __('roles.title') }}</a>@endpermission
                 {{-- Demandes : seulement si l'utilisateur peut en déposer ou en traiter (types des bundles actifs). --}}
                 @php($moteurDemandes = app(\App\Demandes\MoteurDemandes::class))
                 @if ($moteurDemandes->typesDepotables(auth()->user()) !== [])<a href="{{ route('demandes.index') }}">{{ __('requests.my_title') }}</a>@endif
@@ -41,6 +37,8 @@
                 @foreach (app(\App\Plugins\BundleSurface::class)->navigationPour(auth()->user()) as $entree)
                     <a href="{{ $entree['url'] }}">{{ $entree['libelle'] }}</a>
                 @endforeach
+                {{-- Administration regroupée par tâche (magasins, utilisateurs, rôles, bundles, licence...) : une seule entrée. --}}
+                @if (app(\App\Admin\MenuAdministration::class)->aDesEntrees(auth()->user()))<a href="{{ route('admin.home') }}">{{ __('admin.title') }}</a>@endif
             </nav>
         @endauth
 

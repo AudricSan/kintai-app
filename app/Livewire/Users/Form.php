@@ -6,6 +6,7 @@ namespace App\Livewire\Users;
 
 use App\Auth\Permissions;
 use App\Exceptions\ActionRefusee;
+use App\Licence\QuotaDepasse;
 use App\Livewire\Concerns\AutorisePermissions;
 use App\Models\Role;
 use App\Models\RoleAssignment;
@@ -150,7 +151,7 @@ class Form extends Component
                     }
                 }
             });
-        } catch (ActionRefusee $e) {
+        } catch (ActionRefusee|QuotaDepasse $e) {
             $this->addError('enregistrement', $e->getMessage());
 
             return;

@@ -1,8 +1,15 @@
 <?php
 
+use App\Http\Controllers\AdministrationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PlanningApiController;
 use App\Http\Controllers\PlanningController;
+use App\Http\Controllers\SuperAdmin\ConnexionController as SuperAdminConnexionController;
+use App\Http\Controllers\SuperAdmin\OrganisationsController as SuperAdminOrganisationsController;
+use App\Http\Middleware\ResolveOrganization;
+use App\Livewire\Admin\Bundles as AdminBundles;
+use App\Livewire\Admin\Licence as AdminLicence;
+use App\Livewire\Admin\MisesAJour as AdminMisesAJour;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
@@ -24,6 +31,25 @@ use App\Livewire\Stores\Index as StoresIndex;
 use App\Livewire\Users\Form as UsersForm;
 use App\Livewire\Users\Index as UsersIndex;
 use Illuminate\Support\Facades\Route;
+
+// Espace du super-admin SaaS : routes centrales (aucune organisation résolue), domaines centraux et mode SaaS seulement
+// (middleware `central`, 404 ailleurs). Contrôleurs Blade sans Livewire : les endpoints Livewire sont des routes d'organisation.
+// Listées dans RouteGuardTest.
+Route::prefix('super-admin')->name('super.')->middleware('central')->withoutMiddleware(ResolveOrganization::class)->group(function (): void {
+    Route::get('/connexion', [SuperAdminConnexionController::class, 'show'])->name('login');
+    Route::post('/connexion', [SuperAdminConnexionController::class, 'store'])->name('login.store');
+
+    Route::middleware('super-admin')->group(function (): void {
+        Route::get('/', fn () => redirect()->route('super.organisations'))->name('home');
+        Route::post('/deconnexion', [SuperAdminConnexionController::class, 'destroy'])->name('logout');
+        Route::get('/organisations', [SuperAdminOrganisationsController::class, 'index'])->name('organisations');
+        Route::get('/organisations/creer', [SuperAdminOrganisationsController::class, 'create'])->name('organisations.create');
+        Route::post('/organisations', [SuperAdminOrganisationsController::class, 'store'])->name('organisations.store');
+        Route::get('/organisations/{organisation}/suspendre', [SuperAdminOrganisationsController::class, 'confirmerSuspension'])->name('organisations.suspend');
+        Route::post('/organisations/{organisation}/suspendre', [SuperAdminOrganisationsController::class, 'suspendre'])->name('organisations.suspend.confirm');
+        Route::post('/organisations/{organisation}/reactiver', [SuperAdminOrganisationsController::class, 'reactiver'])->name('organisations.reactivate');
+    });
+});
 
 Route::view('/', 'welcome')->name('home');
 Route::post('/langue', [LocaleController::class, 'update'])->name('locale.update');
@@ -78,6 +104,14 @@ Route::middleware('auth')->group(function (): void {
     // Notifications : chacun ne voit et ne règle que les siennes (l'utilisateur est celui de la session).
     Route::livewire('/notifications', NotificationsIndex::class)->name('notifications.index');
     Route::livewire('/notifications/preferences', NotificationsPreferences::class)->name('notifications.preferences');
+
+    // Administration de l'installation : rôle global exigé par chaque composant, en plus de la permission de route.
+    Route::prefix('administration')->name('admin.')->group(function (): void {
+        Route::get('/', [AdministrationController::class, 'index'])->name('home');
+        Route::livewire('/bundles', AdminBundles::class)->middleware('permission:admin.bundles')->name('bundles');
+        Route::livewire('/licence', AdminLicence::class)->middleware('permission:admin.license')->name('license');
+        Route::livewire('/mises-a-jour', AdminMisesAJour::class)->middleware('permission:admin.updates')->name('updates');
+    });
 
     Route::middleware('permission:roles.manage')->group(function (): void {
         Route::livewire('/roles', RolesIndex::class)->name('roles.index');
