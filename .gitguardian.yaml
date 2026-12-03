@@ -1,0 +1,7 @@
+# Les mots de passe des tests (ex. « secret-123 ») sont des valeurs factices : GitGuardian les signalait.
+version: 2
+
+secret:
+  ignored_paths:
+    - "tests/**"
+    - "database/factories/**"
