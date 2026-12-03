@@ -20,12 +20,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 - **Sauvegardes** : commande `kintai:backup` (bases de toutes les organisations et fichiers, archive zip, rétention), planifiée chaque nuit, écran d'administration (auto-hébergé), endpoint `POST /api/cron/sauvegarde` protégé par jeton Bearer (`KINTAI_CRON_TOKEN`), restauration documentée (`docs/sauvegardes.md`).
 - **Installateur web** `public/install.php` (sans Node) : prérequis, SQLite ou MySQL, `.env` sans exposition de secret, migrations, organisation et propriétaire, licence facultative, verrou (aussi pour les instances existantes), reprise après interruption.
 - **Tableau de bord** : widgets du noyau (shifts du jour dans le fuseau de chaque magasin, demandes à traiter, absences du jour) puis widgets des bundles.
+- **Réglages d'instance** (Administration > Réglages, permission `admin.settings`, propriétaire par migration) : page à onglets. Identité (nom de l'organisation, langue par défaut), fuseau par défaut proposé aux nouveaux magasins, mode maintenance avec message (503 pour tous sauf les détenteurs de `admin.settings`, web et API), e-mail (expéditeur, SMTP propre à l'organisation en auto-hébergé avec mot de passe chiffré en base, envoi de test à l'adresse de l'utilisateur avec erreur lisible).
 - Documentation : installation, création de bundle, API, sauvegardes, `docs/PARITE.md`.
 
 ### Modifié
 
 - **Palier gratuit** : 1 magasin, 15 utilisateurs actifs (au lieu de 10) et 5 bundles actifs simultanément au choix (au lieu d'aucun). Au plafond, seule l'activation d'un nouveau bundle est refusée ; un bundle déjà actif le reste. Écran Licence et écran des bundles affichent « x/5 ».
-- Catalogue de permissions : `admin.api`, `admin.webhooks`, `admin.backups` (attribuées au propriétaire par migration).
+- Catalogue de permissions : `admin.api`, `admin.webhooks`, `admin.backups`, `admin.settings` (attribuées au propriétaire par migration).
 - `ContractVersion::REVISION` passe à 2.
 
 ## Jalon 6a : licence, mises à jour, administration

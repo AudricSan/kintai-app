@@ -13,6 +13,7 @@ use App\Livewire\Admin\Bundles as AdminBundles;
 use App\Livewire\Admin\JetonsApi as AdminJetonsApi;
 use App\Livewire\Admin\Licence as AdminLicence;
 use App\Livewire\Admin\MisesAJour as AdminMisesAJour;
+use App\Livewire\Admin\Reglages as AdminReglages;
 use App\Livewire\Admin\SauvegardesEcran as AdminSauvegardes;
 use App\Livewire\Admin\Webhooks as AdminWebhooks;
 use App\Livewire\Auth\ForgotPassword;
@@ -118,6 +119,7 @@ Route::middleware('auth')->group(function (): void {
     // Administration de l'installation : rôle global exigé par chaque composant, en plus de la permission de route.
     Route::prefix('administration')->name('admin.')->group(function (): void {
         Route::get('/', [AdministrationController::class, 'index'])->name('home');
+        Route::livewire('/reglages', AdminReglages::class)->middleware('permission:admin.settings')->name('settings');
         Route::livewire('/bundles', AdminBundles::class)->middleware('permission:admin.bundles')->name('bundles');
         Route::livewire('/sauvegardes', AdminSauvegardes::class)->middleware('permission:admin.backups')->name('backups');
         Route::get('/sauvegardes/{nom}/telecharger', SauvegardeTelechargementController::class)->middleware('permission:admin.backups')->name('backups.download');

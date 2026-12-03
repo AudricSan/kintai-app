@@ -25,8 +25,8 @@ final class PermissionCatalog
         'shifts' => ['view', 'create', 'update', 'delete'],
         'shift_types' => ['view', 'manage'],
         'roles' => ['manage'],
-        // Administration de l'installation : écran des bundles, licence, mises à jour et jetons d'API (rôle global).
-        'admin' => ['bundles', 'license', 'updates', 'api', 'webhooks', 'backups'],
+        // Administration de l'installation : écran des bundles, licence, mises à jour et jetons d'API, réglages (rôle global).
+        'admin' => ['bundles', 'license', 'updates', 'api', 'webhooks', 'backups', 'settings'],
     ];
 
     /** @var array<string, array<string, list<string>>> catégories par slug de bundle */

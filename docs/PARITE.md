@@ -49,7 +49,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Mascottes Kitsune/Tanuki | Reste (décision reportée) | Réglage owner |
 | Thèmes éditables | Reste | Aujourd'hui : thème clair/sombre fixe + bascule ; palette modifiable par l'owner à faire |
 | Édition des traductions depuis l'interface | Reste | Les fichiers `lang/*.json` se modifient à la main ; l'ancienne page « Langues » n'existe pas |
-| Réglages d'instance (identité, fuseau, maintenance, e-mail, test d'envoi) | Reste | Regrouper en une page par onglets |
+| Réglages d'instance (identité, fuseau, maintenance, e-mail, test d'envoi) | Fait | Page Administration > Réglages à onglets (`admin.settings`). Hors périmètre : SMTP propre à chaque organisation en SaaS (l'hôte est celui de l'hébergeur), apparence, mascotte, URL publique, message d'information, rétention du journal, limite d'API |
 | Calcul de coût de shift et taux par employé | Reste | Dépendance du salaire ; une source unique |
 | Exports PDF/Excel (planning, utilisateurs, activité) | Reste | Impression A4 du planning faite |
 | Journal d'activité (audit) | Reste | Voir aussi l'API (`/activity` de l'ancienne API) |

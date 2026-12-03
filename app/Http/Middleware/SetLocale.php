@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Reglages\ReglagesInstance;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,7 +22,9 @@ final class SetLocale
     {
         // Repart toujours de la langue par défaut : en worker long (Octane, tests), la langue
         // d'une requête précédente ne doit pas fuiter sur celle-ci.
-        app()->setLocale((string) app('kintai.default_locale'));
+        // Langue par défaut : celle réglée par l'organisation (Administration > Réglages), sinon celle de l'installation.
+        $defaut = tenancy()->initialized ? app(ReglagesInstance::class)->texte(ReglagesInstance::LANGUE) : '';
+        app()->setLocale(self::isSupported($defaut) ? $defaut : (string) app('kintai.default_locale'));
 
         $user = $request->user();
         $candidates = [

@@ -597,6 +597,22 @@ contient toutes les organisations : écran et téléchargement répondent 404 en
 centrale (listée dans `RouteGuardTest`), Bearer seulement. Limite : en SQLite la copie se fait fichier par fichier, sans arrêt
 de l'application (sauvegarde cohérente hors écriture concurrente) ; MySQL passe par `mysqldump` (non testé contre un vrai serveur).
 
+### Réglages d'instance
+
+`App\Reglages\ReglagesInstance` lit et écrit la table tenant `settings` (clés `instance.*`, `maintenance.*`, `mail.*`) ;
+à distinguer de `ReglagesCentraux` (base centrale). Écran `App\Livewire\Admin\Reglages` (onglets par `?onglet=`, liens sans
+JavaScript), permission `admin.settings` (rôle global, migration d'octroi au propriétaire).
+
+- Nom : colonne `organizations.nom`, affiché dans l'en-tête. Langue : `SetLocale` la lit avant les préférences de l'utilisateur.
+  Fuseau : seulement la valeur proposée à la création d'un magasin (`Stores\Form`) ; le fuseau reste porté par chaque magasin.
+- Maintenance : middleware `MaintenanceOrganisation` (groupe `web` et `maintenance:api` sur l'API v1). Exemptés : les détenteurs
+  de `admin.settings` ; les invités gardent connexion et Livewire ; un utilisateur connecté sans le droit est déconnecté. Sans lien
+  avec `ModeMaintenance` (mises à jour, `artisan down`, toute l'installation).
+- E-mail : `ReglagesMailBootstrapper` (bootstrapper de tenancy) appelle `ConfigMail`, qui superpose expéditeur et SMTP de
+  l'organisation à la configuration de l'installation (`kintai.mail_defaut`, capturée au démarrage) et la restaure à la sortie du
+  tenant. SMTP par organisation : **auto-hébergé seulement** (en SaaS l'hôte serait un vecteur SSRF). Mot de passe chiffré (`Crypt`, `APP_KEY`),
+  jamais relu dans le composant ni journalisé. Test d'envoi : adresse de l'utilisateur connecté uniquement, 5 par minute.
+
 ### Installateur
 
 `public/install.php` n'est qu'une enveloppe de `App\Install\Page` (sans Laravel : il n'est pas encore configuré). Verrou

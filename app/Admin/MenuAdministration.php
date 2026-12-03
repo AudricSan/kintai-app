@@ -31,6 +31,7 @@ final class MenuAdministration
                 $this->entree($utilisateur, 'roles', 'roles.index', 'roles.manage'),
             )],
             ['cle' => 'organization', 'entrees' => $this->retenues(
+                $this->entree($utilisateur, 'settings', 'admin.settings', 'admin.settings', global: true),
                 $this->entree($utilisateur, 'stores', 'stores.index', 'stores.view'),
                 $this->entree($utilisateur, 'shift_types', 'shift-types.index', 'shift_types.manage'),
             )],

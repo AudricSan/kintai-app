@@ -51,6 +51,13 @@ class AppServiceProvider extends ServiceProvider
         // on ne peut donc pas la relire plus tard (SetLocale la restaure à chaque requête).
         $this->app->instance('kintai.default_locale', (string) config('app.locale'));
 
+        // Messagerie de l'installation (.env), base sur laquelle `ConfigMail` superpose les réglages de chaque organisation.
+        $this->app->instance('kintai.mail_defaut', [
+            'from' => (array) config('mail.from'),
+            'default' => (string) config('mail.default'),
+            'smtp' => (array) config('mail.mailers.smtp'),
+        ]);
+
         // Droits calculés une fois par requête (jamais dans le cache applicatif).
         $this->app->scoped(Permissions::class);
 

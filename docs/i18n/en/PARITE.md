@@ -51,7 +51,7 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Kitsune/Tanuki mascots | Remaining (decision deferred) | Owner setting |
 | Editable themes | Remaining | Today: fixed light/dark theme with a toggle; an owner-editable palette is still to do |
 | Editing translations from the interface | Remaining | The `lang/*.json` files are edited by hand; the old "Languages" page does not exist |
-| Instance settings (identity, time zone, maintenance, email, test send) | Remaining | Group into a single tabbed page |
+| Instance settings (identity, time zone, maintenance, email, test send) | Done | Tabbed Administration > Settings page (`admin.settings`). Out of scope: per-organization SMTP in SaaS (the host is the provider's), appearance, mascot, public URL, information banner, log retention, API rate limit |
 | Shift cost calculation and per-employee rates | Remaining | A payroll dependency; a single source |
 | PDF/Excel exports (planning, users, activity) | Remaining | A4 printing of the planning is done |
 | Activity log (audit) | Remaining | See also the API (`/activity` of the old API) |

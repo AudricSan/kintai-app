@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 // API REST v1 : sans session, jeton Bearer d'un utilisateur de l'organisation (résolue d'abord : le jeton vit dans
 // sa base). Les droits sont ceux, vivants, de l'utilisateur du jeton ; un jeton « lecture seule » ne peut rien écrire.
 // Doc : docs/api-v1.md. Les bundles ajoutent leurs routes sous /api/v1/extensions/<slug> (contrat, révision 2).
-Route::prefix('v1')->name('api.v1.')->middleware([ResolveOrganization::class, 'auth:api', 'throttle:api', 'jeton.ecriture'])->group(function (): void {
+Route::prefix('v1')->name('api.v1.')->middleware([ResolveOrganization::class, 'auth:api', 'maintenance:api', 'throttle:api', 'jeton.ecriture'])->group(function (): void {
     Route::get('/moi', [MoiController::class, 'show'])->name('moi');
 
     Route::get('/magasins', [MagasinsController::class, 'index'])->middleware('permission:stores.view')->name('stores.index');

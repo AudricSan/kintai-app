@@ -7,6 +7,7 @@ namespace App\Livewire\Stores;
 use App\Licence\QuotaDepasse;
 use App\Livewire\Concerns\AutorisePermissions;
 use App\Models\Store;
+use App\Reglages\ReglagesInstance;
 use App\Rules\FuseauHoraire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
@@ -38,7 +39,7 @@ class Form extends Component
     {
         if ($store === null || ! $store->exists) {
             $this->autoriser('stores.create');
-            $this->fuseau = (string) config('app.timezone');
+            $this->fuseau = app(ReglagesInstance::class)->texte(ReglagesInstance::FUSEAU, (string) config('app.timezone'));
 
             return;
         }
