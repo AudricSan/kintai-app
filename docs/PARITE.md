@@ -23,6 +23,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Mise à jour | Archive signée, retour arrière, déclenchée par l'admin ou le cron |
 | Licence | Client du serveur de licences, quotas, mode dégradé |
 | Moteur de bundles | Contrat versionné (révision 2), activation par organisation, écran d'administration |
+| Profil, avatars, optimisation d'images, stockage de fichiers | Noyau : page Profil (nom, langue, avatar), avatar d'un employé modifiable par qui peut le modifier, service de fichiers par organisation (disque privé, route tenant authentifiée), ré-encodage GD (EXIF supprimé, 256 px + miniature). Hors périmètre : changement de mot de passe connecté, avatar dans la grille du planning, anonymisation (point d'ancrage prêt), thème enregistré côté serveur |
 | Multi-tenant SaaS, super-admin | Une base par organisation ; espace super-admin (organisations, suspension) |
 
 ## Bundles officiels pas encore faits
@@ -36,7 +37,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Salaire (`salary-report`) | Rapports mensuels préremplis, PDF | Dépend du rapport journalier ; reprendre `ShiftWageCalculator::costOf` comme source unique |
 | Messagerie (`messaging`) | Messagerie interne | Notifications existantes à réutiliser |
 | Annuaire (`team-directory`) | Profil enrichi et annuaire | Section de profil |
-| Photos de magasin (`store-photos`) | Photos hebdomadaires de l'espace de vente | Nécessite le service de fichiers par organisation (voir plus bas) |
+| Photos de magasin (`store-photos`) | Photos hebdomadaires de l'espace de vente | Utilise le service de fichiers par organisation (fait avec les avatars, voir `docs/dev.md`) |
 | Carnet (`notebook`) | Notes d'équipe sur le tableau de bord | Widget de bundle (le contrat le permet déjà) |
 | Rapports RH (`hiring-report` + `resignation-report`) | Embauche et démission fusionnés | Un seul bundle, un seul modèle « rapport sur un employé » |
 | Vérification du planning (`planning-check`) | Confirmation des shifts du lendemain, PDF, escalade | Utilise cron et notifications |
@@ -56,7 +57,6 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Agendas iCal et Google | Reste | Flux iCal par jeton, synchronisation Google |
 | Notifications push web | Reste | L'API mobile/FCM de l'ancienne version n'est pas reprise |
 | Navigation configurable | Reste | Ordre et visibilité des entrées |
-| Profil, avatars, optimisation d'images, stockage de fichiers | Reste | Le service de fichiers par organisation est à écrire (route de téléchargement tenant, voir `docs/dev.md`) |
 | Anonymisation et export d'un utilisateur | Reste | |
 | Alertes système | Reste | |
 | Vues du planning : conflits, suppression en masse, création rapide | Reste | La grille interactive couvre la création et le déplacement |

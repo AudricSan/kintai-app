@@ -691,5 +691,22 @@
     "activity.action.role.revoked": "Rôle retiré",
     "activity.action.settings.updated": "Réglages modifiés",
     "activity.action.import.completed": "Import terminé",
-    "activity.action.activity.purged": "Journal purgé"
+    "activity.action.activity.purged": "Journal purgé",
+    "profile.title": "Mon profil",
+    "profile.avatar": "Photo de profil",
+    "profile.avatar_choose": "Choisir une image",
+    "profile.avatar_upload": "Envoyer l'image",
+    "profile.avatar_remove": "Retirer la photo",
+    "profile.avatar_hint": "JPEG, PNG ou WebP, :max Mo au plus, au moins :min × :min pixels. L'image est recadrée en carré et optimisée ; les métadonnées (position GPS, appareil) sont supprimées.",
+    "profile.avatar_saved": "Photo de profil enregistrée.",
+    "profile.avatar_removed": "Photo de profil retirée.",
+    "profile.saved": "Profil enregistré.",
+    "profile.default_language": "Langue par défaut de l'organisation",
+    "profile.theme_hint": "Le thème clair ou sombre se change avec le bouton de l'en-tête ; il est mémorisé dans ce navigateur.",
+    "profile.error_gd": "Le traitement d'images n'est pas disponible sur ce serveur (extension PHP GD).",
+    "profile.error_size": "L'image est vide ou dépasse :max Mo.",
+    "profile.error_type": "Fichier refusé : ce n'est pas une image JPEG, PNG ou WebP valide.",
+    "profile.error_too_small": "L'image est trop petite (au moins :min × :min pixels).",
+    "profile.error_too_large": "L'image est trop grande (au plus :max pixels de côté).",
+    "profile.error_storage": "L'image n'a pas pu être enregistrée."
 }

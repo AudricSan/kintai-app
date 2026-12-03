@@ -21,10 +21,25 @@ Pilotes par défaut : `SESSION_DRIVER=database`, `CACHE_STORE=database`, `QUEUE_
 - Ne pas mettre `'central' => true` sur la connexion de queue : ce drapeau de stancl retire le tenant du job.
 - Un objet qui garde une connexion (verrou de cache, magasin de session) ne doit pas survivre à une bascule de tenant :
   on le recrée dans le contexte courant.
-- Pas de service de fichiers : la route `storage/{path}` du disque `local` est désactivée (`serve => false`), car
-  centrale elle ne verrait jamais les fichiers d'une organisation. Un téléchargement passera par une route tenant.
-  L'URL publique du disque `public` (lien `public/storage`) n'est pas non plus servie par organisation : à traiter
-  avec la première fonctionnalité qui publie des fichiers.
+- Service de fichiers : la route `storage/{path}` du disque `local` reste désactivée (`serve => false`), car centrale
+  elle ne verrait jamais les fichiers d'une organisation. Un fichier privé se sert par une **route tenant authentifiée**
+  qui contrôle l'accès, déduit le chemin de la base (jamais d'un chemin ou d'un nom fourni par le client), fixe le
+  `Content-Type`, ajoute `X-Content-Type-Options: nosniff` et un cache `private, no-cache` avec ETag.
+  Exemple : `AvatarController` (`/utilisateurs/{user}/avatar/{64|256}`). L'URL publique du disque `public`
+  (lien `public/storage`) n'est toujours pas servie par organisation : ne rien y publier.
+- Avatars (`App\Fichiers\Avatars`, `ImageAvatar`) : disque `local` de l'organisation, `avatars/{id}/{jeton}-256.{webp|jpg}` et
+  `-64`. La colonne `users.avatar` ne porte que le jeton aléatoire (`{32 hex}.{webp|jpg}`), validé avant tout accès disque.
+  L'envoi est validé sur le contenu (JPEG, PNG, WebP reconnus par `finfo` et `getimagesize`, 5 Mo, 64 à 4000 px de côté,
+  contrôlés avant décodage pour ne pas épuiser la mémoire), puis décodé et ré-encodé par GD : EXIF/GPS, commentaires et tout contenu
+  ajouté disparaissent ; l'orientation EXIF est appliquée avant. Sortie carrée 256 px et 64 px, WebP si GD le gère, sinon
+  JPEG. Remplacement : nouveaux fichiers, puis base, puis suppression des anciens. L'extension GD est requise (sans elle,
+  l'envoi est refusé avec un message). Imagick n'est pas utilisé.
+- Qui voit un avatar (`UserAccess::peutVoirAvatar`) : l'intéressé, un collègue d'un même magasin, ou qui a `users.view` sur un
+  magasin de l'intéressé (ou globalement). Qui le modifie : l'intéressé (page Profil) ou qui peut modifier l'employé
+  (`users.update` via `UserAccess::peutGerer`, formulaire utilisateur). Les avatars apparaissent dans l'en-tête et la liste des
+  utilisateurs, avec repli sur les initiales (`<x-avatar>`) ; pas dans la grille du planning (îlot Vue).
+- Nettoyage : l'événement `deleted` de `User` supprime les fichiers. Aucune interface ne supprime un utilisateur aujourd'hui
+  (seulement la désactivation, réversible) : la future anonymisation appellera `Avatars::retirer()`.
 - Déploiement d'une base existante, dans cet ordre : (1) déployer le code, (2) `php artisan kintai:tenants:migrate`
   (crée `sessions`, `cache`, `cache_locks` dans chaque organisation), (3) seulement ensuite passer `SESSION_DRIVER`,
   `CACHE_STORE` et `QUEUE_CONNECTION` à `database` dans `.env`. Si une organisation reste en retard, ses requêtes

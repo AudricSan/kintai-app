@@ -25,6 +25,7 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Update | Signed archive, rollback, triggered by the admin or by cron |
 | License | License server client, quotas, degraded mode |
 | Bundle engine | Versioned contract (revision 2), per-organization activation, administration screen |
+| Profile, avatars, image optimization, file storage | Core: Profile page (name, language, avatar), employee avatar editable by whoever can edit that employee, per-organization file service (private disk, authenticated tenant route), GD re-encoding (EXIF removed, 256 px + thumbnail). Out of scope: password change while signed in, avatars in the planning grid, anonymization (hook ready), theme stored server-side |
 | Multi-tenant SaaS, super-admin | One database per organization; super-admin area (organizations, suspension) |
 
 ## Official bundles not yet built
@@ -38,7 +39,7 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Payroll (`salary-report`) | Pre-filled monthly reports, PDF | Depends on the daily report; reuse `ShiftWageCalculator::costOf` as the single source |
 | Messaging (`messaging`) | Internal messaging | Reuse existing notifications |
 | Directory (`team-directory`) | Extended profile and directory | Profile section |
-| Store photos (`store-photos`) | Weekly photos of the sales floor | Requires the per-organization file service (see below) |
+| Store photos (`store-photos`) | Weekly photos of the sales floor | Uses the per-organization file service (done with avatars, see `docs/dev.md`) |
 | Notebook (`notebook`) | Team notes on the dashboard | Bundle widget (the contract already allows it) |
 | HR reports (`hiring-report` + `resignation-report`) | Hiring and resignation merged | A single bundle, a single "report on an employee" model |
 | Planning check (`planning-check`) | Confirmation of next-day shifts, PDF, escalation | Uses cron and notifications |
@@ -58,7 +59,6 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | iCal and Google calendars | Remaining | Token-based iCal feed, Google sync |
 | Web push notifications | Remaining | The old version's mobile/FCM API is not carried over |
 | Configurable navigation | Remaining | Order and visibility of entries |
-| Profile, avatars, image optimization, file storage | Remaining | The per-organization file service has yet to be written (tenant download route, see `docs/dev.md`) |
 | User anonymization and export | Remaining | |
 | System alerts | Remaining | |
 | Planning views: conflicts, bulk deletion, quick creation | Remaining | The interactive grid covers creation and moving |

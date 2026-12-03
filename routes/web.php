@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdministrationController;
+use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PlanningApiController;
 use App\Http\Controllers\PlanningController;
@@ -26,6 +27,7 @@ use App\Livewire\Demandes\Index as DemandesIndex;
 use App\Livewire\Demandes\Show as DemandesShow;
 use App\Livewire\Notifications\Index as NotificationsIndex;
 use App\Livewire\Notifications\Preferences as NotificationsPreferences;
+use App\Livewire\Profil\Edit as ProfilEdit;
 use App\Livewire\Roles\Form as RolesForm;
 use App\Livewire\Roles\Index as RolesIndex;
 use App\Livewire\Shifts\Form as ShiftsForm;
@@ -80,6 +82,12 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/utilisateurs', UsersIndex::class)->middleware('permission:users.view')->name('users.index');
     Route::livewire('/utilisateurs/creer', UsersForm::class)->middleware('permission:users.create')->name('users.create');
     Route::livewire('/utilisateurs/{user}', UsersForm::class)->middleware('permission:users.update')->name('users.edit');
+
+    // Avatar : fichier privé de l'organisation, servi après contrôle d'accès (aucun chemin fourni par le client).
+    Route::get('/utilisateurs/{user}/avatar/{taille}', AvatarController::class)->whereNumber('user')->whereIn('taille', ['64', '256'])->name('avatars.show');
+
+    // Profil : chacun ne modifie que le sien (l'utilisateur est celui de la session).
+    Route::livewire('/profil', ProfilEdit::class)->name('profile.edit');
 
     Route::livewire('/types-de-shift', ShiftTypesIndex::class)->middleware('permission:shift_types.view')->name('shift-types.index');
     Route::livewire('/types-de-shift/creer', ShiftTypesForm::class)->middleware('permission:shift_types.manage')->name('shift-types.create');
