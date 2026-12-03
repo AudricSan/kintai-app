@@ -52,6 +52,14 @@ final class Actions
 
     public const JOURNAL_PURGE = 'activity.purged';
 
+    public const PALETTE_MODIFIEE = 'appearance.palette_updated';
+
+    public const PALETTE_REINITIALISEE = 'appearance.palette_reset';
+
+    public const MENU_MODIFIE = 'appearance.menu_updated';
+
+    public const MENU_REINITIALISE = 'appearance.menu_reset';
+
     /** @return list<string> */
     public static function toutes(): array
     {
@@ -62,6 +70,7 @@ final class Actions
             self::MAGASIN_CREE, self::MAGASIN_MODIFIE, self::MAGASIN_SUPPRIME,
             self::ROLE_CREE, self::ROLE_MODIFIE, self::ROLE_SUPPRIME, self::ROLE_ATTRIBUE, self::ROLE_RETIRE,
             self::REGLAGES_MODIFIES, self::TAUX_HORAIRE_DEFINI, self::IMPORT_TERMINE, self::JOURNAL_PURGE,
+            self::PALETTE_MODIFIEE, self::PALETTE_REINITIALISEE, self::MENU_MODIFIE, self::MENU_REINITIALISE,
         ];
     }
 }

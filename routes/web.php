@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdministrationController;
+use App\Http\Controllers\ApparenceController;
 use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PlanningApiController;
@@ -138,6 +139,13 @@ Route::middleware('auth')->group(function (): void {
     // Administration de l'installation : rôle global exigé par chaque composant, en plus de la permission de route.
     Route::prefix('administration')->name('admin.')->group(function (): void {
         Route::get('/', [AdministrationController::class, 'index'])->name('home');
+        Route::middleware('permission:admin.appearance')->prefix('apparence')->name('appearance')->group(function (): void {
+            Route::get('/', [ApparenceController::class, 'index'])->name('');
+            Route::post('/palette', [ApparenceController::class, 'enregistrerPalette'])->name('.palette');
+            Route::post('/palette/reinitialiser', [ApparenceController::class, 'reinitialiserPalette'])->name('.palette.reset');
+            Route::post('/menu', [ApparenceController::class, 'enregistrerMenu'])->name('.menu');
+            Route::post('/menu/reinitialiser', [ApparenceController::class, 'reinitialiserMenu'])->name('.menu.reset');
+        });
         Route::livewire('/bundles', AdminBundles::class)->middleware('permission:admin.bundles')->name('bundles');
         Route::livewire('/sauvegardes', AdminSauvegardes::class)->middleware('permission:admin.backups')->name('backups');
         Route::get('/sauvegardes/{nom}/telecharger', SauvegardeTelechargementController::class)->middleware('permission:admin.backups')->name('backups.download');

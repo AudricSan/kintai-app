@@ -25,8 +25,37 @@ final class BundleSurface
         private readonly BundleActivations $activations,
     ) {}
 
-    /** @return list<array{libelle: string, url: string}> */
+    /** @return list<array{cle: string, libelle: string, url: string}> */
     public function navigationPour(User $user): array
+    {
+        $entrees = [];
+
+        foreach ($this->entreesDeNavigation() as $entree) {
+            if ($entree['permission'] !== null && ! Permissions::allowsAnywhere($user, $entree['permission'])) {
+                continue;
+            }
+
+            try {
+                $url = route($entree['route']);
+            } catch (Throwable $e) {
+                Log::warning("Entrée de menu du bundle {$entree['bundle']} ignorée : {$e->getMessage()}");
+
+                continue;
+            }
+
+            $entrees[] = ['cle' => $entree['cle'], 'libelle' => $entree['libelle'], 'url' => $url];
+        }
+
+        return $entrees;
+    }
+
+    /**
+     * Entrées de menu déclarées par les bundles actifs (triées par `ordre`), sans filtre de permission : sert aussi à
+     * l'écran de configuration du menu. La clé `bundle.{slug}.{route}` est stable.
+     *
+     * @return list<array{cle: string, libelle: string, bundle: string, route: string, permission: string|null}>
+     */
+    public function entreesDeNavigation(): array
     {
         $entrees = [];
 
@@ -35,25 +64,23 @@ final class BundleSurface
             $declarees = $bundle->declarations['navigation'] ?? [];
 
             foreach ($declarees as $entree) {
-                if ($entree->permission !== null && ! Permissions::allowsAnywhere($user, $entree->permission)) {
-                    continue;
-                }
-
-                try {
-                    $url = route('bundle.'.$bundle->slug().'.'.$entree->route);
-                } catch (Throwable $e) {
-                    Log::warning("Entrée de menu du bundle {$bundle->slug()} ignorée : {$e->getMessage()}");
-
-                    continue;
-                }
-
-                $entrees[] = ['ordre' => $entree->ordre, 'libelle' => __($entree->libelle), 'url' => $url];
+                $route = 'bundle.'.$bundle->slug().'.'.$entree->route;
+                $entrees[] = [
+                    'ordre' => $entree->ordre,
+                    'cle' => $route,
+                    'libelle' => __($entree->libelle),
+                    'bundle' => $bundle->slug(),
+                    'route' => $route,
+                    'permission' => $entree->permission,
+                ];
             }
         }
 
         usort($entrees, fn (array $a, array $b): int => $a['ordre'] <=> $b['ordre']);
 
-        return array_map(fn (array $e): array => ['libelle' => $e['libelle'], 'url' => $e['url']], $entrees);
+        return array_map(fn (array $e): array => [
+            'cle' => $e['cle'], 'libelle' => $e['libelle'], 'bundle' => $e['bundle'], 'route' => $e['route'], 'permission' => $e['permission'],
+        ], $entrees);
     }
 
     /**

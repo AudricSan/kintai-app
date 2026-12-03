@@ -25,6 +25,8 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Moteur de bundles | Contrat versionné (révision 2), activation par organisation, écran d'administration |
 | Profil, avatars, optimisation d'images, stockage de fichiers | Noyau : page Profil (nom, langue, avatar), avatar d'un employé modifiable par qui peut le modifier, service de fichiers par organisation (disque privé, route tenant authentifiée), ré-encodage GD (EXIF supprimé, 256 px + miniature). Hors périmètre : changement de mot de passe connecté, avatar dans la grille du planning, anonymisation (point d'ancrage prêt), thème enregistré côté serveur |
 | Multi-tenant SaaS, super-admin | Une base par organisation ; espace super-admin (organisations, suspension) |
+| Thèmes éditables | Palette de l'organisation modifiable par l'owner (écran « Apparence », permission `admin.appearance`) : accent clair et sombre en `#rrggbb`, aperçu, contraste WCAG AA vérifié côté serveur, réinitialisation. Hors périmètre : mascottes, autres jetons (fonds, polices) |
+| Navigation configurable | Ordre et visibilité des entrées du menu principal par organisation (même écran) ; masquer ne retire aucun droit, l'accès à l'administration est obligatoire |
 | Calcul de coût de shift et taux par employé | Noyau : `CoutShift` (source unique : durée nette × taux, entier, arrondi au demi vers le haut, devise `KINTAI_DEVISE`, JPY par défaut) ; taux par employé et par magasin, historisés par date d'effet ; permissions `salaries.view` / `salaries.manage` (propriétaire seulement par défaut) ; coût, sous-totaux et total de semaine dans la liste des shifts ; taux saisi dans le formulaire utilisateur. **Hors périmètre** : majorations nuit/jour férié, taux par type de shift (tranches de `ShiftWageCalculator`), ajustement du taux ou des minutes par shift, coût dans la grille et l'API REST. Les changements de taux sont écrits au journal d'activité (`salaries.rate_set`) |
 
 ## Bundles officiels pas encore faits
@@ -50,13 +52,11 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Import Excel de shifts | Fait | Format grille de l'ancien Kintai (un bloc par jour, une colonne par 30 min), période lue dans le nom du fichier ; aperçu avant écriture, alias de noms par magasin, import partiel avec rapport, passe par `ShiftWriter` ; **ne supprime jamais** de shift existant (l'ancien import supprimait les shifts absents du fichier) |
 | Wiki / documentation intégrés, pages légales | Reste (décision reportée) | À reposer : wiki intégré ou liens vers la doc publique |
 | Mascottes Kitsune/Tanuki | Reste (décision reportée) | Réglage owner |
-| Thèmes éditables | Reste | Aujourd'hui : thème clair/sombre fixe + bascule ; palette modifiable par l'owner à faire |
 | Édition des traductions depuis l'interface | Reste | Les fichiers `lang/*.json` se modifient à la main ; l'ancienne page « Langues » n'existe pas |
 | Réglages d'instance (identité, fuseau, maintenance, e-mail, test d'envoi) | Reste | Regrouper en une page par onglets |
 | Exports PDF/Excel (planning, utilisateurs, activité) | Reste | Impression A4 du planning faite |
 | Agendas iCal et Google | Reste | Flux iCal par jeton, synchronisation Google |
 | Notifications push web | Reste | L'API mobile/FCM de l'ancienne version n'est pas reprise |
-| Navigation configurable | Reste | Ordre et visibilité des entrées |
 | Anonymisation et export d'un utilisateur | Reste | |
 | Alertes système | Reste | |
 | Vues du planning : conflits, suppression en masse, création rapide | Reste | La grille interactive couvre la création et le déplacement |
