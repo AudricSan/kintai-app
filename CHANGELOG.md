@@ -12,6 +12,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ### Ajouté
 
+- **Apparence de l'organisation** (permission `admin.appearance`, donnée au rôle owner par migration) : palette (accent clair et sombre en `#rrggbb`, aperçu, contraste WCAG AA vérifié côté serveur, réinitialisation) et menu principal (ordre et visibilité des entrées ; l'accès à l'administration reste obligatoire ; masquer ne retire aucun droit). Réglages dans la table tenant `settings`.
 - **API REST v1** (`/api/v1`) : jetons Bearer par utilisateur dans la base de l'organisation (hachés, montrés une seule fois, expiration, lecture seule), droits RBAC relus à chaque requête, pagination `{data, meta}` (20 par défaut, 200 au plus), plafond par jeton. Ressources : magasins, utilisateurs, types de shift, shifts (écriture par `ShiftWriter`), disponibilités, demandes (décision par le moteur). Documentation : `docs/api-v1.md`.
 - **Webhooks sortants** signés (HMAC-SHA256 sur l'horodatage et le corps), secret chiffré, trois tentatives, aucune redirection suivie, protection SSRF en SaaS ; événements `shift.created`, `shift.updated`, `shift.deleted`, `demande.decided`.
 - **Contrat de bundle, révision 2** : `Bundle::routesApi()` (routes d'API des bundles sous `/api/v1/extensions/<slug>`) et `Bundle::evenementsWebhook()`.

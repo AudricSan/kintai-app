@@ -25,6 +25,8 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | License | License server client, quotas, degraded mode |
 | Bundle engine | Versioned contract (revision 2), per-organization activation, administration screen |
 | Multi-tenant SaaS, super-admin | One database per organization; super-admin area (organizations, suspension) |
+| Editable themes | Organization palette editable by the owner ("Appearance" screen, permission `admin.appearance`): light and dark accents as `#rrggbb`, preview, WCAG AA contrast checked server-side, reset. Out of scope: mascots, other tokens (backgrounds, fonts) |
+| Configurable navigation | Order and visibility of main menu entries per organization (same screen); hiding removes no right, the administration entry is mandatory |
 
 ## Official bundles not yet built
 
@@ -49,7 +51,6 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Excel import of shifts | Remaining | Preview before import; goes through `ShiftWriter` |
 | Built-in wiki / documentation, legal pages | Remaining (decision deferred) | To be revisited: built-in wiki or links to the public docs |
 | Kitsune/Tanuki mascots | Remaining (decision deferred) | Owner setting |
-| Editable themes | Remaining | Today: fixed light/dark theme with a toggle; an owner-editable palette is still to do |
 | Editing translations from the interface | Remaining | The `lang/*.json` files are edited by hand; the old "Languages" page does not exist |
 | Instance settings (identity, time zone, maintenance, email, test send) | Remaining | Group into a single tabbed page |
 | Shift cost calculation and per-employee rates | Remaining | A payroll dependency; a single source |
@@ -57,7 +58,6 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Activity log (audit) | Remaining | See also the API (`/activity` of the old API) |
 | iCal and Google calendars | Remaining | Token-based iCal feed, Google sync |
 | Web push notifications | Remaining | The old version's mobile/FCM API is not carried over |
-| Configurable navigation | Remaining | Order and visibility of entries |
 | Profile, avatars, image optimization, file storage | Remaining | The per-organization file service has yet to be written (tenant download route, see `docs/dev.md`) |
 | User anonymization and export | Remaining | |
 | System alerts | Remaining | |

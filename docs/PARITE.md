@@ -23,6 +23,8 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Licence | Client du serveur de licences, quotas, mode dégradé |
 | Moteur de bundles | Contrat versionné (révision 2), activation par organisation, écran d'administration |
 | Multi-tenant SaaS, super-admin | Une base par organisation ; espace super-admin (organisations, suspension) |
+| Thèmes éditables | Palette de l'organisation modifiable par l'owner (écran « Apparence », permission `admin.appearance`) : accent clair et sombre en `#rrggbb`, aperçu, contraste WCAG AA vérifié côté serveur, réinitialisation. Hors périmètre : mascottes, autres jetons (fonds, polices) |
+| Navigation configurable | Ordre et visibilité des entrées du menu principal par organisation (même écran) ; masquer ne retire aucun droit, l'accès à l'administration est obligatoire |
 
 ## Bundles officiels pas encore faits
 
@@ -47,7 +49,6 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Import Excel de shifts | Reste | Aperçu avant import ; passe par `ShiftWriter` |
 | Wiki / documentation intégrés, pages légales | Reste (décision reportée) | À reposer : wiki intégré ou liens vers la doc publique |
 | Mascottes Kitsune/Tanuki | Reste (décision reportée) | Réglage owner |
-| Thèmes éditables | Reste | Aujourd'hui : thème clair/sombre fixe + bascule ; palette modifiable par l'owner à faire |
 | Édition des traductions depuis l'interface | Reste | Les fichiers `lang/*.json` se modifient à la main ; l'ancienne page « Langues » n'existe pas |
 | Réglages d'instance (identité, fuseau, maintenance, e-mail, test d'envoi) | Reste | Regrouper en une page par onglets |
 | Calcul de coût de shift et taux par employé | Reste | Dépendance du salaire ; une source unique |
@@ -55,7 +56,6 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Journal d'activité (audit) | Reste | Voir aussi l'API (`/activity` de l'ancienne API) |
 | Agendas iCal et Google | Reste | Flux iCal par jeton, synchronisation Google |
 | Notifications push web | Reste | L'API mobile/FCM de l'ancienne version n'est pas reprise |
-| Navigation configurable | Reste | Ordre et visibilité des entrées |
 | Profil, avatars, optimisation d'images, stockage de fichiers | Reste | Le service de fichiers par organisation est à écrire (route de téléchargement tenant, voir `docs/dev.md`) |
 | Anonymisation et export d'un utilisateur | Reste | |
 | Alertes système | Reste | |
