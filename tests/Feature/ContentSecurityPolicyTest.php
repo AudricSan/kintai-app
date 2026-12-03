@@ -89,6 +89,41 @@ final class ContentSecurityPolicyTest extends TenancyTestCase
         }
     }
 
+    public function test_vue_components_have_no_inline_style_handler_or_runtime_template(): void
+    {
+        $fichiers = File::allFiles(resource_path('js'));
+        $composants = array_filter($fichiers, fn ($f): bool => $f->getExtension() === 'vue');
+
+        $this->assertNotEmpty($composants);
+
+        foreach ($fichiers as $fichier) {
+            // Les tests Vitest ne sont pas servis au navigateur.
+            if (! in_array($fichier->getExtension(), ['vue', 'js'], true) || str_ends_with($fichier->getFilename(), '.test.js')) {
+                continue;
+            }
+
+            $nom = $fichier->getRelativePathname();
+            $contenu = $fichier->getContents();
+
+            // Pas de template compilé à l'exécution (il exigerait unsafe-eval), ni de innerHTML.
+            $this->assertDoesNotMatchRegularExpression('/\btemplate\s*:\s*[`\'"]/', $contenu, $nom.' : template en chaîne');
+            $this->assertDoesNotMatchRegularExpression('/\.innerHTML\s*=|\binsertAdjacentHTML\b/', $contenu, $nom.' : HTML injecté');
+        }
+
+        foreach ($composants as $fichier) {
+            $nom = $fichier->getRelativePathname();
+            $contenu = $fichier->getContents();
+
+            // Tout le style est dans resources/css (couvert par le test des couleurs en dur).
+            $this->assertStringNotContainsString('<style', $contenu, $nom.' : bloc <style>');
+            // Seul le style en objet (propriétés personnalisées posées par le CSSOM) est permis, jamais la chaîne.
+            $this->assertDoesNotMatchRegularExpression('/\s:?style\s*=\s*"(?!\s*\{)/i', $contenu, $nom.' : style en chaîne');
+            // Gestionnaires : @click et consorts, jamais onclick=.
+            $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=\s*["\']/i', $contenu, $nom.' : gestionnaire inline');
+            $this->assertDoesNotMatchRegularExpression('/javascript:/i', $contenu, $nom.' : lien javascript:');
+        }
+    }
+
     public function test_components_css_has_no_hardcoded_colors(): void
     {
         foreach (File::allFiles(resource_path('css')) as $fichier) {

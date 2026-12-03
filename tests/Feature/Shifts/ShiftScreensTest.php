@@ -283,4 +283,27 @@ final class ShiftScreensTest extends TenancyTestCase
         $page->assertSee('href="'.$base.'/shifts"', false)->assertSee('href="'.$base.'/disponibilites"', false);
         $page->assertDontSee('/utilisateurs', false)->assertDontSee('/magasins', false)->assertDontSee('/roles', false);
     }
+
+    public function test_la_liste_se_filtre_instantanement_par_type_puis_se_reinitialise_au_changement_de_magasin(): void
+    {
+        $matin = ShiftType::factory()->create(['nom' => 'Matin A']);
+        $matin->magasins()->attach($this->a->id);
+        $autre = User::factory()->create(['nom' => 'Employé A2']);
+        $autre->stores()->attach($this->a->id);
+        Shift::factory()->create(['store_id' => $this->a->id, 'user_id' => $this->employe->id, 'shift_type_id' => $matin->id, 'date_locale' => '2027-06-14']);
+        Shift::factory()->create(['store_id' => $this->a->id, 'user_id' => $autre->id, 'shift_type_id' => $this->nuit->id, 'date_locale' => '2027-06-15', 'debut_utc' => '2027-06-15 07:00:00', 'fin_utc' => '2027-06-15 15:00:00']);
+
+        $liste = Livewire::test(Index::class)->set('magasin', (string) $this->a->id)->set('semaine', '2027-06-14');
+        $this->assertCount(2, $liste->viewData('shifts'));
+
+        $liste->set('type', (string) $matin->id);
+        $this->assertSame([$this->employe->id], $liste->viewData('shifts')->pluck('user_id')->all());
+
+        $liste->set('magasin', (string) $this->b->id)->assertSet('type', '')->assertSet('employe', '');
+    }
+
+    public function test_la_liste_propose_les_onglets_du_planning(): void
+    {
+        Livewire::test(Index::class)->assertSee(route('planning.index'), false)->assertSee(route('planning.month'), false);
+    }
 }

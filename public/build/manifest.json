@@ -1,0 +1,26 @@
+{
+  "resources/css/app.css": {
+    "file": "assets/app-B4lYgJd7.css",
+    "name": "app",
+    "names": [
+      "app.css"
+    ],
+    "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-DheUrMUK.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "resources/js/planning/main.js"
+    ]
+  },
+  "resources/js/planning/main.js": {
+    "file": "assets/main-CTI_ZCfn.js",
+    "name": "main",
+    "src": "resources/js/planning/main.js",
+    "isDynamicEntry": true
+  }
+}

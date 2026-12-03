@@ -24,6 +24,7 @@
         @auth
             {{-- Entrées filtrées par permission détenue dans au moins un périmètre ; chaque écran revérifie par magasin. --}}
             <nav class="site-nav" aria-label="{{ __('ui.menu') }}">
+                @permission('shifts.view')<a href="{{ route('planning.index') }}">{{ __('planning.title') }}</a>@endpermission
                 @permission('shifts.view')<a href="{{ route('shifts.index') }}">{{ __('shifts.title') }}</a>@endpermission
                 <a href="{{ route('availabilities.edit') }}">{{ __('availabilities.title') }}</a>
                 @permission('stores.view')<a href="{{ route('stores.index') }}">{{ __('stores.title') }}</a>@endpermission
@@ -37,7 +38,7 @@
             </nav>
         @endauth
 
-        <main id="contenu" class="site-main">
+        <main id="contenu" class="site-main{{ ($large ?? false) ? ' site-main--large' : '' }}">
             {{ $slot }}
         </main>
 

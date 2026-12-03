@@ -54,3 +54,31 @@ new MutationObserver(() => appliquerCouleurs(document)).observe(document.documen
     childList: true,
     subtree: true,
 });
+
+// Filtres instantanés (sans bouton « Filtrer ») : un formulaire marqué data-auto-submit se soumet à chaque changement.
+document.addEventListener('change', (evenement) => {
+    const formulaire = evenement.target instanceof Element ? evenement.target.closest('form[data-auto-submit]') : null;
+
+    if (formulaire instanceof HTMLFormElement) {
+        formulaire.requestSubmit();
+    }
+});
+
+// Impression : un bouton [data-print] ouvre la boîte d'impression ; la page d'impression du planning la déclenche
+// d'elle-même au chargement quand elle porte data-autoprint (jamais d'onclick : la CSP l'interdit).
+document.addEventListener('click', (evenement) => {
+    if (evenement.target instanceof Element && evenement.target.closest('[data-print]')) {
+        window.print();
+    }
+});
+
+if (document.body.dataset.autoprint !== undefined) {
+    window.addEventListener('load', () => window.print());
+}
+
+// Grille de planning (îlot Vue) : le code n'est chargé que sur la page qui la porte.
+const racinePlanning = document.querySelector('[data-planning]');
+
+if (racinePlanning instanceof HTMLElement) {
+    import('./planning/main.js').then((module) => module.monter(racinePlanning));
+}

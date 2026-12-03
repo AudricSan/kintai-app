@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\PlanningApiController;
+use App\Http\Controllers\PlanningController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
@@ -43,6 +45,18 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/shifts', ShiftsIndex::class)->middleware('permission:shifts.view')->name('shifts.index');
     Route::livewire('/shifts/creer', ShiftsForm::class)->middleware('permission:shifts.create')->name('shifts.create');
     Route::livewire('/shifts/{shift}', ShiftsForm::class)->middleware('permission:shifts.update')->name('shifts.edit');
+
+    Route::get('/planning', [PlanningController::class, 'index'])->middleware('permission:shifts.view')->name('planning.index');
+    Route::get('/planning/mois', [PlanningController::class, 'mois'])->middleware('permission:shifts.view')->name('planning.month');
+    Route::get('/planning/impression', [PlanningController::class, 'impression'])->middleware('permission:shifts.view')->name('planning.print');
+
+    // API interne de la grille de planning : session + CSRF, JSON. Le writer réautorise par magasin.
+    Route::prefix('planning/api')->name('planning.api.')->group(function (): void {
+        Route::get('/donnees', [PlanningApiController::class, 'donnees'])->middleware('permission:shifts.view')->name('donnees');
+        Route::post('/shifts', [PlanningApiController::class, 'creer'])->middleware('permission:shifts.create')->name('shifts.creer');
+        Route::patch('/shifts/{id}', [PlanningApiController::class, 'modifier'])->middleware('permission:shifts.update')->whereNumber('id')->name('shifts.modifier');
+        Route::delete('/shifts/{id}', [PlanningApiController::class, 'supprimer'])->middleware('permission:shifts.delete')->whereNumber('id')->name('shifts.supprimer');
+    });
 
     // Chacun ne modifie que ses propres disponibilités : pas de permission, l'utilisateur est celui de la session.
     Route::livewire('/disponibilites', AvailabilitiesEdit::class)->name('availabilities.edit');

@@ -9,3 +9,6 @@
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore
+
+# Assets compilés et versionnés (auto-hébergé sans Node) : pas de diff, générés par `npm run build`.
+/public/build/** -diff linguist-generated
