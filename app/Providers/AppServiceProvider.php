@@ -23,7 +23,9 @@ use App\Models\ApiToken;
 use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
+use App\Notifications\NotificateurBundles;
 use App\Services\Shifts\DatabaseUserHasUpcomingShifts;
+use App\Services\Shifts\EcritureShiftsNoyau;
 use App\Services\UserHasUpcomingShifts;
 use App\Webhooks\EmettreDemandeDecidee;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -39,6 +41,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Kintai\Contract\Administration\ActionsAdminBundles;
+use Kintai\Contract\Notifications\Notificateur as NotificateurContrat;
+use Kintai\Contract\Shifts\EcritureShifts;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -56,6 +60,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Point d'extension de l'écran des bundles : un gestionnaire optionnel y ajoute ses boutons (marché, installation).
         $this->app->singleton(ActionsAdminBundles::class, RegistreActionsBundles::class);
+
+        // Services du contrat des bundles (révision 4) : un bundle les résout par le conteneur, sans importer le noyau.
+        $this->app->bind(NotificateurContrat::class, NotificateurBundles::class);
+        $this->app->bind(EcritureShifts::class, EcritureShiftsNoyau::class);
 
         // Mises à jour : exécuteur de commandes, maintenance, sauvegarde selon le pilote, vérification de signature.
         // Le code n'est remplacé que par la commande planifiée (jamais dans une requête web).

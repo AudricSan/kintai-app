@@ -6,7 +6,6 @@ namespace Tests\Feature\Contract;
 
 use App\Plugins\BundleLoader;
 use App\Plugins\Etat;
-use Kintai\Contract\ContractVersion;
 use Tests\Concerns\ChargeBundles;
 use Tests\TestCase;
 
@@ -14,12 +13,6 @@ use Tests\TestCase;
 final class Revision3Test extends TestCase
 {
     use ChargeBundles;
-
-    public function test_la_revision_courante_est_la_3(): void
-    {
-        $this->assertSame(3, ContractVersion::REVISION);
-        $this->assertSame(1, ContractVersion::COURANTE);
-    }
 
     public function test_un_bundle_sans_declaration_r3_nest_pas_affecte(): void
     {
@@ -37,18 +30,6 @@ final class Revision3Test extends TestCase
         foreach (['pointages', 'ventes', 'taches', 'profil', 'magasin'] as $cle) {
             $this->assertSame([], $charge->declarations[$cle]);
         }
-    }
-
-    public function test_un_bundle_exigeant_la_revision_4_est_refuse(): void
-    {
-        $this->autoriser('futur');
-        $dossier = $this->creerBundle('futur', ['contrat_revision' => 4]);
-
-        $resultat = $this->app->make(BundleLoader::class)->chargerUn($dossier);
-
-        $this->assertSame(Etat::Invalide, $resultat->etat);
-        $this->assertStringContainsString('Révision 4', (string) $resultat->raison);
-        $this->assertStringContainsString('maximum : 3', (string) $resultat->raison);
     }
 
     public function test_une_declaration_r3_sans_contrat_revision_3_met_le_bundle_en_erreur(): void

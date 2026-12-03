@@ -8,6 +8,7 @@ use Kintai\Contract\Absences\FournisseurAbsences;
 use Kintai\Contract\Cron\TacheCron;
 use Kintai\Contract\Demandes\TypeDeDemande;
 use Kintai\Contract\Magasins\FonctionMagasin;
+use Kintai\Contract\Notifications\TypeDeNotification;
 use Kintai\Contract\Pointage\FournisseurPointages;
 use Kintai\Contract\Profil\SectionProfil;
 use Kintai\Contract\Ventes\FournisseurVentes;
@@ -182,6 +183,17 @@ abstract class Bundle
      * @return list<FonctionMagasin>
      */
     public function fonctionsMagasin(): array
+    {
+        return [];
+    }
+
+    /**
+     * Types de notification (révision 4) : réglables par l'utilisateur dans ses préférences (canaux in-app et e-mail),
+     * utilisables avec `Notifications\Notificateur`. Seuls ceux des bundles actifs sur l'organisation existent.
+     *
+     * @return list<TypeDeNotification>
+     */
+    public function typesNotification(): array
     {
         return [];
     }

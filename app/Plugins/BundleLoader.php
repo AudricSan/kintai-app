@@ -18,11 +18,14 @@ use Kintai\Contract\Absences\FournisseurAbsences;
 use Kintai\Contract\Bundle;
 use Kintai\Contract\Cron\TacheCron;
 use Kintai\Contract\Demandes\Champ;
+use Kintai\Contract\Demandes\DestinatairesSupplementaires;
+use Kintai\Contract\Demandes\RefusDelegue;
 use Kintai\Contract\Demandes\TypeDeDemande;
 use Kintai\Contract\Magasins\FonctionMagasin;
 use Kintai\Contract\Manifest;
 use Kintai\Contract\ManifestInvalide;
 use Kintai\Contract\Navigation;
+use Kintai\Contract\Notifications\TypeDeNotification;
 use Kintai\Contract\Pointage\FournisseurPointages;
 use Kintai\Contract\Profil\SectionProfil;
 use Kintai\Contract\Ventes\FournisseurVentes;
@@ -153,7 +156,7 @@ final class BundleLoader
     /**
      * Lit et valide toutes les déclarations du bundle AVANT d'en enregistrer une : pas de demi-bundle.
      *
-     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, routesApi: ?string, webhooks: list<string>, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>, pointages: list<FournisseurPointages>, ventes: list<FournisseurVentes>, taches: list<TacheCron>, profil: list<SectionProfil>, magasin: list<FonctionMagasin>}
+     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, routesApi: ?string, webhooks: list<string>, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>, pointages: list<FournisseurPointages>, ventes: list<FournisseurVentes>, taches: list<TacheCron>, profil: list<SectionProfil>, magasin: list<FonctionMagasin>, notifications: list<TypeDeNotification>}
      */
     private function collecter(Manifest $manifest, Bundle $bundle, string $racine): array
     {
@@ -240,8 +243,16 @@ final class BundleLoader
             throw new RuntimeException('Pointages, ventes, tâches cron, sections de profil et fonctions de magasin exigent « contrat_revision »: 3 dans bundle.json.');
         }
 
+        $notifications = $this->collecterNotifications($bundle, $manifest->slug);
+        $usageRevision4 = $notifications !== [] || array_filter($demandes, fn (TypeDeDemande $type): bool => $type instanceof DestinatairesSupplementaires || $type instanceof RefusDelegue) !== [];
+
+        if ($usageRevision4 && $manifest->contratRevision < 4) {
+            throw new RuntimeException('Types de notification, destinataires supplémentaires et refus délégué exigent « contrat_revision »: 4 dans bundle.json.');
+        }
+
         return [
             ...$revision3,
+            'notifications' => $notifications,
             'migrations' => $migrations,
             'routesApi' => $routesApi,
             'webhooks' => $webhooks,
@@ -316,6 +327,29 @@ final class BundleLoader
         }
 
         return ['pointages' => $pointages, 'ventes' => $ventes, 'taches' => $taches, 'profil' => $profil, 'magasin' => $magasin];
+    }
+
+    /**
+     * Types de notification (révision 4) : clé locale valide et unique, libellé non vide ; l'identifiant global
+     * `<slug>:<cle>` tient dans la colonne des préférences (60 caractères).
+     *
+     * @return list<TypeDeNotification>
+     */
+    private function collecterNotifications(Bundle $bundle, string $slug): array
+    {
+        $types = [];
+        $cles = [];
+
+        foreach ($this->elements($bundle->typesNotification()) as $type) {
+            if (! $type instanceof TypeDeNotification || preg_match('/^[a-z][a-z0-9_]*$/', $type->cle()) !== 1 || isset($cles[$type->cle()]) || trim($type->libelle()) === '' || strlen($slug.':'.$type->cle()) > 60) {
+                throw new RuntimeException('Type de notification invalide, en double ou trop long.');
+            }
+
+            $cles[$type->cle()] = true;
+            $types[] = $type;
+        }
+
+        return $types;
     }
 
     /**
@@ -403,7 +437,7 @@ final class BundleLoader
      * Enregistre ce que le bundle déclare. Global : l'état par organisation est vérifié à chaque usage
      * (middleware `bundle:`, BundleActivations), pas ici.
      *
-     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, routesApi: ?string, webhooks: list<string>, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>, pointages: list<FournisseurPointages>, ventes: list<FournisseurVentes>, taches: list<TacheCron>, profil: list<SectionProfil>, magasin: list<FonctionMagasin>}  $declarations
+     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, routesApi: ?string, webhooks: list<string>, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>, pointages: list<FournisseurPointages>, ventes: list<FournisseurVentes>, taches: list<TacheCron>, profil: list<SectionProfil>, magasin: list<FonctionMagasin>, notifications: list<TypeDeNotification>}  $declarations
      */
     private function enregistrer(Manifest $manifest, array $declarations): void
     {

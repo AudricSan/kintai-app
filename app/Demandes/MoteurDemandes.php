@@ -20,8 +20,10 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Kintai\Contract\Demandes\Champ;
 use Kintai\Contract\Demandes\DonneesInvalides;
+use Kintai\Contract\Demandes\RefusDelegue;
 use Kintai\Contract\Demandes\Statut;
 use Kintai\Contract\Demandes\TypeDeDemande;
+use Kintai\Contract\Evenements\DemandeModifiee;
 use Throwable;
 
 /**
@@ -178,9 +180,21 @@ final class MoteurDemandes
         $proprietaire = $demande->user_id === $acteur->id;
         $approbateur = $demande->statut !== Statut::Brouillon && $this->peutApprouver($acteur, $type, $demande);
 
-        abort_unless($proprietaire || $approbateur, 404);
+        abort_unless($proprietaire || $approbateur || $this->estDelegue($acteur, $type, $demande), 404);
 
         return $demande;
+    }
+
+    /**
+     * Refus délégué (révision 4) : le type désigne cet acteur (jamais le demandeur) pour une demande déjà soumise. Il voit la
+     * demande et peut la refuser tant qu'elle est en attente, rien d'autre.
+     */
+    private function estDelegue(User $acteur, TypeDeDemande $type, Demande $demande): bool
+    {
+        return $type instanceof RefusDelegue
+            && $demande->user_id !== $acteur->id
+            && $demande->statut !== Statut::Brouillon
+            && $type->peutRefuser($demande->vue(), $acteur->id);
     }
 
     public function peutApprouver(User $acteur, TypeDeDemande $type, Demande $demande): bool
@@ -315,6 +329,8 @@ final class MoteurDemandes
             if ($demande->statut === Statut::Approuvee) {
                 $actions[] = 'annuler';
             }
+        } elseif ($demande->statut === Statut::EnAttente && $this->estDelegue($acteur, $type, $demande)) {
+            $actions[] = 'refuser';
         }
 
         return $actions;
@@ -346,8 +362,11 @@ final class MoteurDemandes
 
     private function decider(User $acteur, int $id, Statut $vers, ?string $commentaire): Demande
     {
-        return $this->changer($acteur, $id, $vers, $commentaire, function (Demande $demande, TypeDeDemande $type) use ($acteur): array {
-            if (! $this->peutApprouver($acteur, $type, $demande)) {
+        return $this->changer($acteur, $id, $vers, $commentaire, function (Demande $demande, TypeDeDemande $type) use ($acteur, $vers): array {
+            // Le refus délégué ne vaut que pour « refusé » : un délégué n'approuve jamais.
+            $delegue = $vers === Statut::Refusee && $this->estDelegue($acteur, $type, $demande);
+
+            if (! $delegue && ! $this->peutApprouver($acteur, $type, $demande)) {
                 throw new AuthorizationException;
             }
 
@@ -541,6 +560,13 @@ final class MoteurDemandes
             Event::dispatch(new DemandeChangee($demande->id, $ancien, $demande->statut, $acteur->id));
         } catch (Throwable $e) {
             Log::warning("Notification de la demande {$demande->id} non envoyée : {$e->getMessage()}");
+        }
+
+        // Événement de contrat pour les bundles (révision 4), à part : un écouteur de bundle en échec ne gêne pas les notifications du noyau.
+        try {
+            Event::dispatch(new DemandeModifiee($demande->id, $demande->type, $ancien, $demande->statut, $acteur->id, $demande->user_id, $demande->store_id));
+        } catch (Throwable $e) {
+            Log::warning("Écouteur de DemandeModifiee en échec (demande {$demande->id}) : {$e->getMessage()}");
         }
     }
 }

@@ -6,7 +6,7 @@ namespace App\Livewire\Notifications;
 
 use App\Livewire\Concerns\AutorisePermissions;
 use App\Notifications\Preferences as ServicePreferences;
-use App\Notifications\TypeNotification;
+use App\Notifications\TypesNotification;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
@@ -35,9 +35,9 @@ class Preferences extends Component
         session()->flash('statut', __('notifications.saved'));
     }
 
-    public function render(): View
+    public function render(TypesNotification $types): View
     {
-        return view('livewire.notifications.preferences', ['types' => TypeNotification::cases()])
+        return view('livewire.notifications.preferences', ['types' => $types->libelles()])
             ->layout('layouts.app', ['titre' => __('notifications.preferences_title')]);
     }
 }

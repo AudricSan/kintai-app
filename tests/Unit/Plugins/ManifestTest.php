@@ -40,7 +40,7 @@ final class ManifestTest extends TestCase
 
     public function test_une_revision_future_ou_mal_formee_est_refusee(): void
     {
-        foreach ([4, -1, '1', 1.5] as $revision) {
+        foreach ([5, -1, '1', 1.5] as $revision) {
             try {
                 Manifest::fromArray($this->valide() + ['contrat_revision' => $revision]);
                 $this->fail('Révision acceptée à tort : '.var_export($revision, true));

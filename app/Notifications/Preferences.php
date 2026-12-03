@@ -7,13 +7,19 @@ namespace App\Notifications;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-/** Préférences de notification d'un utilisateur : par type, canal in-app et canal e-mail (activés par défaut). */
+/**
+ * Préférences de notification d'un utilisateur : par type (noyau ou bundle actif, voir {@see TypesNotification}),
+ * canal in-app et canal e-mail (activés par défaut).
+ */
 final class Preferences
 {
+    public function __construct(private readonly TypesNotification $types) {}
+
     /** @return array{in_app: bool, email: bool} */
-    public function pour(User $utilisateur, TypeNotification $type): array
+    public function pour(User $utilisateur, TypeNotification|string $type): array
     {
-        $ligne = DB::table('notification_preferences')->where('user_id', $utilisateur->id)->where('cle', $type->value)->first();
+        $cle = $type instanceof TypeNotification ? $type->value : $type;
+        $ligne = DB::table('notification_preferences')->where('user_id', $utilisateur->id)->where('cle', $cle)->first();
 
         return $ligne === null ? ['in_app' => true, 'email' => true] : ['in_app' => (bool) $ligne->in_app, 'email' => (bool) $ligne->email];
     }
@@ -27,25 +33,25 @@ final class Preferences
     {
         $prefs = [];
 
-        foreach (TypeNotification::cases() as $type) {
-            $prefs[$type->value] = $this->pour($utilisateur, $type);
+        foreach (array_keys($this->types->libelles()) as $cle) {
+            $prefs[$cle] = $this->pour($utilisateur, $cle);
         }
 
         return $prefs;
     }
 
     /**
-     * Enregistre les préférences de l'utilisateur ; les types inconnus sont ignorés.
+     * Enregistre les préférences de l'utilisateur ; les types inconnus (ou d'un bundle inactif) sont ignorés.
      *
      * @param  array<string, array{in_app?: mixed, email?: mixed}>  $prefs
      */
     public function enregistrer(User $utilisateur, array $prefs): void
     {
-        foreach (TypeNotification::cases() as $type) {
-            $choix = $prefs[$type->value] ?? [];
+        foreach (array_keys($this->types->libelles()) as $cle) {
+            $choix = $prefs[$cle] ?? [];
 
             DB::table('notification_preferences')->updateOrInsert(
-                ['user_id' => $utilisateur->id, 'cle' => $type->value],
+                ['user_id' => $utilisateur->id, 'cle' => $cle],
                 ['in_app' => (bool) ($choix['in_app'] ?? false), 'email' => (bool) ($choix['email'] ?? false)],
             );
         }

@@ -26,7 +26,7 @@ final class NotificationKintaiMail extends NotificationKintai implements Require
 
     public function toMail(object $notifiable): MailMessage
     {
-        $sujet = config('app.name').' : '.__('notifications.type.'.$this->type->value);
+        $sujet = config('app.name').' : '.__(app(TypesNotification::class)->libelle($this->type));
         $commentaire = $this->params['commentaire'] ?? '';
 
         // Vues du noyau, sans ressource distante (pas le gabarit Markdown de Laravel, qui charge un logo externe).
