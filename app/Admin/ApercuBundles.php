@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Licence\Licence;
+use App\Licence\Quotas;
 use App\Plugins\BundleActivations;
 use App\Plugins\BundleLoader;
 use App\Plugins\Etat;
@@ -21,6 +22,7 @@ final class ApercuBundles
         private readonly BundleLoader $chargeur,
         private readonly BundleActivations $activations,
         private readonly Licence $licence,
+        private readonly Quotas $quotas,
     ) {}
 
     /**
@@ -29,6 +31,8 @@ final class ApercuBundles
     public function lignes(): array
     {
         $actifs = $this->activations->actifs();
+        $limite = $this->quotas->limiteBundles();
+        $plafondAtteint = $limite !== null && count($actifs) >= $limite;
         $lignes = [];
         $connus = [];
 
@@ -46,8 +50,12 @@ final class ApercuBundles
                 $avertissements[] = __('bundles.warning_third_party');
             }
 
-            if (! $this->licence->accordeLeBundle($slug)) {
+            $accorde = $this->licence->accordeLeBundle($slug);
+
+            if (! $accorde) {
                 $avertissements[] = $actif ? __('bundles.warning_license_active') : __('bundles.warning_license');
+            } elseif (! $actif && $plafondAtteint) {
+                $avertissements[] = __('bundles.warning_quota', ['max' => $limite]);
             }
 
             $lignes[] = [
@@ -59,7 +67,7 @@ final class ApercuBundles
                 'etat' => $bundle->etat->value,
                 'actif' => $actif,
                 'orphelin' => false,
-                'activable' => $bundle->etat === Etat::Charge && ! $actif && $this->licence->accordeLeBundle($slug),
+                'activable' => $bundle->etat === Etat::Charge && ! $actif && $accorde && ! $plafondAtteint,
                 'avertissements' => $avertissements,
             ];
         }

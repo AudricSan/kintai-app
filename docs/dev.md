@@ -472,12 +472,14 @@ ou sans URL, elle est sans objet : aucun écran, aucun appel, aucun plafond (ins
   Un refus explicite du serveur (`valid:false`) retire les droits tout de suite. Serveur injoignable, clé produit refusée (401), réponse
   sans jeton ou jeton invalide : le **dernier jeton valide est gardé** (mode dégradé) ; le délai de grâce est la durée de vie du jeton
   (14 jours côté serveur). Passé ce délai, c'est le palier gratuit. Jamais de blocage des données.
-- Palier gratuit (`kintai.licence.gratuit`, surchargeable par env) : 1 magasin, 10 utilisateurs actifs, aucun bundle. **Valeurs
-  provisoires**, à confirmer par le produit.
+- Palier gratuit (`kintai.licence.gratuit`, surchargeable par env) : 1 magasin, 15 utilisateurs actifs, 5 bundles actifs
+  simultanément **au choix** (quota de nombre, `KINTAI_LICENCE_GRATUIT_BUNDLES_MAX`, pas une liste fixe). Une liste blanche
+  facultative `KINTAI_LICENCE_GRATUIT_BUNDLES` (slugs séparés par des virgules) peut en plus restreindre les slugs ; vide = tous.
 - Plafonds (`Quotas`) : `max_stores`, `max_employees` (utilisateurs actifs), `max_organizations` (lu et affiché, non appliqué : l'auto-hébergé est
-  déjà limité à une organisation), `bundles` (liste de slugs ou `*`). **Au dépassement, seules les créations sont refusées** (lecture
+  déjà limité à une organisation), `max_bundles` (bundles actifs simultanés ; palier gratuit : 5, licence payante : illimité sauf revendication) et `bundles` (liste de slugs ou `*`, licence payante). **Au dépassement, seules les créations sont refusées** (lecture
   seule pour la ressource) : l'existant n'est jamais masqué, désactivé ni supprimé. Un seul point d'application par ressource :
-  événement `creating` de `Store` et `User`, et `BundleActivator::activer` (un bundle déjà actif le reste). Les formulaires affichent le
+  événement `creating` de `Store` et `User`, et `BundleActivator::activer` (un bundle déjà actif le reste : seul un nouveau est refusé
+  au plafond de bundles, jamais désactivé après un retour au gratuit). Les formulaires affichent le
   refus (`QuotaDepasse`).
 - Vérification : `php artisan kintai:licence:verifier`, planifiée chaque jour. Écran `/administration/licence` (rôle global
   `admin.license`, 5 appels externes par minute et par utilisateur).

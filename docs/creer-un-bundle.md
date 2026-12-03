@@ -85,7 +85,7 @@ Les migrations sont exécutées dans la base de **chaque organisation** où le b
 ## Distribution
 
 - Un bundle se dépose dans `storage/bundles/<slug>/` (dossier configurable : `KINTAI_BUNDLES_PATH`) ou s'installe depuis un gestionnaire optionnel, `kintai/bundle-manager`, qui ajoute marché et installation à l'écran des bundles par le point d'extension `Kintai\Contract\Administration\ActionsAdminBundles`. Le noyau n'en dépend pas.
-- La licence peut limiter les bundles autorisés (`bundles` du jeton de licence, ou liste blanche du palier gratuit).
+- La licence peut limiter les bundles autorisés (`bundles` du jeton de licence, ou liste blanche facultative du palier gratuit) ; le palier gratuit plafonne en plus à 5 bundles actifs au choix.
 - Versionnez le bundle par semver et gardez `noyau_min` à jour ; le noyau refuse un bundle incompatible.
 
 ## Tester un bundle

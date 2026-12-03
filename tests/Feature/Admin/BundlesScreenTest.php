@@ -155,6 +155,7 @@ final class BundlesScreenTest extends TenancyTestCase
             'kintai.mode' => 'selfhosted',
             'kintai.licence.url' => 'https://licences.test/api/v1',
             'kintai.licence.cle_publique_b64' => base64_encode($this->clePubliqueLicence()),
+            'kintai.licence.gratuit.bundles' => ['autre'],
         ]);
 
         Livewire::test(Ecran::class)

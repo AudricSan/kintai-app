@@ -87,7 +87,8 @@ class Licence
 
     /**
      * Slugs de bundles accordés ; null = tous (licence sans objet, ou `*`). Un jeton sans revendication
-     * `bundles` accorde tous les bundles ; une valeur illisible n'en accorde aucun.
+     * `bundles` accorde tous les bundles ; une valeur illisible n'en accorde aucun. Palier gratuit : tous, sauf
+     * liste blanche configurée (le nombre est borné par {@see self::limite()} `max_bundles`).
      *
      * @return list<string>|null
      */
@@ -105,7 +106,10 @@ class Licence
             return is_array($limites) && array_key_exists('bundles', $limites) ? $this->slugs($limites['bundles']) : null;
         }
 
-        return $this->slugs(config('kintai.licence.gratuit.bundles', []));
+        // Palier gratuit : liste blanche facultative ; vide = tous les slugs (le quota `max_bundles` borne le nombre).
+        $blanche = $this->slugs(config('kintai.licence.gratuit.bundles', []));
+
+        return $blanche === [] ? null : $blanche;
     }
 
     public function accordeLeBundle(string $slug): bool

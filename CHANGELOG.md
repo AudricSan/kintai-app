@@ -18,6 +18,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ### Modifié
 
+- **Palier gratuit** : 1 magasin, 15 utilisateurs actifs (au lieu de 10) et 5 bundles actifs simultanément au choix (au lieu d'aucun). Au plafond, seule l'activation d'un nouveau bundle est refusée ; un bundle déjà actif le reste. Écran Licence et écran des bundles affichent « x/5 ».
 - Catalogue de permissions : `admin.api`, `admin.webhooks`, `admin.backups` (attribuées au propriétaire par migration).
 - `ContractVersion::REVISION` passe à 2.
 

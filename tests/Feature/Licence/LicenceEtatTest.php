@@ -70,9 +70,18 @@ final class LicenceEtatTest extends TestCase
     {
         $this->assertSame(LicenceEtat::GRATUITE, $this->licence->etat()->etat);
         $this->assertSame(1, $this->licence->limite('max_stores'));
-        $this->assertSame(10, $this->licence->limite('max_employees'));
-        $this->assertSame([], $this->licence->bundlesAccordes());
-        $this->assertFalse($this->licence->accordeLeBundle('timeoff'));
+        $this->assertSame(15, $this->licence->limite('max_employees'));
+        $this->assertSame(5, $this->licence->limite('max_bundles'));
+        $this->assertNull($this->licence->bundlesAccordes());
+        $this->assertTrue($this->licence->accordeLeBundle('timeoff'));
+    }
+
+    public function test_une_liste_blanche_du_palier_gratuit_reste_une_restriction_facultative(): void
+    {
+        config(['kintai.licence.gratuit.bundles' => ['timeoff']]);
+
+        $this->assertSame(['timeoff'], $this->licence->bundlesAccordes());
+        $this->assertFalse($this->licence->accordeLeBundle('autre'));
     }
 
     public function test_une_licence_valide_accorde_ses_limites_et_ses_bundles(): void
