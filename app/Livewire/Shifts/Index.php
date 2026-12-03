@@ -107,6 +107,7 @@ class Index extends Component
             'debut' => $debut,
             'fin' => $fin,
             'peutCreer' => Permissions::allowsAnywhere($acteur, 'shifts.create'),
+            'peutImporter' => Permissions::allowsAnywhere($acteur, 'shifts.import'),
             'peutModifier' => $store !== null && Permissions::allows($acteur, 'shifts.update', $store->id),
             'peutSupprimer' => $store !== null && Permissions::allows($acteur, 'shifts.delete', $store->id),
         ])->layout('layouts.app', ['titre' => __('shifts.title')]);

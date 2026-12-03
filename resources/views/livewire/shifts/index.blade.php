@@ -43,6 +43,10 @@
         @if ($peutCreer)
             <a class="button" href="{{ route('shifts.create') }}">{{ __('shifts.create_button') }}</a>
         @endif
+
+        @if ($peutImporter)
+            <a class="button" href="{{ route('shifts.import.form') }}">{{ __('shifts_import.link') }}</a>
+        @endif
     </div>
 
     @if ($store === null)

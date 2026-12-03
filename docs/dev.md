@@ -211,6 +211,13 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
 - Menu (`layouts/app.blade.php`) : directive `@permission('cle')` (`AppServiceProvider`) = permission détenue dans au
   moins un périmètre, comme le middleware `permission:`. Ne pas utiliser `@can` pour le menu (rôle global exigé sans magasin).
 
+### Import Excel de shifts
+
+- `ShiftImportController` (`/shifts/importer`, permission `shifts.import` revérifiée sur le magasin à chaque requête) : envoi, aperçu, alias, confirmation. Le magasin et le fichier de l'import en cours sont en session, jamais dans un champ du client ; la confirmation relit le fichier stocké (`imports/shifts/` du disque privé de l'organisation, 1 h de vie, purge à chaque envoi) et réévalue la base.
+- `GridShiftParser` lit, `ShiftImportPlanner` compare à la base (rien n'est écrit), `ShiftImporter` écrit ligne par ligne par `ShiftWriter` (l'erreur d'une ligne va au rapport). Jamais de suppression.
+- « Employé supprimé » = désactivé (`actif = false`) : un shift identique d'un tel employé de même nom est réaffecté (`ShiftWriter::update`, droit `shifts.update` requis, sinon la ligne est ignorée). Employé résolu par alias du magasin (`shift_import_aliases`) puis par nom exact parmi les employés actifs du magasin.
+- Type de shift : celui dont les horaires modèles sont identiques à ceux de la ligne, sinon aucun (pause 0).
+
 ### Parcours manuel du jalon 2
 
 Mêmes prérequis que le parcours du jalon 1 (deux organisations `alpha` et `beta`). Dans chacune, via `tinker` dans
@@ -607,7 +614,7 @@ publique). Enregistrement par `resources/js/pwa.js` (balise `<meta name="kintai-
 ### Journal d'activité
 
 - Table tenant `activity_logs` (sans clé étrangère : l'historique survit à la suppression d'un magasin ou d'un utilisateur). Écriture par `App\Activite\Journal::enregistrer(action, acteur, sujet, storeId, meta)` (acteur toujours passé par l'appelant : la garde `api` n'est pas la garde par défaut ; sans effet hors organisation ; ne lève jamais). Noms d'actions : `App\Activite\Actions` (seule source : filtres, API, traductions `activity.action.<nom>`).
-- Points d'écriture : `ShiftWriter` (un seul point : écrans, API, import), `Login`, `Users\Form` (après la transaction), `Stores\Form`/`Index`, `Roles\Form`/`Index`, `RoleAssigner` (seulement un vrai changement). Pour journaliser un réglage ou un import, appeler `Journal` avec `Actions::REGLAGES_MODIFIES` / `Actions::IMPORT_TERMINE` (déclarées, pas encore branchées).
+- Points d'écriture : `ShiftWriter` (un seul point : écrans, API, import), `Login`, `Users\Form` (après la transaction), `Stores\Form`/`Index`, `Roles\Form`/`Index`, `RoleAssigner` (seulement un vrai changement). L'import Excel de shifts inscrit `Actions::IMPORT_TERMINE` à la confirmation (décomptes créés/réaffectés/ignorés, aucun nom). Pour journaliser un réglage, appeler `Journal` avec `Actions::REGLAGES_MODIFIES` (déclarée, pas encore branchée).
 - Règles de contenu : métadonnées scalaires courtes ; clés évoquant un secret ou des notes écartées ; champs modifiés par nom, jamais par valeur ; échec de connexion sans l'identifiant saisi (un mot de passe peut y être tapé) ; IP seulement pour `auth.*`.
 - Lecture : `admin.activity` en rôle **global** (écran `/administration/journal`, `GET /api/v1/activity`). Le middleware `permission:` accepte un rôle limité à un magasin : le contrôleur de l'API et le composant revérifient donc `Permissions::allows` sans magasin. Filtres communs : scope `ActivityLog::filtres` (valeur invalide = aucun filtre).
 - Rétention : `kintai:activite:purger` (planifiée à 03:10, boucle sur chaque organisation comme `kintai:tenants:migrate`), `KINTAI_ACTIVITE_RETENTION_JOURS` (365, 0 = tout garder) ou `--jours=`. Une purge qui supprime des lignes s'inscrit au journal (`activity.purged`). Le planificateur (`schedule:run`) doit tourner.

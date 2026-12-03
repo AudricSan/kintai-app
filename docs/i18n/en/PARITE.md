@@ -48,7 +48,7 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 
 | Feature | State | Remark |
 |---|---|---|
-| Excel import of shifts | Remaining | Preview before import; goes through `ShiftWriter` |
+| Excel import of shifts | Done | Grid format of the old Kintai (one block per day, one column per 30 minutes), period read from the file name; preview before writing, per-store name aliases, partial import with a report, goes through `ShiftWriter`; **never deletes** an existing shift (the old import deleted shifts missing from the file) |
 | Built-in wiki / documentation, legal pages | Remaining (decision deferred) | To be revisited: built-in wiki or links to the public docs |
 | Kitsune/Tanuki mascots | Remaining (decision deferred) | Owner setting |
 | Editable themes | Remaining | Today: fixed light/dark theme with a toggle; an owner-editable palette is still to do |

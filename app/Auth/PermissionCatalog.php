@@ -22,7 +22,7 @@ final class PermissionCatalog
     public const CATEGORIES = [
         'stores' => ['view', 'create', 'update', 'delete'],
         'users' => ['view', 'create', 'update', 'delete'],
-        'shifts' => ['view', 'create', 'update', 'delete'],
+        'shifts' => ['view', 'create', 'update', 'delete', 'import'],
         'shift_types' => ['view', 'manage'],
         'roles' => ['manage'],
         // Administration de l'installation : écran des bundles, licence, mises à jour et jetons d'API (rôle global).
