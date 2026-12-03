@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    name: PHP ${{ matrix.php }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo_sqlite, sqlite3
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Préparer l'environnement
+        run: cp .env.example .env
+
+      - name: Installer les dépendances PHP
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Générer la clé d'application
+        run: php artisan key:generate
+
+      - name: Tests, Larastan et Pint
+        run: composer test
+
+      - name: Build des assets
+        run: npm ci && npm run build

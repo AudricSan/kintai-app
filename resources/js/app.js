@@ -1,1 +1,36 @@
-//
+// Bascule de thème : l'attribut data-theme de <html> prime sur prefers-color-scheme.
+// Le choix est mémorisé dans le navigateur (aucune donnée envoyée au serveur).
+const CLE = 'kintai-theme';
+const racine = document.documentElement;
+
+try {
+    const memorise = localStorage.getItem(CLE);
+    if (memorise === 'light' || memorise === 'dark') {
+        racine.dataset.theme = memorise;
+    }
+} catch {
+    // Stockage indisponible (navigation privée stricte) : on reste sur le thème du système.
+}
+
+function themeEffectif() {
+    if (racine.dataset.theme === 'light' || racine.dataset.theme === 'dark') {
+        return racine.dataset.theme;
+    }
+
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+document.addEventListener('click', (evenement) => {
+    if (!(evenement.target instanceof Element) || !evenement.target.closest('[data-theme-toggle]')) {
+        return;
+    }
+
+    const suivant = themeEffectif() === 'dark' ? 'light' : 'dark';
+    racine.dataset.theme = suivant;
+
+    try {
+        localStorage.setItem(CLE, suivant);
+    } catch {
+        // Voir plus haut : le thème reste appliqué pour la page courante.
+    }
+});

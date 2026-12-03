@@ -1,0 +1,11 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    # Niveau 6, sans baseline : toute erreur doit être corrigée.
+    level: 6
+    paths:
+        - app
+        - routes
+        - database
+        - tests
