@@ -43,6 +43,7 @@ final class MenuAdministration
                 $this->licence->active() ? $this->entree($utilisateur, 'license', 'admin.license', 'admin.license', global: true) : null,
                 config('kintai.mode') === 'selfhosted' ? $this->entree($utilisateur, 'updates', 'admin.updates', 'admin.updates', global: true) : null,
                 config('kintai.mode') === 'selfhosted' ? $this->entree($utilisateur, 'backups', 'admin.backups', 'admin.backups', global: true) : null,
+                $this->entree($utilisateur, 'activity', 'admin.activity', 'admin.activity', global: true),
             )],
         ];
 

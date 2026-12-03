@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Livewire\Stores;
 
+use App\Activite\Actions;
+use App\Activite\Journal;
 use App\Auth\Permissions;
 use App\Livewire\Concerns\AutorisePermissions;
 use App\Models\Store;
@@ -35,6 +37,7 @@ class Index extends Component
         }
 
         $store->delete();
+        app(Journal::class)->enregistrer(Actions::MAGASIN_SUPPRIME, $this->utilisateur(), $store, $store->id, ['code' => $store->code]);
     }
 
     public function render(): View

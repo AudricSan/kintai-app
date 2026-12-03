@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Salaires;
 
+use App\Activite\Actions;
 use App\Auth\Permissions;
 use App\Http\Middleware\ResolveOrganization;
 use App\Livewire\Shifts\Index;
 use App\Livewire\Users\Form;
+use App\Models\ActivityLog;
 use App\Models\Organization;
 use App\Models\Role;
 use App\Models\RoleAssignment;
@@ -17,6 +19,8 @@ use App\Models\TauxHoraire;
 use App\Models\User;
 use App\Services\Shifts\CoutShift;
 use App\Services\Shifts\ShiftWriter;
+use App\Services\Shifts\TauxHoraires;
+use Illuminate\Auth\Access\AuthorizationException;
 use Livewire\Livewire;
 use Tests\Concerns\GereRoles;
 use Tests\Feature\Tenancy\TenancyTestCase;
@@ -271,6 +275,32 @@ final class CoutShiftTest extends TenancyTestCase
 
         $this->assertSame(1000, app(CoutShift::class)->tauxAu($this->employe->id, $this->a->id, '2099-01-01'));
         $this->assertNull(app(CoutShift::class)->tauxAu($this->employe->id, $this->b->id, '2099-01-01'));
+    }
+
+    public function test_un_changement_de_taux_est_journalise_sans_nom(): void
+    {
+        $compta = $this->compta($this->a);
+
+        app(TauxHoraires::class)->definir($compta, $this->employe, $this->a, 1200, '2027-06-01');
+        // Même taux déjà applicable : aucune écriture, aucune ligne de journal.
+        app(TauxHoraires::class)->definir($compta, $this->employe, $this->a, 1200, '2027-07-01');
+
+        $ligne = ActivityLog::query()->where('action', Actions::TAUX_HORAIRE_DEFINI)->sole();
+        $this->assertSame([$compta->id, $this->a->id, $this->employe->id], [$ligne->user_id, $ligne->store_id, $ligne->sujet_id]);
+        $this->assertSame(['magasin' => $this->a->id, 'effectif_du' => '2027-06-01', 'montant' => 1200], $ligne->meta);
+        $this->assertStringNotContainsString('Employé A', json_encode($ligne->getAttributes(), JSON_UNESCAPED_UNICODE));
+    }
+
+    public function test_sans_salaries_manage_le_taux_n_est_pas_journalise(): void
+    {
+        $lecteur = $this->compta($this->a, ['salaries.view']);
+
+        try {
+            app(TauxHoraires::class)->definir($lecteur, $this->employe, $this->a, 1200, '2027-06-01');
+            $this->fail('Refus attendu.');
+        } catch (AuthorizationException) {
+            $this->assertSame(0, ActivityLog::query()->count());
+        }
     }
 
     public function test_isolation_entre_organisations(): void

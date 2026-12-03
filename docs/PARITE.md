@@ -16,6 +16,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Tableau de bord (widgets) | Noyau : shifts du jour, demandes à traiter, absences ; widgets déclarés par les bundles |
 | i18n fr/en/ja | Fichiers JSON, repli sur le français, `composer check-lang` |
 | API REST v1, jetons | `/api/v1`, jetons par utilisateur et organisation, pagination, webhooks sortants signés (nouveau) |
+| Journal d'activité (audit) | Noyau : table tenant `activity_logs` alimentée par les actions sensibles (connexion et échec, shifts via `ShiftWriter`, utilisateurs, magasins, rôles) ; écran **Administration > Journal d'activité** filtrable et paginé, `GET /api/v1/activity`, permission `admin.activity` (propriétaire), purge nocturne `kintai:activite:purger` (rétention `KINTAI_ACTIVITE_RETENTION_JOURS`, 365 jours par défaut). Hors périmètre, resté à faire : export CSV (ligne Exports), purge manuelle depuis l'écran, journal d'accès HTTP automatique, vue du fichier d'erreurs, recherche libre, valeurs avant/après, rétention réglable à l'écran, journalisation des réglages et de l'import Excel (à brancher avec leurs branches) |
 | PWA | Manifeste, service worker par route, page hors ligne |
 | Installateur web | `public/install.php`, verrouillé ; SQLite ou MySQL |
 | Sauvegarde | `kintai:backup`, rétention, écran, endpoint cron ; restauration **manuelle** documentée |
@@ -24,7 +25,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Moteur de bundles | Contrat versionné (révision 2), activation par organisation, écran d'administration |
 | Profil, avatars, optimisation d'images, stockage de fichiers | Noyau : page Profil (nom, langue, avatar), avatar d'un employé modifiable par qui peut le modifier, service de fichiers par organisation (disque privé, route tenant authentifiée), ré-encodage GD (EXIF supprimé, 256 px + miniature). Hors périmètre : changement de mot de passe connecté, avatar dans la grille du planning, anonymisation (point d'ancrage prêt), thème enregistré côté serveur |
 | Multi-tenant SaaS, super-admin | Une base par organisation ; espace super-admin (organisations, suspension) |
-| Calcul de coût de shift et taux par employé | Noyau : `CoutShift` (source unique : durée nette × taux, entier, arrondi au demi vers le haut, devise `KINTAI_DEVISE`, JPY par défaut) ; taux par employé et par magasin, historisés par date d'effet ; permissions `salaries.view` / `salaries.manage` (propriétaire seulement par défaut) ; coût, sous-totaux et total de semaine dans la liste des shifts ; taux saisi dans le formulaire utilisateur. **Hors périmètre** : majorations nuit/jour férié, taux par type de shift (tranches de `ShiftWageCalculator`), ajustement du taux ou des minutes par shift, coût dans la grille et l'API REST, journal des changements de taux |
+| Calcul de coût de shift et taux par employé | Noyau : `CoutShift` (source unique : durée nette × taux, entier, arrondi au demi vers le haut, devise `KINTAI_DEVISE`, JPY par défaut) ; taux par employé et par magasin, historisés par date d'effet ; permissions `salaries.view` / `salaries.manage` (propriétaire seulement par défaut) ; coût, sous-totaux et total de semaine dans la liste des shifts ; taux saisi dans le formulaire utilisateur. **Hors périmètre** : majorations nuit/jour férié, taux par type de shift (tranches de `ShiftWageCalculator`), ajustement du taux ou des minutes par shift, coût dans la grille et l'API REST. Les changements de taux sont écrits au journal d'activité (`salaries.rate_set`) |
 
 ## Bundles officiels pas encore faits
 
@@ -46,14 +47,13 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 
 | Fonction | État | Remarque |
 |---|---|---|
-| Import Excel de shifts | Reste | Aperçu avant import ; passe par `ShiftWriter` |
+| Import Excel de shifts | Fait | Format grille de l'ancien Kintai (un bloc par jour, une colonne par 30 min), période lue dans le nom du fichier ; aperçu avant écriture, alias de noms par magasin, import partiel avec rapport, passe par `ShiftWriter` ; **ne supprime jamais** de shift existant (l'ancien import supprimait les shifts absents du fichier) |
 | Wiki / documentation intégrés, pages légales | Reste (décision reportée) | À reposer : wiki intégré ou liens vers la doc publique |
 | Mascottes Kitsune/Tanuki | Reste (décision reportée) | Réglage owner |
 | Thèmes éditables | Reste | Aujourd'hui : thème clair/sombre fixe + bascule ; palette modifiable par l'owner à faire |
 | Édition des traductions depuis l'interface | Reste | Les fichiers `lang/*.json` se modifient à la main ; l'ancienne page « Langues » n'existe pas |
 | Réglages d'instance (identité, fuseau, maintenance, e-mail, test d'envoi) | Reste | Regrouper en une page par onglets |
 | Exports PDF/Excel (planning, utilisateurs, activité) | Reste | Impression A4 du planning faite |
-| Journal d'activité (audit) | Reste | Voir aussi l'API (`/activity` de l'ancienne API) |
 | Agendas iCal et Google | Reste | Flux iCal par jeton, synchronisation Google |
 | Notifications push web | Reste | L'API mobile/FCM de l'ancienne version n'est pas reprise |
 | Navigation configurable | Reste | Ordre et visibilité des entrées |
@@ -64,7 +64,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 | Réinitialisation de l'instance | Reste (décision reportée) | Zone dangereuse des réglages |
 | Support : signalement d'un problème vers GitHub | Reste | |
 | Changement d'appareil, « se souvenir de moi » avancé | Partiel | « Se souvenir de moi » est fait |
-| API : activité, notifications, push, iCal, préférences, taux | Reste | L'API v1 couvre magasins, utilisateurs, shifts, types, disponibilités, demandes ; les bundles étendent par `routesApi()` |
+| API : notifications, push, iCal, préférences, taux | Reste | L'API v1 couvre magasins, utilisateurs, shifts, types, disponibilités, demandes ; les bundles étendent par `routesApi()` |
 | API : écriture des disponibilités, des utilisateurs et des magasins | Reste | Lecture seule aujourd'hui (shifts : lecture et écriture) |
 | Gestionnaire de bundles (marché, installation) | Reste | Paquet optionnel `kintai/bundle-manager` (dépôt voisin) ; le noyau n'en dépend pas |
 

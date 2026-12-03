@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Shifts;
 
+use App\Activite\Actions;
+use App\Activite\Journal;
 use App\Auth\Permissions;
 use App\Models\Store;
 use App\Models\TauxHoraire;
@@ -17,7 +19,7 @@ use Illuminate\Database\Eloquent\Collection;
  */
 final class TauxHoraires
 {
-    public function __construct(private readonly CoutShift $cout) {}
+    public function __construct(private readonly CoutShift $cout, private readonly Journal $journal) {}
 
     /**
      * Fixe le taux à partir d'un jour (Y-m-d, local au magasin). Sans effet si ce taux s'applique déjà ce jour-là.
@@ -40,6 +42,13 @@ final class TauxHoraires
             ['user_id' => $employe->id, 'store_id' => $store->id, 'effectif_du' => $jour],
             ['montant' => $montant, 'created_by' => $acteur->id],
         );
+
+        // Magasin, date d'effet et montant seulement : aucun nom (le sujet est l'employé par son identifiant).
+        $this->journal->enregistrer(Actions::TAUX_HORAIRE_DEFINI, $acteur, $employe, $store->id, [
+            'magasin' => $store->id,
+            'effectif_du' => $jour,
+            'montant' => $montant,
+        ]);
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Livewire\Roles;
 
+use App\Activite\Actions;
+use App\Activite\Journal;
 use App\Auth\PermissionCatalog;
 use App\Livewire\Concerns\AutorisePermissions;
 use App\Models\Role;
@@ -62,8 +64,26 @@ class Form extends Component
             'permissions.*' => ['string', Rule::in(PermissionCatalog::all())],
         ]);
 
+        $creation = ! $role->exists;
+        $avant = $creation ? [] : $role->permissions();
+
         $role->fill(['nom' => $donnees['nom'], 'slug' => $donnees['slug']])->save();
+        $champs = array_values(array_diff(array_keys($role->getChanges()), ['updated_at']));
         $role->definirPermissions(array_values($donnees['permissions'] ?? []));
+
+        $ajoutees = array_values(array_diff($role->permissions(), $avant));
+        $retirees = array_values(array_diff($avant, $role->permissions()));
+
+        if ($creation || $champs !== [] || $ajoutees !== [] || $retirees !== []) {
+            // Clés de permission du catalogue (pas des données personnelles) : l'ajout et le retrait suffisent à l'audit.
+            app(Journal::class)->enregistrer(
+                $creation ? Actions::ROLE_CREE : Actions::ROLE_MODIFIE,
+                $this->utilisateur(),
+                $role,
+                null,
+                ['slug' => $role->slug, 'ajoutees' => $ajoutees, 'retirees' => $retirees],
+            );
+        }
 
         $this->redirectRoute('roles.index', navigate: false);
     }
