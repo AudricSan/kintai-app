@@ -7,6 +7,7 @@ namespace Tests\Feature\Tenancy;
 use App\Models\Organization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Tests\Concerns\NecessiteSqlite;
 use Tests\TestCase;
 
 /**
@@ -15,6 +16,7 @@ use Tests\TestCase;
  */
 abstract class TenancyTestCase extends TestCase
 {
+    use NecessiteSqlite;
     use RefreshDatabase;
 
     protected string $dossierTenants;

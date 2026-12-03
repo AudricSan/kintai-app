@@ -15,6 +15,8 @@ final class IsolationTest extends TenancyTestCase
     /** Deux organisations ont deux bases distinctes, sans fuite de données. */
     public function test_data_is_isolated_between_tenants(): void
     {
+        $this->exigerSqlite();
+
         $a = $this->organisation('alpha', 'alpha.example.test');
         $b = $this->organisation('beta', 'beta.example.test');
 

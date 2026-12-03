@@ -53,3 +53,56 @@ jobs:
 
       - name: Build des assets
         run: npm run build
+
+  # Les tests ci-dessus tournent sur SQLite. Cette tâche rejoue ce qui touche à la base (sauvegarde,
+  # mises à jour, tenancy, installateur) contre un vrai serveur MariaDB, avec mysqldump.
+  mariadb:
+    runs-on: ubuntu-latest
+    name: MariaDB (sauvegarde, mises à jour, tenancy, installateur)
+    env:
+      COMPOSER_PROCESS_TIMEOUT: 0
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: kintai_central
+      DB_USERNAME: root
+      DB_PASSWORD: kintai
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: kintai
+          MARIADB_DATABASE: kintai_central
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, sodium, zip
+          coverage: none
+
+      - name: Installer le client MariaDB (mysqldump)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-client
+          command -v mysqldump
+
+      - name: Préparer l'environnement
+        run: cp .env.example .env
+
+      - name: Installer les dépendances PHP
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Générer la clé d'application
+        run: php artisan key:generate
+
+      - name: Tests liés à la base, contre MariaDB
+        run: php artisan test --filter='Sauvegardes|Maj|Tenancy|Install'

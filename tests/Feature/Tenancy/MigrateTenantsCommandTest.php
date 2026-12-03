@@ -11,6 +11,8 @@ final class MigrateTenantsCommandTest extends TenancyTestCase
     /** Un tenant en échec n'empêche pas les autres d'être migrés (revue ciblée n°2). */
     public function test_migration_failure_on_one_tenant_does_not_block_others(): void
     {
+        $this->exigerSqlite();
+
         // Tri par slug : « alpha » (cassé) est traité avant « beta ».
         $a = $this->organisation('alpha', 'alpha.example.test');
         $b = $this->organisation('beta', 'beta.example.test');
