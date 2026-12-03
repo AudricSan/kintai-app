@@ -1,0 +1,95 @@
+🌐 原文：フランス語版が正です（docs/creer-un-bundle.md）。
+
+# バンドルを作成する
+
+バンドルは、コアに手を加えずに Kintai へ機能を追加する PHP のフォルダーです。ページ、メニュー、権限、ダッシュボードのウィジェット、申請タイプ、欠勤、テーブル、API ルート、Webhook イベントを追加できます。コントラクトは**ただ1つ**で、バージョン管理されており（`Kintai\Contract`）、コアがバンドルに対して保証するのはこれがすべてです。
+
+完全な注釈付きの例が `bundles-exemple/exemple/` にあります（組織ごとのノート帳）。
+
+## 構成
+
+```
+mon-bundle/
+  bundle.json
+  routes.php                  pages web (optionnel)
+  routes-api.php              routes d'API REST (optionnel, révision 2)
+  src/MonBundle.php           classe qui étend Kintai\Contract\Bundle
+  resources/views/            vues (espace de noms = slug)
+  lang/{fr,en,ja}.json        traductions
+  database/migrations/        migrations par organisation
+```
+
+## bundle.json
+
+```json
+{
+    "slug": "mon-bundle",
+    "nom": "Mon bundle",
+    "version": "1.0.0",
+    "noyau_min": "0.4.0",
+    "auteur": "Moi",
+    "confiance": "tiers",
+    "classe": "Kintai\\Bundles\\MonBundle\\MonBundle",
+    "autoload": { "Kintai\\Bundles\\MonBundle\\": "src/" },
+    "contrat": 1,
+    "contrat_revision": 2
+}
+```
+
+- `slug`：小文字、数字、ハイフン、2〜40文字。バンドルが宣言するすべてのもの（ルート、権限、テーブル、イベント）の接頭辞になります。
+- `contrat_revision`：コントラクトの追加機能を使う場合は必ず宣言します（申請タイプと欠勤は1、API ルートと Webhook は2）。コアは、自分が知らないリビジョンを要求するバンドルを拒否します。リビジョンを宣言しないバンドルは、追加機能の影響を受けません。
+- `confiance` は**参考情報**です。実際のレベル（公式、検証済み、サードパーティ）はサーバーの設定（`KINTAI_PLUGINS_OFFICIELS`、`KINTAI_PLUGINS_VALIDES`）で決まり、バンドル側では決められません。SaaS では公式または検証済みのバンドルだけが読み込まれます。セルフホストでは、置かれているバンドルがすべて読み込まれ、その責任は管理者にあります。
+
+## バンドルのクラス
+
+すべてのメソッドは任意です。提供するものだけを宣言してください。宣言は起動時に一度だけ読み込まれるため、その中で副作用を起こしてはいけません。宣言した内容が組織に対して効力を持つのは、その組織でバンドルが**有効化**されたときだけです（管理 > バンドル の画面）。
+
+| メソッド | 役割 |
+|---|---|
+| `routes()` | Web ページ。プレフィックスは `/extensions/<slug>`、名前は `bundle.<slug>.*`、ミドルウェアは `web`、`auth`、`bundle` |
+| `routesApi()` | REST API ルート。プレフィックスは `/api/v1/extensions/<slug>`、名前は `api.v1.bundle.<slug>.*`。Bearer トークン、リクエスト上限、読み取り専用トークンによる書き込みの拒否、バンドルが無効な場合は 404（リビジョン2） |
+| `vues()`、`langues()` | ビューと翻訳のフォルダー |
+| `migrations()` | 組織ごとのマイグレーション（ファイル名はスラッグを接頭辞にし、読み込み時に検証されます） |
+| `permissions()` | カテゴリ => アクション。カテゴリはスラッグ（`-` は `_` になります）と同じか、`<slug>_` で始まります |
+| `navigation()` | メインメニューの項目（翻訳済みラベル、ルート、権限、順序） |
+| `widgets()` | ダッシュボードのウィジェット（ビュー、権限、順序、データ） |
+| `ecouteurs()` | イベントクラス => リスナー（`handle` メソッド）。バンドルが有効な組織でのみ実行されます |
+| `typesDeDemande()` | コアの申請エンジンが扱う申請タイプ（ステータス、承認、通知） |
+| `fournisseursAbsences()` | シフト表、ダッシュボード、シフト作成が参照する欠勤 |
+| `evenementsWebhook()` | バンドルが送出する Webhook イベント名。`<slug>.<evenement>`（リビジョン2） |
+
+### 権限とセキュリティ
+
+- バンドルは RBAC を**決して回避しません**。ルートは `permission:<cle>` で保護し、コンポーネント内では店舗ごとに再確認してください（`Permissions::allows($user, $cle, $storeId)`）。
+- API ルートでは、ユーザーは `$request->user()`（トークンのユーザー）です。その権限はリクエストごとに読み直されます。
+- 申請タイプが参照できるのは、コアまたは自身のバンドルの権限だけです。
+- CSP は `style=""`、`onclick=`、nonce のないスクリプトをすべて禁止します。インラインスクリプトは `<script nonce="{{ csp_nonce() }}">` と書きます。
+- テキストは `__('cle')` を通し、`fr.json`、`en.json`、`ja.json` のファイルを用意します。
+
+### バンドルの Webhook
+
+```php
+public function evenementsWebhook(): array
+{
+    return ['mon-bundle.note_creee'];
+}
+
+// Dans le code du bundle, après l'écriture :
+app(\App\Webhooks\Webhooks::class)->emettre('mon-bundle.note_creee', ['id' => $note->id]);
+```
+
+バンドルが有効である間、このイベントは **管理 > Webhook** の画面に表示されます。送出は非同期で署名付きであり、送出のきっかけとなった書き込みを失敗させることはありません（`docs/api-v1.md` を参照）。
+
+### バンドルのテーブル
+
+マイグレーションは、バンドルを有効化した**各組織の**データベースで実行されます。ファイル名は `AAAA_MM_JJ_HHMMSS_<slug>_....php` とし（スラッグのハイフンは `_` に置き換えます。読み込み時に検証されます）、テーブル名にはスラッグを接頭辞として付けます（`<slug>_notes`）。ロールバックするとデータが失われます。無効化する前にエクスポートを済ませてください。
+
+## 配布
+
+- バンドルは `storage/bundles/<slug>/` に置きます（フォルダーは `KINTAI_BUNDLES_PATH` で変更できます）。または、オプションのマネージャー `kintai/bundle-manager` からインストールします。これは、拡張ポイント `Kintai\Contract\Administration\ActionsAdminBundles` を通じて、バンドル画面にマーケットとインストール機能を追加します。コアはこれに依存しません。
+- ライセンスによって許可するバンドルを制限できます（ライセンストークンの `bundles`、または無料プランの任意のホワイトリスト）。無料プランでは、さらに有効なバンドルが任意の5つまでに制限されます。
+- バンドルは semver でバージョン管理し、`noyau_min` を最新に保ってください。コアは互換性のないバンドルを拒否します。
+
+## バンドルをテストする
+
+コアのテストには、一時的なバンドルの読み込み例があります（`tests/Concerns/ChargeBundles.php`）。フォルダーを作成し、`BundleLoader::chargerUn()` で読み込み、`BundleActivator` で有効化したうえで、実際の保証（トークン、権限、組織ごとの分離）の下でルートを呼び出します。
