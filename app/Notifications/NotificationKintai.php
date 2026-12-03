@@ -16,17 +16,21 @@ class NotificationKintai extends Notification
     // réinitialise ces propriétés depuis la sous-classe, ce que PHP 8.3 refuse pour une propriété readonly
     // héritée (PHP 8.4 l'autorise). Le projet déclare PHP ^8.3.
 
-    /** Clé du type : valeur du noyau ({@see TypeNotification}) ou `<slug>:<cle>` d'un bundle. */
-    public string $type;
+    // Le type reste `TypeNotification|string` : un e-mail déjà en file d'attente, sérialisé avant la révision 4, porte encore
+    // l'énumération. On ne lit jamais la propriété brute : voir {@see self::cle()}.
 
     /** @param  array<string, mixed>  $params */
     public function __construct(
-        TypeNotification|string $type,
+        public TypeNotification|string $type,
         public string $titre,
         public array $params,
         public string $chemin,
-    ) {
-        $this->type = $type instanceof TypeNotification ? $type->value : $type;
+    ) {}
+
+    /** Clé du type : valeur du noyau ({@see TypeNotification}) ou `<slug>:<cle>` d'un bundle. */
+    public function cle(): string
+    {
+        return $this->type instanceof TypeNotification ? $this->type->value : $this->type;
     }
 
     /** @return list<string> */
@@ -38,6 +42,6 @@ class NotificationKintai extends Notification
     /** @return array<string, mixed> */
     public function toDatabase(object $notifiable): array
     {
-        return ['type' => $this->type, 'titre' => $this->titre, 'params' => $this->params, 'chemin' => $this->chemin];
+        return ['type' => $this->cle(), 'titre' => $this->titre, 'params' => $this->params, 'chemin' => $this->chemin];
     }
 }

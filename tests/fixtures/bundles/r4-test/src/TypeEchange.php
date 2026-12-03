@@ -58,6 +58,10 @@ final class TypeEchange implements DestinatairesSupplementaires, RefusDelegue, T
 
     public function peutRefuser(DemandeVue $demande, int $acteurId): bool
     {
+        if (Etat::$delegueLeve) {
+            throw new \RuntimeException('boum');
+        }
+
         return (int) $demande->donnees['collegue'] === $acteurId;
     }
 }

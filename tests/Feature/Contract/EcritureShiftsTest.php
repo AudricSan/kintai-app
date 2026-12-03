@@ -7,6 +7,7 @@ namespace Tests\Feature\Contract;
 use App\Models\ActivityLog;
 use App\Models\Organization;
 use App\Models\Shift;
+use App\Models\ShiftType;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Support\Facades\Event;
@@ -141,6 +142,32 @@ final class EcritureShiftsTest extends TenancyTestCase
         $this->assertSame('18:00', $shift->finLocal()->format('H:i'));
         $this->assertSame('09:00', $shift->debutLocal()->format('H:i'));
         $this->assertSame(1, ActivityLog::query()->where('action', 'shift.updated')->count());
+    }
+
+    private function pause(int $id): int
+    {
+        return Shift::query()->findOrFail($id)->pause_minutes;
+    }
+
+    public function test_changer_de_type_sans_pause_prend_la_pause_du_nouveau_type(): void
+    {
+        $type = ShiftType::factory()->create(['pause_minutes' => 60]);
+        $type->magasins()->attach($this->a->id);
+        $id = $this->service()->creer($this->manager->id, $this->donnees());
+
+        $this->service()->modifier($this->manager->id, $id, ['shift_type_id' => $type->id]);
+        $pause = $this->pause($id);
+        $this->assertSame(60, $pause);
+
+        // Pause fournie : elle prime sur celle du type.
+        $this->service()->modifier($this->manager->id, $id, ['shift_type_id' => null, 'pause_minutes' => 15]);
+        $pause = $this->pause($id);
+        $this->assertSame(15, $pause);
+
+        // Même type, pas de pause fournie : la pause actuelle est gardée.
+        $this->service()->modifier($this->manager->id, $id, ['notes' => 'x']);
+        $pause = $this->pause($id);
+        $this->assertSame(15, $pause);
     }
 
     public function test_modifier_un_shift_de_nuit_garde_ses_horaires(): void

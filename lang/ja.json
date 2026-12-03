@@ -299,6 +299,7 @@
     "notifications.type.demande_decidee": "自分のリクエストの決定",
     "notifications.type.demande_annulee": "リクエストの取消",
     "notifications.type.demande_concernee": "自分に関係するリクエスト",
+    "notifications.type.inconnu": "モジュールからの通知",
     "notifications.msg.to_handle": ":demandeur さんがリクエスト（:type：:resume）を申請しました。",
     "notifications.msg.approved": "あなたのリクエスト（:type：:resume）は :acteur さんが承認しました。",
     "notifications.msg.refused": "あなたのリクエスト（:type：:resume）は :acteur さんが却下しました。",

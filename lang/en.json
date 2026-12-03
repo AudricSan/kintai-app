@@ -299,6 +299,7 @@
     "notifications.type.demande_decidee": "Decision on my request",
     "notifications.type.demande_annulee": "Request cancelled",
     "notifications.type.demande_concernee": "Request that concerns me",
+    "notifications.type.inconnu": "Notification from a module",
     "notifications.msg.to_handle": ":demandeur submitted a request (:type: :resume).",
     "notifications.msg.approved": "Your request (:type: :resume) was approved by :acteur.",
     "notifications.msg.refused": "Your request (:type: :resume) was refused by :acteur.",

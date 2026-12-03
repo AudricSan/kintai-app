@@ -191,10 +191,18 @@ final class MoteurDemandes
      */
     private function estDelegue(User $acteur, TypeDeDemande $type, Demande $demande): bool
     {
-        return $type instanceof RefusDelegue
-            && $demande->user_id !== $acteur->id
-            && $demande->statut !== Statut::Brouillon
-            && $type->peutRefuser($demande->vue(), $acteur->id);
+        if (! $type instanceof RefusDelegue || $demande->user_id === $acteur->id || $demande->statut === Statut::Brouillon) {
+            return false;
+        }
+
+        // Code d'un bundle : s'il lève, ce tiers n'a simplement pas de droit (jamais une erreur 500 pour lui).
+        try {
+            return $type->peutRefuser($demande->vue(), $acteur->id);
+        } catch (Throwable $e) {
+            Log::warning("RefusDelegue::peutRefuser en échec (demande {$demande->id}) : {$e->getMessage()}");
+
+            return false;
+        }
     }
 
     public function peutApprouver(User $acteur, TypeDeDemande $type, Demande $demande): bool

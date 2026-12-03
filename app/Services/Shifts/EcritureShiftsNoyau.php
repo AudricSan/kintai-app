@@ -44,7 +44,15 @@ final class EcritureShiftsNoyau implements EcritureShifts
                 'notes' => $shift->notes,
             ];
 
-            app(ShiftWriter::class)->update($acteur, $shift, [...$actuel, ...array_intersect_key($donnees, $actuel)]);
+            $fusion = [...$actuel, ...array_intersect_key($donnees, $actuel)];
+
+            // Comme le formulaire du noyau : changer de type sans fournir de pause reprend la pause par défaut du nouveau type
+            // (ShiftWriter la lit quand `pause_minutes` est nul).
+            if (array_key_exists('shift_type_id', $donnees) && ! array_key_exists('pause_minutes', $donnees) && $donnees['shift_type_id'] !== $shift->shift_type_id) {
+                $fusion['pause_minutes'] = null;
+            }
+
+            app(ShiftWriter::class)->update($acteur, $shift, $fusion);
         });
     }
 

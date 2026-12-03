@@ -49,9 +49,9 @@ final class TypesNotification
         return $libelles;
     }
 
-    /** Clé de langue du libellé ; une clé inconnue (bundle désactivé depuis) reste telle quelle. */
+    /** Clé de langue du libellé ; une clé inconnue (bundle désactivé ou retiré depuis) donne un libellé générique lisible. */
     public function libelle(string $cle): string
     {
-        return $this->libelles()[$cle] ?? $cle;
+        return $this->libelles()[$cle] ?? 'notifications.type.inconnu';
     }
 }

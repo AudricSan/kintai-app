@@ -12,9 +12,12 @@ final class Etat
 
     public static bool $ecouteurLeve = false;
 
+    public static bool $delegueLeve = false;
+
     public static function reset(): void
     {
         self::$vus = [];
         self::$ecouteurLeve = false;
+        self::$delegueLeve = false;
     }
 }

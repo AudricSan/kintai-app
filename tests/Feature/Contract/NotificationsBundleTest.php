@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Notifications\NotificationKintai;
 use App\Notifications\NotificationKintaiMail;
 use App\Notifications\Preferences;
+use App\Notifications\TypeNotification;
+use App\Notifications\TypesNotification;
 use App\Plugins\BundleActivations;
 use App\Plugins\BundleActivator;
 use Illuminate\Support\Facades\DB;
@@ -133,6 +135,32 @@ final class NotificationsBundleTest extends TenancyTestCase
                 $this->addToAssertionCount(1);
             }
         }
+    }
+
+    public function test_un_ancien_objet_serialise_avec_l_enum_reste_lisible(): void
+    {
+        // Forme d'avant : la propriété contient l'énumération (un e-mail déjà en file d'attente).
+        $ancienne = new NotificationKintaiMail(TypeNotification::DemandeATraiter, 'notifications.msg.to_handle', [], '/demandes/1');
+        $this->assertInstanceOf(TypeNotification::class, $ancienne->type);
+
+        $relue = unserialize(serialize($ancienne));
+
+        $this->assertInstanceOf(NotificationKintaiMail::class, $relue);
+        $this->assertSame('demande_a_traiter', $relue->toDatabase($this->alice)['type']);
+        $this->assertSame('demande_a_traiter', $relue->cle());
+        $this->assertStringContainsString('Demande à traiter', (string) $relue->toMail($this->alice)->subject);
+    }
+
+    public function test_le_libelle_d_un_type_desactive_est_lisible(): void
+    {
+        $types = $this->app->make(TypesNotification::class);
+        $this->assertSame('Avis de test', $types->libelle(self::TYPE));
+
+        DB::table('bundle_activations')->update(['actif' => false]);
+        $this->app->make(BundleActivations::class)->flush();
+
+        $this->assertSame('notifications.type.inconnu', $types->libelle(self::TYPE));
+        $this->assertStringNotContainsString('r4-test', __($types->libelle(self::TYPE)));
     }
 
     public function test_hors_organisation_la_facade_refuse(): void

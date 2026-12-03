@@ -83,7 +83,7 @@ mon-bundle/
   app(Notificateur::class)->envoyer(array $destinataires, string $type, string $titre, array $params, string $chemin): int
   ```
 
-  `$destinataires`：ユーザー ID、`$type`：有効なバンドルが宣言したタイプのグローバル識別子（`monbundle:avis`）、`$titre`：メッセージの言語キー（`xxx_cle` のパラメータは翻訳され、閲覧者の言語で表示）、`$chemin`：`/` で始まる相対 URL（`//` や絶対 URL は不可）。コアは各宛先の設定とチャネルを尊重し、無効なアカウントを除外し、現在の組織内でのみ宛先を検索し（他の組織の ID は無視）、通知した宛先の数を返します。例外：組織外では `LogicException`、未知のタイプ（無効なバンドルやコアのタイプを含む）または無効なパスでは `InvalidArgumentException`。
+  `$destinataires`：ユーザー ID、`$type`：有効なバンドルが宣言したタイプのグローバル識別子（`monbundle:avis`）、`$titre`：メッセージの言語キー（`xxx_cle` のパラメータは翻訳され、閲覧者の言語で表示）、`$chemin`：`/` で始まる相対 URL（`//` や絶対 URL は不可）。コアは各宛先の設定とチャネルを尊重し、無効なアカウントを除外し、現在の組織内でのみ宛先を検索し（他の組織の ID は無視）、通知した宛先の数を返します。例外：組織外では `LogicException`、未知のタイプ（無効なバンドルやコアのタイプを含む）または無効なパスでは `InvalidArgumentException`。コアは、タイプが呼び出し元のバンドルのものであることを要求**しません**。有効なバンドルのタイプであれば受け付けられます（バンドルは信頼されたコードです）。
 - **`Evenements\DemandeModifiee` イベント**（`ecouteurs()` で購読）：申請の作成またはステータス変更時に、**すべて**のタイプで送出されます（`$type` で絞り込み）。フィールド：`demandeId`、`type`（`<slug>.<cle>`）、`ancien`（`?Statut`、作成時は null）、`nouveau`、`acteurId`、`demandeurId`、`magasinId`。トランザクション後に、コア内部のイベントに加えて送出されます。リスナーの失敗はログに記録され、何も取り消しません。
 - **シフトの書き込み**：`Kintai\Contract\Shifts\EcritureShifts`（`app(EcritureShifts::class)`）。コアの唯一の書き込み経路（操作者の店舗権限、検証、重複、ブロックする欠勤、アクティビティログ、Webhook、`ShiftEnregistre` イベント）を通ります：
   - `creer(int $acteurId, array $donnees): int`（シフトの ID）

@@ -218,6 +218,25 @@ final class DemandesRevision4Test extends TenancyTestCase
         $this->moteur()->voir($this->etranger, $demande->id);
     }
 
+    public function test_un_bundle_dont_peut_refuser_leve_une_exception_ne_donne_pas_de_500(): void
+    {
+        $demande = $this->soumise();
+        Etat::$delegueLeve = true;
+
+        // Pour un tiers : simplement pas de droit (404 à la vue, aucune action, refus 403), jamais une exception du bundle.
+        $this->assertSame([], $this->moteur()->actions($this->etranger, $demande->refresh()));
+
+        try {
+            $this->moteur()->voir($this->etranger, $demande->id);
+            $this->fail('Vue accordée.');
+        } catch (HttpException $e) {
+            $this->assertSame(404, $e->getStatusCode());
+        }
+
+        $this->expectException(AuthorizationException::class);
+        $this->moteur()->refuser($this->etranger, $demande->id);
+    }
+
     public function test_le_demandeur_n_est_pas_son_propre_delegue(): void
     {
         $demande = $this->soumise($this->employe->id);
