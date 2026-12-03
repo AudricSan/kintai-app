@@ -196,6 +196,13 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
 - Menu (`layouts/app.blade.php`) : directive `@permission('cle')` (`AppServiceProvider`) = permission détenue dans au
   moins un périmètre, comme le middleware `permission:`. Ne pas utiliser `@can` pour le menu (rôle global exigé sans magasin).
 
+### Import Excel de shifts
+
+- `ShiftImportController` (`/shifts/importer`, permission `shifts.import` revérifiée sur le magasin à chaque requête) : envoi, aperçu, alias, confirmation. Le magasin et le fichier de l'import en cours sont en session, jamais dans un champ du client ; la confirmation relit le fichier stocké (`imports/shifts/` du disque privé de l'organisation, 1 h de vie, purge à chaque envoi) et réévalue la base.
+- `GridShiftParser` lit, `ShiftImportPlanner` compare à la base (rien n'est écrit), `ShiftImporter` écrit ligne par ligne par `ShiftWriter` (l'erreur d'une ligne va au rapport). Jamais de suppression.
+- « Employé supprimé » = désactivé (`actif = false`) : un shift identique d'un tel employé de même nom est réaffecté (`ShiftWriter::update`, droit `shifts.update` requis, sinon la ligne est ignorée). Employé résolu par alias du magasin (`shift_import_aliases`) puis par nom exact parmi les employés actifs du magasin.
+- Type de shift : celui dont les horaires modèles sont identiques à ceux de la ligne, sinon aucun (pause 0).
+
 ### Parcours manuel du jalon 2
 
 Mêmes prérequis que le parcours du jalon 1 (deux organisations `alpha` et `beta`). Dans chacune, via `tinker` dans

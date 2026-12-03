@@ -6,6 +6,7 @@ use App\Http\Controllers\PlanningApiController;
 use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\SauvegardeTelechargementController;
+use App\Http\Controllers\ShiftImportController;
 use App\Http\Controllers\SuperAdmin\ConnexionController as SuperAdminConnexionController;
 use App\Http\Controllers\SuperAdmin\OrganisationsController as SuperAdminOrganisationsController;
 use App\Http\Middleware\ResolveOrganization;
@@ -86,6 +87,16 @@ Route::middleware('auth')->group(function (): void {
 
     Route::livewire('/shifts', ShiftsIndex::class)->middleware('permission:shifts.view')->name('shifts.index');
     Route::livewire('/shifts/creer', ShiftsForm::class)->middleware('permission:shifts.create')->name('shifts.create');
+    // Import Excel : avant `/shifts/{shift}`, sinon « importer » serait lu comme un identifiant. Le magasin est revérifié (shifts.import) à chaque requête.
+    Route::prefix('shifts/importer')->name('shifts.import.')->middleware('permission:shifts.import')->group(function (): void {
+        Route::get('/', [ShiftImportController::class, 'formulaire'])->name('form');
+        Route::post('/', [ShiftImportController::class, 'envoyer'])->name('upload');
+        Route::get('/apercu', [ShiftImportController::class, 'apercu'])->name('preview');
+        Route::post('/alias', [ShiftImportController::class, 'alias'])->name('alias');
+        Route::post('/confirmer', [ShiftImportController::class, 'confirmer'])->name('confirm');
+        Route::post('/annuler', [ShiftImportController::class, 'annuler'])->name('cancel');
+    });
+
     Route::livewire('/shifts/{shift}', ShiftsForm::class)->middleware('permission:shifts.update')->name('shifts.edit');
 
     Route::get('/planning', [PlanningController::class, 'index'])->middleware('permission:shifts.view')->name('planning.index');

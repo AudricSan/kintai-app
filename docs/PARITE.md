@@ -44,7 +44,7 @@ La v1 est volontairement le noyau et le moteur de plugins : la parité se livre 
 
 | Fonction | État | Remarque |
 |---|---|---|
-| Import Excel de shifts | Reste | Aperçu avant import ; passe par `ShiftWriter` |
+| Import Excel de shifts | Fait | Format grille de l'ancien Kintai (un bloc par jour, une colonne par 30 min), période lue dans le nom du fichier ; aperçu avant écriture, alias de noms par magasin, import partiel avec rapport, passe par `ShiftWriter` ; **ne supprime jamais** de shift existant (l'ancien import supprimait les shifts absents du fichier) |
 | Wiki / documentation intégrés, pages légales | Reste (décision reportée) | À reposer : wiki intégré ou liens vers la doc publique |
 | Mascottes Kitsune/Tanuki | Reste (décision reportée) | Réglage owner |
 | Thèmes éditables | Reste | Aujourd'hui : thème clair/sombre fixe + bascule ; palette modifiable par l'owner à faire |
