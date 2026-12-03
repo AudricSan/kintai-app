@@ -8,6 +8,7 @@ use App\Auth\Permissions;
 use App\Exceptions\ActionRefusee;
 use App\Licence\QuotaDepasse;
 use App\Livewire\Concerns\AutorisePermissions;
+use App\Livewire\Concerns\GereAvatar;
 use App\Models\Role;
 use App\Models\RoleAssignment;
 use App\Models\Store;
@@ -31,6 +32,7 @@ use Livewire\Component;
 class Form extends Component
 {
     use AutorisePermissions;
+    use GereAvatar;
 
     /** Identifiant de l'utilisateur édité : toujours rechargé en base à l'enregistrement. */
     #[Locked]
@@ -79,6 +81,17 @@ class Form extends Component
                 $this->roles_magasin[$attribution->store_id] = (string) $attribution->role_id;
             }
         }
+    }
+
+    /** Avatar d'un employé : réservé à qui peut modifier cet employé (même règle que l'enregistrement). */
+    protected function utilisateurAvatar(): User
+    {
+        abort_if($this->userId === null, 404);
+
+        $cible = User::query()->findOrFail($this->userId);
+        abort_unless(app(UserAccess::class)->peutGerer($this->utilisateur(), $cible, 'users.update'), 403);
+
+        return $cible;
     }
 
     public function enregistrer(UserAccess $acces, RoleAssigner $assigner, UserDeactivator $deactivator): void
@@ -273,6 +286,7 @@ class Form extends Component
         $global = Permissions::storeIdsFor($acteur, $cle) === null;
 
         return view('livewire.users.form', [
+            'cible' => $this->userId === null ? null : User::query()->find($this->userId),
             'gerables' => $gerables,
             'rolesParMagasin' => $rolesParMagasin,
             'rolesGlobaux' => $global ? $tousRoles->filter(fn (Role $role): bool => Permissions::allowsAll($acteur, $role->permissions(), null))->values() : collect(),

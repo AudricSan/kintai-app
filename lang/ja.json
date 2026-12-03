@@ -689,5 +689,22 @@
     "settings.test_body": "これはテストメッセージです。メール送信は正常に動作しています。",
     "settings.test_sent": "テストメールを :adresse に送信しました。",
     "settings.test_failed": "送信に失敗しました：:erreur",
-    "settings.test_too_many": "テストが多すぎます。1分後にもう一度お試しください。"
+    "settings.test_too_many": "テストが多すぎます。1分後にもう一度お試しください。",
+    "profile.title": "プロフィール",
+    "profile.avatar": "プロフィール画像",
+    "profile.avatar_choose": "画像を選択",
+    "profile.avatar_upload": "画像をアップロード",
+    "profile.avatar_remove": "画像を削除",
+    "profile.avatar_hint": "JPEG、PNG、WebP。:max MB 以下、:min × :min ピクセル以上。画像は正方形に切り抜かれて最適化され、メタデータ（GPS 位置情報、撮影機器）は削除されます。",
+    "profile.avatar_saved": "プロフィール画像を保存しました。",
+    "profile.avatar_removed": "プロフィール画像を削除しました。",
+    "profile.saved": "プロフィールを保存しました。",
+    "profile.default_language": "組織の既定の言語",
+    "profile.theme_hint": "ライトテーマとダークテーマは、ヘッダーのボタンで切り替えます。選択はこのブラウザーに保存されます。",
+    "profile.error_gd": "このサーバーでは画像処理（PHP の GD 拡張）を利用できません。",
+    "profile.error_size": "画像が空か、:max MB を超えています。",
+    "profile.error_type": "ファイルを受け付けられません。有効な JPEG、PNG、WebP 画像ではありません。",
+    "profile.error_too_small": "画像が小さすぎます（:min × :min ピクセル以上）。",
+    "profile.error_too_large": "画像が大きすぎます（1 辺 :max ピクセル以下）。",
+    "profile.error_storage": "画像を保存できませんでした。"
 }

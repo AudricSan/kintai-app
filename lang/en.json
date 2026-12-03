@@ -689,5 +689,22 @@
     "settings.test_body": "This is a test message: email sending works.",
     "settings.test_sent": "Test email sent to :adresse.",
     "settings.test_failed": "Sending failed: :erreur",
-    "settings.test_too_many": "Too many tests: try again in a minute."
+    "settings.test_too_many": "Too many tests: try again in a minute.",
+    "profile.title": "My profile",
+    "profile.avatar": "Profile picture",
+    "profile.avatar_choose": "Choose an image",
+    "profile.avatar_upload": "Upload image",
+    "profile.avatar_remove": "Remove picture",
+    "profile.avatar_hint": "JPEG, PNG or WebP, at most :max MB, at least :min × :min pixels. The image is cropped to a square and optimised; metadata (GPS position, device) is removed.",
+    "profile.avatar_saved": "Profile picture saved.",
+    "profile.avatar_removed": "Profile picture removed.",
+    "profile.saved": "Profile saved.",
+    "profile.default_language": "Organisation's default language",
+    "profile.theme_hint": "Switch between light and dark theme with the button in the header; it is remembered in this browser.",
+    "profile.error_gd": "Image processing is not available on this server (PHP GD extension).",
+    "profile.error_size": "The image is empty or larger than :max MB.",
+    "profile.error_type": "File rejected: it is not a valid JPEG, PNG or WebP image.",
+    "profile.error_too_small": "The image is too small (at least :min × :min pixels).",
+    "profile.error_too_large": "The image is too large (at most :max pixels per side).",
+    "profile.error_storage": "The image could not be saved."
 }
