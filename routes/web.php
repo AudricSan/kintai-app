@@ -12,6 +12,7 @@ use App\Http\Controllers\SuperAdmin\OrganisationsController as SuperAdminOrganis
 use App\Http\Middleware\ResolveOrganization;
 use App\Livewire\Admin\Bundles as AdminBundles;
 use App\Livewire\Admin\JetonsApi as AdminJetonsApi;
+use App\Livewire\Admin\JournalActivite as AdminJournalActivite;
 use App\Livewire\Admin\Licence as AdminLicence;
 use App\Livewire\Admin\MisesAJour as AdminMisesAJour;
 use App\Livewire\Admin\SauvegardesEcran as AdminSauvegardes;
@@ -130,6 +131,7 @@ Route::middleware('auth')->group(function (): void {
         Route::livewire('/sauvegardes', AdminSauvegardes::class)->middleware('permission:admin.backups')->name('backups');
         Route::get('/sauvegardes/{nom}/telecharger', SauvegardeTelechargementController::class)->middleware('permission:admin.backups')->name('backups.download');
         Route::livewire('/api', AdminJetonsApi::class)->middleware('permission:admin.api')->name('api');
+        Route::livewire('/journal', AdminJournalActivite::class)->middleware('permission:admin.activity')->name('activity');
         Route::livewire('/webhooks', AdminWebhooks::class)->middleware('permission:admin.webhooks')->name('webhooks');
         Route::livewire('/licence', AdminLicence::class)->middleware('permission:admin.license')->name('license');
         Route::livewire('/mises-a-jour', AdminMisesAJour::class)->middleware('permission:admin.updates')->name('updates');

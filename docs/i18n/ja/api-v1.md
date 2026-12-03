@@ -42,6 +42,7 @@ SaaS では、呼び出したドメインの組織が対象になります（`ht
 | `GET /disponibilites` | なし | 自分の分。他の従業員は `?user_id=`（`shifts.view` に従います） |
 | `GET /demandes`、`GET /demandes/{id}` | 種類による | 自分の分。`?a_traiter=1` で自分が判断できるもの |
 | `POST /demandes/{id}/approuver`、`.../refuser` | 種類による | `commentaire` は任意 |
+| `GET /activity` | `admin.activity`（グローバルロール） | アクティビティログ（新しい順）。フィルター `du`、`au`（`Y-m-d`、アプリケーションのタイムゾーン）、`user_id`、`store_id`、`action`（例 `shift.created`）。各行：`id`、`date`、`user_id`、`action`、`sujet`（`type`、`id`）、`store_id`、`meta` |
 
 対象範囲はアプリケーションと同じです。店舗マネージャーは自分の店舗のデータだけを閲覧・書き込みできます。シフトの書き込みは画面と同じサービスを通ります（店舗ごとの認可、重複、欠勤の確認）。レスポンスには `avertissements`（申告された稼働可能時間に関するもので、書き込みを妨げることはありません）が含まれます。時刻は**店舗の現地時刻**です（API で UTC は使いません）。
 
