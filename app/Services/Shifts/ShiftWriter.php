@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Shifts;
 
 use App\Absences\Absences;
+use App\Activite\Actions;
+use App\Activite\Journal;
 use App\Auth\Permissions;
 use App\Models\Shift;
 use App\Models\ShiftType;
@@ -51,7 +53,7 @@ final class ShiftWriter
         $this->autoriser($acteur, 'shifts.create', (int) ($donnees['store_id'] ?? 0));
 
         $shift = $this->enregistrer($acteur, new Shift, $donnees, $forcerDisponibilite);
-        $this->emettre('shift.created', $shift);
+        $this->emettre('shift.created', $shift, Actions::SHIFT_CREE, $acteur);
 
         return $shift;
     }
@@ -74,7 +76,7 @@ final class ShiftWriter
         $this->autoriser($acteur, 'shifts.update', (int) ($donnees['store_id'] ?? $actuel->store_id));
 
         $shift = $this->enregistrer($acteur, $actuel, $donnees, $forcerDisponibilite);
-        $this->emettre('shift.updated', $shift);
+        $this->emettre('shift.updated', $shift, Actions::SHIFT_MODIFIE, $acteur);
 
         return $shift;
     }
@@ -87,12 +89,17 @@ final class ShiftWriter
         $this->autoriser($acteur, 'shifts.delete', $actuel->store_id);
 
         $actuel->delete();
-        $this->emettre('shift.deleted', $actuel);
+        $this->emettre('shift.deleted', $actuel, Actions::SHIFT_SUPPRIME, $acteur);
     }
 
-    /** Webhook sortant (hors transaction, jamais bloquant) : l'horaire est celui du magasin, sans les notes. */
-    private function emettre(string $evenement, Shift $shift): void
+    /**
+     * Après chaque écriture réussie : journal d'activité (un seul point pour les écrans, l'API et l'import), puis webhook
+     * sortant (hors transaction, jamais bloquant) dont l'horaire est celui du magasin, sans les notes.
+     */
+    private function emettre(string $evenement, Shift $shift, string $action, User $acteur): void
     {
+        app(Journal::class)->enregistrer($action, $acteur, $shift, $shift->store_id, ['employe' => $shift->user_id, 'date' => $shift->date_locale]);
+
         $shift->loadMissing(['store', 'employe']);
 
         app(Webhooks::class)->emettre($evenement, (new ShiftPresenter)->toArray($shift));

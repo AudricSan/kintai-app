@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Activite\Actions;
 use App\Apparence\Contraste;
 use App\Apparence\MenuPrincipal;
 use App\Apparence\Palette;
 use App\Http\Middleware\ResolveOrganization;
+use App\Models\ActivityLog;
 use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
@@ -221,6 +223,33 @@ final class ApparenceTest extends TenancyTestCase
 
         $menu->reinitialiser();
         $this->assertSame($defaut, array_column($menu->pour($proprietaire), 'cle'));
+    }
+
+    public function test_palette_et_menu_sont_journalises_sans_nom_ni_donnee_personnelle(): void
+    {
+        $proprietaire = $this->proprietaire();
+        $this->actingAs($proprietaire);
+
+        $this->enregistrer('#1D4ED8', '#7DA2FF')->assertRedirect();
+        $this->post(route('admin.appearance.menu'), [
+            'position' => ['notifications' => 1, 'availabilities' => 2, 'planning' => 3, 'shifts' => 4, 'admin' => 5],
+            'visible' => ['notifications' => 1, 'availabilities' => 1, 'planning' => 1, 'admin' => 1],
+        ])->assertRedirect();
+        $this->post(route('admin.appearance.palette.reset'))->assertRedirect();
+        $this->post(route('admin.appearance.menu.reset'))->assertRedirect();
+
+        $palette = ActivityLog::query()->where('action', Actions::PALETTE_MODIFIEE)->sole();
+        $this->assertSame($proprietaire->id, $palette->user_id);
+        $this->assertSame(['clair' => '#1d4ed8', 'sombre' => '#7da2ff'], $palette->meta);
+
+        $menu = ActivityLog::query()->where('action', Actions::MENU_MODIFIE)->sole();
+        $this->assertSame(['notifications', 'availabilities', 'planning', 'shifts'], array_slice($menu->meta['ordre'], 0, 4));
+        $this->assertContains('shifts', $menu->meta['masquees']);
+        $this->assertNotContains('admin', $menu->meta['masquees']);
+
+        $this->assertSame(1, ActivityLog::query()->where('action', Actions::PALETTE_REINITIALISEE)->count());
+        $this->assertSame(1, ActivityLog::query()->where('action', Actions::MENU_REINITIALISE)->count());
+        $this->assertStringNotContainsString($proprietaire->nom, json_encode(ActivityLog::query()->get()->toArray(), JSON_UNESCAPED_UNICODE));
     }
 
     public function test_les_reglages_sont_isoles_par_organisation(): void

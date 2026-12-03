@@ -3,6 +3,16 @@
 
     @error('enregistrement') <p role="alert">{{ $message }}</p> @enderror
 
+    @if ($cible !== null)
+        <section aria-labelledby="titre-avatar">
+            <h2 id="titre-avatar">{{ __('profile.avatar') }}</h2>
+            @if (session('statut'))
+                <p role="status">{{ session('statut') }}</p>
+            @endif
+            @include('livewire.profil.avatar-editor', ['user' => $cible])
+        </section>
+    @endif
+
     <form wire:submit="enregistrer">
         <div class="field">
             <label for="nom">{{ __('users.name') }}</label>
@@ -48,6 +58,21 @@
                             <option value="{{ $role->id }}">{{ $role->nom }}</option>
                         @endforeach
                     </select>
+                    @if (in_array($store->id, $magasinsTaux, true))
+                        <label for="taux-{{ $store->id }}">{{ __('users.hourly_rate') }}</label>
+                        <input id="taux-{{ $store->id }}" type="number" min="0" step="1" inputmode="numeric" wire:model="taux.{{ $store->id }}">
+                        <label for="taux-date-{{ $store->id }}">{{ __('users.rate_effective_from') }}</label>
+                        <input id="taux-date-{{ $store->id }}" type="date" wire:model="taux_date.{{ $store->id }}">
+                        @error('taux.'.$store->id) <p role="alert">{{ $message }}</p> @enderror
+                        @error('taux_date.'.$store->id) <p role="alert">{{ $message }}</p> @enderror
+                        @if (! empty($historiques[$store->id]) && count($historiques[$store->id]) > 0)
+                            <ul>
+                                @foreach ($historiques[$store->id] as $ligne)
+                                    <li>{{ __('users.rate_history_line', ['date' => $ligne->getRawOriginal('effectif_du'), 'montant' => $ligne->montant]) }}</li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    @endif
                 </div>
             @endforeach
             @error('magasins') <p role="alert">{{ $message }}</p> @enderror

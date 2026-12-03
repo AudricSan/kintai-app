@@ -2,16 +2,19 @@
 
 use App\Http\Controllers\AdministrationController;
 use App\Http\Controllers\ApparenceController;
+use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PlanningApiController;
 use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\SauvegardeTelechargementController;
+use App\Http\Controllers\ShiftImportController;
 use App\Http\Controllers\SuperAdmin\ConnexionController as SuperAdminConnexionController;
 use App\Http\Controllers\SuperAdmin\OrganisationsController as SuperAdminOrganisationsController;
 use App\Http\Middleware\ResolveOrganization;
 use App\Livewire\Admin\Bundles as AdminBundles;
 use App\Livewire\Admin\JetonsApi as AdminJetonsApi;
+use App\Livewire\Admin\JournalActivite as AdminJournalActivite;
 use App\Livewire\Admin\Licence as AdminLicence;
 use App\Livewire\Admin\MisesAJour as AdminMisesAJour;
 use App\Livewire\Admin\SauvegardesEcran as AdminSauvegardes;
@@ -26,6 +29,7 @@ use App\Livewire\Demandes\Index as DemandesIndex;
 use App\Livewire\Demandes\Show as DemandesShow;
 use App\Livewire\Notifications\Index as NotificationsIndex;
 use App\Livewire\Notifications\Preferences as NotificationsPreferences;
+use App\Livewire\Profil\Edit as ProfilEdit;
 use App\Livewire\Roles\Form as RolesForm;
 use App\Livewire\Roles\Index as RolesIndex;
 use App\Livewire\Shifts\Form as ShiftsForm;
@@ -81,12 +85,28 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/utilisateurs/creer', UsersForm::class)->middleware('permission:users.create')->name('users.create');
     Route::livewire('/utilisateurs/{user}', UsersForm::class)->middleware('permission:users.update')->name('users.edit');
 
+    // Avatar : fichier privé de l'organisation, servi après contrôle d'accès (aucun chemin fourni par le client).
+    Route::get('/utilisateurs/{user}/avatar/{taille}', AvatarController::class)->whereNumber('user')->whereIn('taille', ['64', '256'])->name('avatars.show');
+
+    // Profil : chacun ne modifie que le sien (l'utilisateur est celui de la session).
+    Route::livewire('/profil', ProfilEdit::class)->name('profile.edit');
+
     Route::livewire('/types-de-shift', ShiftTypesIndex::class)->middleware('permission:shift_types.view')->name('shift-types.index');
     Route::livewire('/types-de-shift/creer', ShiftTypesForm::class)->middleware('permission:shift_types.manage')->name('shift-types.create');
     Route::livewire('/types-de-shift/{shiftType}', ShiftTypesForm::class)->middleware('permission:shift_types.manage')->name('shift-types.edit');
 
     Route::livewire('/shifts', ShiftsIndex::class)->middleware('permission:shifts.view')->name('shifts.index');
     Route::livewire('/shifts/creer', ShiftsForm::class)->middleware('permission:shifts.create')->name('shifts.create');
+    // Import Excel : avant `/shifts/{shift}`, sinon « importer » serait lu comme un identifiant. Le magasin est revérifié (shifts.import) à chaque requête.
+    Route::prefix('shifts/importer')->name('shifts.import.')->middleware('permission:shifts.import')->group(function (): void {
+        Route::get('/', [ShiftImportController::class, 'formulaire'])->name('form');
+        Route::post('/', [ShiftImportController::class, 'envoyer'])->name('upload');
+        Route::get('/apercu', [ShiftImportController::class, 'apercu'])->name('preview');
+        Route::post('/alias', [ShiftImportController::class, 'alias'])->name('alias');
+        Route::post('/confirmer', [ShiftImportController::class, 'confirmer'])->name('confirm');
+        Route::post('/annuler', [ShiftImportController::class, 'annuler'])->name('cancel');
+    });
+
     Route::livewire('/shifts/{shift}', ShiftsForm::class)->middleware('permission:shifts.update')->name('shifts.edit');
 
     Route::get('/planning', [PlanningController::class, 'index'])->middleware('permission:shifts.view')->name('planning.index');
@@ -130,6 +150,7 @@ Route::middleware('auth')->group(function (): void {
         Route::livewire('/sauvegardes', AdminSauvegardes::class)->middleware('permission:admin.backups')->name('backups');
         Route::get('/sauvegardes/{nom}/telecharger', SauvegardeTelechargementController::class)->middleware('permission:admin.backups')->name('backups.download');
         Route::livewire('/api', AdminJetonsApi::class)->middleware('permission:admin.api')->name('api');
+        Route::livewire('/journal', AdminJournalActivite::class)->middleware('permission:admin.activity')->name('activity');
         Route::livewire('/webhooks', AdminWebhooks::class)->middleware('permission:admin.webhooks')->name('webhooks');
         Route::livewire('/licence', AdminLicence::class)->middleware('permission:admin.license')->name('license');
         Route::livewire('/mises-a-jour', AdminMisesAJour::class)->middleware('permission:admin.updates')->name('updates');

@@ -4,15 +4,22 @@ declare(strict_types=1);
 
 namespace App\Livewire\Users;
 
+use App\Activite\Actions;
+use App\Activite\Journal;
 use App\Auth\Permissions;
 use App\Exceptions\ActionRefusee;
 use App\Licence\QuotaDepasse;
 use App\Livewire\Concerns\AutorisePermissions;
+use App\Livewire\Concerns\GereAvatar;
 use App\Models\Role;
 use App\Models\RoleAssignment;
 use App\Models\Store;
+use App\Models\TauxHoraire;
 use App\Models\User;
 use App\Services\RoleAssigner;
+use App\Services\Shifts\CoutShift;
+use App\Services\Shifts\SemaineMagasin;
+use App\Services\Shifts\TauxHoraires;
 use App\Services\UserAccess;
 use App\Services\UserDeactivator;
 use Illuminate\Contracts\View\View;
@@ -31,6 +38,7 @@ use Livewire\Component;
 class Form extends Component
 {
     use AutorisePermissions;
+    use GereAvatar;
 
     /** Identifiant de l'utilisateur édité : toujours rechargé en base à l'enregistrement. */
     #[Locked]
@@ -53,10 +61,17 @@ class Form extends Component
     /** Rôle sur toute l'organisation ('' = aucun) : réservé aux acteurs qui ont eux-mêmes un périmètre global. */
     public string $role_global = '';
 
+    /** @var array<int|string, string> Magasin => taux horaire saisi ; seulement les magasins où l'acteur a `salaries.manage`. */
+    public array $taux = [];
+
+    /** @var array<int|string, string> Magasin => date d'effet (Y-m-d) du taux saisi. */
+    public array $taux_date = [];
+
     public function mount(UserAccess $acces, ?User $user = null): void
     {
         if ($user === null || ! $user->exists) {
             $this->autoriserQuelquePart('users.create');
+            $this->preparerTaux(null);
 
             return;
         }
@@ -79,9 +94,22 @@ class Form extends Component
                 $this->roles_magasin[$attribution->store_id] = (string) $attribution->role_id;
             }
         }
+
+        $this->preparerTaux($user);
     }
 
-    public function enregistrer(UserAccess $acces, RoleAssigner $assigner, UserDeactivator $deactivator): void
+    /** Avatar d'un employé : réservé à qui peut modifier cet employé (même règle que l'enregistrement). */
+    protected function utilisateurAvatar(): User
+    {
+        abort_if($this->userId === null, 404);
+
+        $cible = User::query()->findOrFail($this->userId);
+        abort_unless(app(UserAccess::class)->peutGerer($this->utilisateur(), $cible, 'users.update'), 403);
+
+        return $cible;
+    }
+
+    public function enregistrer(UserAccess $acces, RoleAssigner $assigner, UserDeactivator $deactivator, TauxHoraires $tauxHoraires): void
     {
         $acteur = $this->utilisateur();
 
@@ -109,6 +137,10 @@ class Form extends Component
             'roles_magasin' => ['array'],
             'roles_magasin.*' => ['nullable', 'string', Rule::exists('roles', 'id')],
             'role_global' => ['nullable', 'string', Rule::exists('roles', 'id')],
+            'taux' => ['array'],
+            'taux.*' => ['nullable', 'integer', 'min:0', 'max:10000000'],
+            'taux_date' => ['array'],
+            'taux_date.*' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
         $choisis = array_values(array_unique(array_map('intval', $donnees['magasins'] ?? [])));
@@ -120,8 +152,11 @@ class Form extends Component
             return;
         }
 
+        $champs = [];
+        $etat = null;
+
         try {
-            DB::transaction(function () use ($cible, $creation, $donnees, $choisis, $gerables, $global, $acteur, $assigner, $deactivator): void {
+            DB::transaction(function () use ($cible, $creation, $donnees, $choisis, $gerables, $global, $acteur, $assigner, $deactivator, $tauxHoraires, &$champs, &$etat): void {
                 $cible->fill([
                     'nom' => $donnees['nom'],
                     'email' => $donnees['email'],
@@ -134,8 +169,12 @@ class Form extends Component
                 }
 
                 $cible->save();
+                // Noms des champs modifiés seulement : jamais les valeurs (adresse e-mail, code employé).
+                $champs = array_values(array_diff(array_keys($cible->getChanges()), ['updated_at']));
 
                 $this->synchroniserMagasinsEtRoles($acteur, $cible, $assigner, $gerables, $choisis, $donnees['roles_magasin'] ?? []);
+
+                $this->enregistrerTaux($acteur, $cible, $tauxHoraires, $gerables, $choisis, $donnees['taux'] ?? [], $donnees['taux_date'] ?? []);
 
                 if ($global) {
                     $this->reconcilier($assigner, $acteur, $cible, null, $donnees['role_global'] ?? '');
@@ -146,8 +185,10 @@ class Form extends Component
 
                     if (! $actif && $cible->actif) {
                         $deactivator->deactivate($cible);
+                        $etat = Actions::UTILISATEUR_DESACTIVE;
                     } elseif ($actif && ! $cible->actif) {
                         $deactivator->reactivate($cible);
+                        $etat = Actions::UTILISATEUR_REACTIVE;
                     }
                 }
             });
@@ -159,12 +200,76 @@ class Form extends Component
             Permissions::flush();
         }
 
+        // Après la transaction : un refus (dernier propriétaire, shifts à venir) rétablit tout et ne journalise rien.
+        $journal = app(Journal::class);
+
+        if ($creation) {
+            $journal->enregistrer(Actions::UTILISATEUR_CREE, $acteur, $cible);
+        } elseif ($champs !== []) {
+            $journal->enregistrer(Actions::UTILISATEUR_MODIFIE, $acteur, $cible, null, ['champs' => $champs]);
+        }
+
+        if ($etat !== null) {
+            $journal->enregistrer($etat, $acteur, $cible);
+        }
+
         if ($creation) {
             // Réponse du broker ignorée : l'utilisateur est créé, le manager peut renvoyer le lien depuis « mot de passe oublié ».
             Password::sendResetLink(['email' => $cible->email]);
         }
 
         $this->redirectRoute('users.index', navigate: false);
+    }
+
+    /**
+     * Magasins où l'acteur fixe les taux : `salaries.manage` (rôle global ou sur le magasin) dans son périmètre
+     * de gestion des utilisateurs. Aucun autre magasin n'est affiché ni écrit, quoi que le client envoie.
+     *
+     * @return list<int>
+     */
+    private function magasinsTaux(): array
+    {
+        $perimetre = Permissions::storeIdsFor($this->utilisateur(), 'salaries.manage');
+        $gerables = array_map('intval', $this->magasinsGerables($this->userId === null ? 'users.create' : 'users.update')->modelKeys());
+
+        return $perimetre === null ? $gerables : array_values(array_intersect($gerables, $perimetre));
+    }
+
+    /** Préremplit le taux en vigueur aujourd'hui de chaque magasin géré (la date d'effet proposée est aujourd'hui). */
+    private function preparerTaux(?User $cible): void
+    {
+        $couts = app(CoutShift::class);
+        $semaines = app(SemaineMagasin::class);
+
+        foreach (Store::query()->whereIn('id', $this->magasinsTaux())->get() as $store) {
+            $aujourdhui = $semaines->aujourdhui($store);
+            $actuel = $cible === null ? null : $couts->tauxAu($cible->id, $store->id, $aujourdhui);
+
+            $this->taux[$store->id] = $actuel === null ? '' : (string) $actuel;
+            $this->taux_date[$store->id] = $aujourdhui;
+        }
+    }
+
+    /**
+     * @param  Collection<int, Store>  $gerables
+     * @param  list<int>  $choisis
+     * @param  array<int|string, string|null>  $montants
+     * @param  array<int|string, string|null>  $dates
+     */
+    private function enregistrerTaux(User $acteur, User $cible, TauxHoraires $tauxHoraires, Collection $gerables, array $choisis, array $montants, array $dates): void
+    {
+        $permis = $this->magasinsTaux();
+
+        foreach ($gerables as $store) {
+            $montant = trim((string) ($montants[$store->id] ?? ''));
+
+            if (! in_array($store->id, $choisis, true) || ! in_array($store->id, $permis, true) || $montant === '') {
+                continue;
+            }
+
+            $jour = trim((string) ($dates[$store->id] ?? ''));
+            $tauxHoraires->definir($acteur, $cible, $store, (int) $montant, $jour !== '' ? $jour : app(SemaineMagasin::class)->aujourdhui($store));
+        }
     }
 
     /**
@@ -243,6 +348,28 @@ class Form extends Component
             ->get();
     }
 
+    /**
+     * Derniers taux par magasin (lecture seule), pour les magasins où l'acteur gère les taux.
+     *
+     * @param  Collection<int, Store>  $gerables
+     * @return array<int, Collection<int, TauxHoraire>>
+     */
+    private function historiques(Collection $gerables): array
+    {
+        if ($this->userId === null) {
+            return [];
+        }
+
+        $cible = User::query()->findOrFail($this->userId);
+        $historiques = [];
+
+        foreach ($gerables->whereIn('id', $this->magasinsTaux()) as $store) {
+            $historiques[$store->id] = app(TauxHoraires::class)->historique($cible, $store);
+        }
+
+        return $historiques;
+    }
+
     /** @return array<string, string> */
     protected function validationAttributes(): array
     {
@@ -254,6 +381,8 @@ class Form extends Component
             'magasins.*' => __('users.stores'),
             'roles_magasin.*' => __('users.roles'),
             'role_global' => __('users.role_global'),
+            'taux.*' => __('users.hourly_rate'),
+            'taux_date.*' => __('users.rate_effective_from'),
         ];
     }
 
@@ -273,10 +402,13 @@ class Form extends Component
         $global = Permissions::storeIdsFor($acteur, $cle) === null;
 
         return view('livewire.users.form', [
+            'cible' => $this->userId === null ? null : User::query()->find($this->userId),
             'gerables' => $gerables,
             'rolesParMagasin' => $rolesParMagasin,
             'rolesGlobaux' => $global ? $tousRoles->filter(fn (Role $role): bool => Permissions::allowsAll($acteur, $role->permissions(), null))->values() : collect(),
             'global' => $global,
+            'magasinsTaux' => $this->magasinsTaux(),
+            'historiques' => $this->historiques($gerables),
         ])->layout('layouts.app', ['titre' => $this->userId === null ? __('users.create_title') : __('users.edit_title')]);
     }
 }

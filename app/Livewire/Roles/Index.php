@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Livewire\Roles;
 
+use App\Activite\Actions;
+use App\Activite\Journal;
 use App\Auth\Permissions;
 use App\Livewire\Concerns\AutorisePermissions;
 use App\Models\Role;
@@ -42,6 +44,7 @@ class Index extends Component
         });
 
         Permissions::flush();
+        app(Journal::class)->enregistrer(Actions::ROLE_SUPPRIME, $this->utilisateur(), $role, null, ['slug' => $role->slug]);
     }
 
     public function render(): View

@@ -11,6 +11,7 @@
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^4.4",
         "paragonie/sodium_compat": "^2.6",
+        "phpoffice/phpspreadsheet": "^5.12",
         "stancl/tenancy": "^3.10"
     },
     "require-dev": {

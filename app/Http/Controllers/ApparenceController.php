@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Activite\Actions;
+use App\Activite\Journal;
 use App\Apparence\MenuPrincipal;
 use App\Apparence\Palette;
 use App\Auth\Permissions;
@@ -19,7 +21,7 @@ use Illuminate\Http\Request;
  */
 final class ApparenceController extends Controller
 {
-    public function __construct(private readonly Palette $palette, private readonly MenuPrincipal $menu) {}
+    public function __construct(private readonly Palette $palette, private readonly MenuPrincipal $menu, private readonly Journal $journal) {}
 
     public function index(Request $request): View
     {
@@ -65,6 +67,10 @@ final class ApparenceController extends Controller
         }
 
         $this->palette->definir($clair, $sombre);
+        $this->journal->enregistrer(Actions::PALETTE_MODIFIEE, $request->user(), null, null, [
+            'clair' => strtolower($clair),
+            'sombre' => strtolower($sombre),
+        ]);
 
         return redirect()->route('admin.appearance')->with('statut', __('appearance.palette_saved'));
     }
@@ -73,6 +79,7 @@ final class ApparenceController extends Controller
     {
         $this->autoriser($request);
         $this->palette->reinitialiser();
+        $this->journal->enregistrer(Actions::PALETTE_REINITIALISEE, $request->user());
 
         return redirect()->route('admin.appearance')->with('statut', __('appearance.palette_reset'));
     }
@@ -104,6 +111,10 @@ final class ApparenceController extends Controller
         }
 
         $this->menu->definir(array_keys($classees), $masquees);
+        $this->journal->enregistrer(Actions::MENU_MODIFIE, $request->user(), null, null, [
+            'ordre' => array_keys($classees),
+            'masquees' => $masquees,
+        ]);
 
         return redirect()->route('admin.appearance')->with('statut', __('appearance.menu_saved'));
     }
@@ -112,6 +123,7 @@ final class ApparenceController extends Controller
     {
         $this->autoriser($request);
         $this->menu->reinitialiser();
+        $this->journal->enregistrer(Actions::MENU_REINITIALISE, $request->user());
 
         return redirect()->route('admin.appearance')->with('statut', __('appearance.menu_reset'));
     }

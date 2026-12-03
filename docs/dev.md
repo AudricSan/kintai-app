@@ -21,10 +21,25 @@ Pilotes par défaut : `SESSION_DRIVER=database`, `CACHE_STORE=database`, `QUEUE_
 - Ne pas mettre `'central' => true` sur la connexion de queue : ce drapeau de stancl retire le tenant du job.
 - Un objet qui garde une connexion (verrou de cache, magasin de session) ne doit pas survivre à une bascule de tenant :
   on le recrée dans le contexte courant.
-- Pas de service de fichiers : la route `storage/{path}` du disque `local` est désactivée (`serve => false`), car
-  centrale elle ne verrait jamais les fichiers d'une organisation. Un téléchargement passera par une route tenant.
-  L'URL publique du disque `public` (lien `public/storage`) n'est pas non plus servie par organisation : à traiter
-  avec la première fonctionnalité qui publie des fichiers.
+- Service de fichiers : la route `storage/{path}` du disque `local` reste désactivée (`serve => false`), car centrale
+  elle ne verrait jamais les fichiers d'une organisation. Un fichier privé se sert par une **route tenant authentifiée**
+  qui contrôle l'accès, déduit le chemin de la base (jamais d'un chemin ou d'un nom fourni par le client), fixe le
+  `Content-Type`, ajoute `X-Content-Type-Options: nosniff` et un cache `private, no-cache` avec ETag.
+  Exemple : `AvatarController` (`/utilisateurs/{user}/avatar/{64|256}`). L'URL publique du disque `public`
+  (lien `public/storage`) n'est toujours pas servie par organisation : ne rien y publier.
+- Avatars (`App\Fichiers\Avatars`, `ImageAvatar`) : disque `local` de l'organisation, `avatars/{id}/{jeton}-256.{webp|jpg}` et
+  `-64`. La colonne `users.avatar` ne porte que le jeton aléatoire (`{32 hex}.{webp|jpg}`), validé avant tout accès disque.
+  L'envoi est validé sur le contenu (JPEG, PNG, WebP reconnus par `finfo` et `getimagesize`, 5 Mo, 64 à 4000 px de côté,
+  contrôlés avant décodage pour ne pas épuiser la mémoire), puis décodé et ré-encodé par GD : EXIF/GPS, commentaires et tout contenu
+  ajouté disparaissent ; l'orientation EXIF est appliquée avant. Sortie carrée 256 px et 64 px, WebP si GD le gère, sinon
+  JPEG. Remplacement : nouveaux fichiers, puis base, puis suppression des anciens. L'extension GD est requise (sans elle,
+  l'envoi est refusé avec un message). Imagick n'est pas utilisé.
+- Qui voit un avatar (`UserAccess::peutVoirAvatar`) : l'intéressé, un collègue d'un même magasin, ou qui a `users.view` sur un
+  magasin de l'intéressé (ou globalement). Qui le modifie : l'intéressé (page Profil) ou qui peut modifier l'employé
+  (`users.update` via `UserAccess::peutGerer`, formulaire utilisateur). Les avatars apparaissent dans l'en-tête et la liste des
+  utilisateurs, avec repli sur les initiales (`<x-avatar>`) ; pas dans la grille du planning (îlot Vue).
+- Nettoyage : l'événement `deleted` de `User` supprime les fichiers. Aucune interface ne supprime un utilisateur aujourd'hui
+  (seulement la désactivation, réversible) : la future anonymisation appellera `Avatars::retirer()`.
 - Déploiement d'une base existante, dans cet ordre : (1) déployer le code, (2) `php artisan kintai:tenants:migrate`
   (crée `sessions`, `cache`, `cache_locks` dans chaque organisation), (3) seulement ensuite passer `SESSION_DRIVER`,
   `CACHE_STORE` et `QUEUE_CONNECTION` à `database` dans `.env`. Si une organisation reste en retard, ses requêtes
@@ -195,6 +210,32 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
   ne voit que les siennes, aucun identifiant d'utilisateur dans le composant).
 - Menu (`layouts/app.blade.php`) : directive `@permission('cle')` (`AppServiceProvider`) = permission détenue dans au
   moins un périmètre, comme le middleware `permission:`. Ne pas utiliser `@can` pour le menu (rôle global exigé sans magasin).
+
+### Coût de shift et taux horaires
+
+- `App\Services\Shifts\CoutShift` est la **seule** source du coût (à réutiliser par le futur bundle `salary-report`, jamais un second calcul) :
+  `taux × duree_minutes / 60`, où `duree_minutes` est déjà nette (pause déduite, durée réelle entre deux instants UTC : une
+  nuit à cheval sur minuit n'a aucun cas particulier). Entier, arrondi au demi vers le haut, sans flottant (`intdiv`).
+  Sans taux applicable le coût est `null` (« aucun taux »), jamais 0, et il est exclu des totaux (`resume()` compte `sans_taux`).
+- Taux : table `taux_horaires` (employé, magasin, `montant`, `effectif_du`) ; on ajoute une ligne à chaque changement.
+  Le taux d'un shift est la ligne la plus récente avec `effectif_du <= date_locale` (un shift de nuit prend le taux de son
+  jour de début) : ajouter un taux plus récent ne change jamais le coût du passé. Écriture par `TauxHoraires::definir`
+  (revérifie `salaries.manage` sur le magasin ; une ligne au même jour est corrigée, une date passée est donc une correction).
+- Devise : `config('kintai.devise')` (`KINTAI_DEVISE`, JPY), montants entiers sans décimales ; à terme à passer dans les réglages.
+- Permissions `salaries.view` (voir les coûts) et `salaries.manage` (fixer les taux), par magasin, accordées au seul
+  propriétaire par migration. Le coût n'est calculé et rendu que si `salaries.view` est détenue sur le magasin affiché
+  (liste des shifts) ; `ShiftPresenter` (JSON de la grille, API REST v1) n'expose volontairement **aucun** coût.
+  Le formulaire utilisateur n'affiche et n'écrit que les magasins où l'acteur a `salaries.manage` (revérifié à l'enregistrement).
+- Hors périmètre, noté : majorations nuit/jour férié, taux par type de shift (tranches de `ShiftWageCalculator`), taux par défaut
+  du type, ajustement par shift, coût dans la grille et l'API.
+- Journal : `TauxHoraires::definir` journalise `salaries.rate_set` (sujet : l'employé, magasin ; métadonnées : magasin, date d'effet, montant, aucun nom).
+
+### Import Excel de shifts
+
+- `ShiftImportController` (`/shifts/importer`, permission `shifts.import` revérifiée sur le magasin à chaque requête) : envoi, aperçu, alias, confirmation. Le magasin et le fichier de l'import en cours sont en session, jamais dans un champ du client ; la confirmation relit le fichier stocké (`imports/shifts/` du disque privé de l'organisation, 1 h de vie, purge à chaque envoi) et réévalue la base.
+- `GridShiftParser` lit, `ShiftImportPlanner` compare à la base (rien n'est écrit), `ShiftImporter` écrit ligne par ligne par `ShiftWriter` (l'erreur d'une ligne va au rapport). Jamais de suppression.
+- « Employé supprimé » = désactivé (`actif = false`) : un shift identique d'un tel employé de même nom est réaffecté (`ShiftWriter::update`, droit `shifts.update` requis, sinon la ligne est ignorée). Employé résolu par alias du magasin (`shift_import_aliases`) puis par nom exact parmi les employés actifs du magasin.
+- Type de shift : celui dont les horaires modèles sont identiques à ceux de la ligne, sinon aucun (pause 0).
 
 ### Parcours manuel du jalon 2
 
@@ -588,6 +629,14 @@ Non rejoué à la main (couvert par les tests ci-dessus) :
 (version du noyau + empreinte de `public/build/manifest.json`, donc automatique) et la liste des assets de build. Le worker ne
 met **jamais** en cache de HTML d'application, d'API ni de réponse Livewire (navigation : réseau, secours = page hors ligne
 publique). Enregistrement par `resources/js/pwa.js` (balise `<meta name="kintai-sw">`), sans script inline.
+
+### Journal d'activité
+
+- Table tenant `activity_logs` (sans clé étrangère : l'historique survit à la suppression d'un magasin ou d'un utilisateur). Écriture par `App\Activite\Journal::enregistrer(action, acteur, sujet, storeId, meta)` (acteur toujours passé par l'appelant : la garde `api` n'est pas la garde par défaut ; sans effet hors organisation ; ne lève jamais). Noms d'actions : `App\Activite\Actions` (seule source : filtres, API, traductions `activity.action.<nom>`).
+- Points d'écriture : `ShiftWriter` (un seul point : écrans, API, import), `Login`, `Users\Form` (après la transaction), `Stores\Form`/`Index`, `Roles\Form`/`Index`, `RoleAssigner` (seulement un vrai changement). L'import Excel de shifts inscrit `Actions::IMPORT_TERMINE` à la confirmation (décomptes créés/réaffectés/ignorés, aucun nom). Pour journaliser un réglage, appeler `Journal` avec `Actions::REGLAGES_MODIFIES` (déclarée, pas encore branchée).
+- Règles de contenu : métadonnées scalaires courtes ; clés évoquant un secret ou des notes écartées ; champs modifiés par nom, jamais par valeur ; échec de connexion sans l'identifiant saisi (un mot de passe peut y être tapé) ; IP seulement pour `auth.*`.
+- Lecture : `admin.activity` en rôle **global** (écran `/administration/journal`, `GET /api/v1/activity`). Le middleware `permission:` accepte un rôle limité à un magasin : le contrôleur de l'API et le composant revérifient donc `Permissions::allows` sans magasin. Filtres communs : scope `ActivityLog::filtres` (valeur invalide = aucun filtre).
+- Rétention : `kintai:activite:purger` (planifiée à 03:10, boucle sur chaque organisation comme `kintai:tenants:migrate`), `KINTAI_ACTIVITE_RETENTION_JOURS` (365, 0 = tout garder) ou `--jours=`. Une purge qui supprime des lignes s'inscrit au journal (`activity.purged`). Le planificateur (`schedule:run`) doit tourner.
 
 ### Sauvegardes
 

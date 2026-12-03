@@ -40,6 +40,7 @@ Les listes acceptent `?page=` (défaut 1) et `?limit=` (défaut 20, maximum 200)
 | `GET /disponibilites` | aucune | les siennes ; `?user_id=` pour un autre employé selon `shifts.view` |
 | `GET /demandes`, `GET /demandes/{id}` | selon le type | les siennes ; `?a_traiter=1` pour celles qu'on peut décider |
 | `POST /demandes/{id}/approuver`, `.../refuser` | selon le type | `commentaire` facultatif |
+| `GET /activity` | `admin.activity` (rôle global) | journal d'activité, du plus récent au plus ancien ; filtres `du`, `au` (jours `Y-m-d`, fuseau de l'application), `user_id`, `store_id`, `action` (ex. `shift.created`) ; chaque ligne : `id`, `date`, `user_id`, `action`, `sujet` (`type`, `id`), `store_id`, `meta` |
 
 Les périmètres sont ceux de l'application : un manager de magasin ne voit et n'écrit que dans ses magasins. Les écritures de shifts passent par le même service que l'interface (autorisation par magasin, chevauchements, absences) ; la réponse porte `avertissements` (disponibilités déclarées, jamais bloquantes). Les horaires sont **locaux au magasin** (jamais d'UTC dans l'API).
 
