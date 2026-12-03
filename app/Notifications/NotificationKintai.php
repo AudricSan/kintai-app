@@ -12,12 +12,16 @@ use Illuminate\Notifications\Notification;
  */
 class NotificationKintai extends Notification
 {
+    // Pas de `readonly` : la version e-mail (NotificationKintaiMail) est mise en file, et sa désérialisation
+    // réinitialise ces propriétés depuis la sous-classe, ce que PHP 8.3 refuse pour une propriété readonly
+    // héritée (PHP 8.4 l'autorise). Le projet déclare PHP ^8.3.
+
     /** @param  array<string, mixed>  $params */
     public function __construct(
-        public readonly TypeNotification $type,
-        public readonly string $titre,
-        public readonly array $params,
-        public readonly string $chemin,
+        public TypeNotification $type,
+        public string $titre,
+        public array $params,
+        public string $chemin,
     ) {}
 
     /** @return list<string> */
