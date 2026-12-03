@@ -12,6 +12,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ### Ajouté
 
+- **Profil, avatars et service de fichiers par organisation** : page `/profil` (nom, langue, photo), photo d'un employé modifiable par qui peut le modifier, route d'affichage tenant authentifiée avec contrôle d'accès (disque privé de l'organisation, `nosniff`, cache privé), envoi validé sur le contenu et ré-encodé par GD (EXIF/GPS et contenu actif supprimés, 256 px et miniature, WebP ou JPEG), ancien fichier supprimé au remplacement et à l'effacement de l'utilisateur, avatar ou initiales dans l'en-tête et la liste des utilisateurs. Migration tenant `2026_12_12_000100` (colonne `users.avatar`), à appliquer avec `kintai:tenants:migrate`.
 - **API REST v1** (`/api/v1`) : jetons Bearer par utilisateur dans la base de l'organisation (hachés, montrés une seule fois, expiration, lecture seule), droits RBAC relus à chaque requête, pagination `{data, meta}` (20 par défaut, 200 au plus), plafond par jeton. Ressources : magasins, utilisateurs, types de shift, shifts (écriture par `ShiftWriter`), disponibilités, demandes (décision par le moteur). Documentation : `docs/api-v1.md`.
 - **Webhooks sortants** signés (HMAC-SHA256 sur l'horodatage et le corps), secret chiffré, trois tentatives, aucune redirection suivie, protection SSRF en SaaS ; événements `shift.created`, `shift.updated`, `shift.deleted`, `demande.decided`.
 - **Contrat de bundle, révision 2** : `Bundle::routesApi()` (routes d'API des bundles sous `/api/v1/extensions/<slug>`) et `Bundle::evenementsWebhook()`.
