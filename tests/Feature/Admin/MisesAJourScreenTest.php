@@ -146,7 +146,7 @@ final class MisesAJourScreenTest extends TenancyTestCase
         Livewire::test(Ecran::class)->call('demander')->assertSee(__('maj.message_rien_a_installer'));
 
         // Clé publique non embarquée : l'installation depuis l'interface est impossible.
-        $this->app->instance(VerificateurSignature::class, new VerificateurSignature);
+        $this->app->instance(VerificateurSignature::class, new VerificateurSignature(''));
         Livewire::test(Ecran::class)->call('verifier')->call('demander')->assertSee(__('maj.message_cle_absente'));
         $this->assertNull($this->demande()->demande());
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Maj;
 
 use App\Maj\Archive;
+use App\Maj\ClePublique;
 use App\Maj\ConstructeurArchive;
 use App\Maj\Release;
 use App\Maj\Signataire;
@@ -139,9 +140,14 @@ final class PublicationTest extends TestCase
 
         $archive = $this->creerZip($this->contenuRelease('2.0.0'));
         // La clé passe par l'environnement du processus (comme le secret du workflow), jamais par un argument.
+        // La paire du test est aléatoire : le sous-processus voit une constante ClePublique vide (préchargée avant l'autoload),
+        // sinon le garde-fou rejetterait une clé qui n'est pas celle embarquée dans le dépôt.
+        $stub = tempnam(sys_get_temp_dir(), 'cle');
+        file_put_contents($stub, '<?php namespace App\Maj; final class ClePublique { public const BASE64 = ""; }'."\n");
         putenv('KINTAI_RELEASE_SIGNING_KEY='.$secrete);
-        $sortie = shell_exec('"'.PHP_BINARY.'" '.escapeshellarg($racine.'/scripts/sign-release.php').' '.escapeshellarg($archive).' 2.0.0 2>&1');
+        $sortie = shell_exec('"'.PHP_BINARY.'" -d auto_prepend_file='.escapeshellarg($stub).' '.escapeshellarg($racine.'/scripts/sign-release.php').' '.escapeshellarg($archive).' 2.0.0 2>&1');
         putenv('KINTAI_RELEASE_SIGNING_KEY');
+        @unlink($stub);
 
         $this->assertIsString($sortie);
         $this->assertStringContainsString('Signature écrite', $sortie);
@@ -154,6 +160,19 @@ final class PublicationTest extends TestCase
         putenv('KINTAI_RELEASE_SIGNING_KEY');
         $refus = shell_exec('"'.PHP_BINARY.'" '.escapeshellarg($racine.'/scripts/sign-release.php').' '.escapeshellarg($archive).' 2.0.0 2>&1');
         $this->assertStringContainsString('vide ou absente', (string) $refus);
+        $this->assertFileDoesNotExist($archive.'.sig');
+    }
+
+    public function test_le_script_refuse_une_cle_secrete_qui_n_est_pas_celle_embarquee(): void
+    {
+        $this->assertNotSame('', ClePublique::BASE64, 'Ce garde-fou ne joue que si une clé publique est embarquée.');
+
+        $archive = $this->creerZip($this->contenuRelease('2.0.0'));
+        putenv('KINTAI_RELEASE_SIGNING_KEY='.base64_encode(sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair())));
+        $sortie = shell_exec('"'.PHP_BINARY.'" '.escapeshellarg(base_path('scripts/sign-release.php')).' '.escapeshellarg($archive).' 2.0.0 2>&1');
+        putenv('KINTAI_RELEASE_SIGNING_KEY');
+
+        $this->assertStringContainsString('ne correspond pas', (string) $sortie);
         $this->assertFileDoesNotExist($archive.'.sig');
     }
 
