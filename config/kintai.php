@@ -159,6 +159,11 @@ return [
         'token' => (string) env('KINTAI_CRON_TOKEN', ''),
     ],
 
+    // Journal d'activité : les lignes plus anciennes sont purgées chaque nuit (kintai:activite:purger) ; 0 conserve tout.
+    'activite' => [
+        'retention_jours' => (int) env('KINTAI_ACTIVITE_RETENTION_JOURS', 365),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Moteur de plugins (bundles)

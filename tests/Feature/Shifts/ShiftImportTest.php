@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Shifts;
 
+use App\Activite\Actions;
 use App\Auth\Permissions;
 use App\Http\Middleware\ResolveOrganization;
+use App\Models\ActivityLog;
 use App\Models\Organization;
 use App\Models\Role;
 use App\Models\RoleAssignment;
@@ -187,6 +189,11 @@ final class ShiftImportTest extends TenancyTestCase
         // 1er mars 2027 : UTC+1 à Paris, 06:00 locale = 05:00 UTC.
         $this->assertSame(['2027-03-01 05:00', '2027-03-01 13:00'], [$shift->debutUtc()->format('Y-m-d H:i'), $shift->finUtc()->format('Y-m-d H:i')]);
         $this->assertSame(450, $shift->duree_minutes);
+
+        // Journal d'activité : une ligne de synthèse, décomptes seulement, aucun nom.
+        $journal = ActivityLog::query()->where('action', Actions::IMPORT_TERMINE)->sole();
+        $this->assertSame([$this->manager->id, $this->a->id], [$journal->user_id, $journal->store_id]);
+        $this->assertSame(['crees' => 1, 'reaffectes' => 0, 'ignores' => 0], $journal->meta);
 
         // Le fichier est effacé et la confirmation ne se rejoue pas.
         $this->assertSame([], Storage::disk('local')->files(ImportedFileStore::DIRECTORY));

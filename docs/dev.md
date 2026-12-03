@@ -611,6 +611,14 @@ Non rejoué à la main (couvert par les tests ci-dessus) :
 met **jamais** en cache de HTML d'application, d'API ni de réponse Livewire (navigation : réseau, secours = page hors ligne
 publique). Enregistrement par `resources/js/pwa.js` (balise `<meta name="kintai-sw">`), sans script inline.
 
+### Journal d'activité
+
+- Table tenant `activity_logs` (sans clé étrangère : l'historique survit à la suppression d'un magasin ou d'un utilisateur). Écriture par `App\Activite\Journal::enregistrer(action, acteur, sujet, storeId, meta)` (acteur toujours passé par l'appelant : la garde `api` n'est pas la garde par défaut ; sans effet hors organisation ; ne lève jamais). Noms d'actions : `App\Activite\Actions` (seule source : filtres, API, traductions `activity.action.<nom>`).
+- Points d'écriture : `ShiftWriter` (un seul point : écrans, API, import), `Login`, `Users\Form` (après la transaction), `Stores\Form`/`Index`, `Roles\Form`/`Index`, `RoleAssigner` (seulement un vrai changement). L'import Excel de shifts inscrit `Actions::IMPORT_TERMINE` à la confirmation (décomptes créés/réaffectés/ignorés, aucun nom). Pour journaliser un réglage, appeler `Journal` avec `Actions::REGLAGES_MODIFIES` (déclarée, pas encore branchée).
+- Règles de contenu : métadonnées scalaires courtes ; clés évoquant un secret ou des notes écartées ; champs modifiés par nom, jamais par valeur ; échec de connexion sans l'identifiant saisi (un mot de passe peut y être tapé) ; IP seulement pour `auth.*`.
+- Lecture : `admin.activity` en rôle **global** (écran `/administration/journal`, `GET /api/v1/activity`). Le middleware `permission:` accepte un rôle limité à un magasin : le contrôleur de l'API et le composant revérifient donc `Permissions::allows` sans magasin. Filtres communs : scope `ActivityLog::filtres` (valeur invalide = aucun filtre).
+- Rétention : `kintai:activite:purger` (planifiée à 03:10, boucle sur chaque organisation comme `kintai:tenants:migrate`), `KINTAI_ACTIVITE_RETENTION_JOURS` (365, 0 = tout garder) ou `--jours=`. Une purge qui supprime des lignes s'inscrit au journal (`activity.purged`). Le planificateur (`schedule:run`) doit tourner.
+
 ### Sauvegardes
 
 `Sauvegardes` (service) réutilise `FabriqueSauvegarde`/`SauvegardeBase` de la mise à jour. Dossier = chemin absolu

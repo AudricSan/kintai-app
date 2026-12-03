@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Activite\Actions;
+use App\Activite\Journal;
 use App\Auth\Permissions;
 use App\Models\ShiftImportAlias;
 use App\Models\Store;
@@ -180,6 +182,13 @@ final class ShiftImportController extends Controller
         // Aucun nom dans les journaux : décomptes et magasin seulement.
         Log::info('Import Excel de shifts terminé.', [
             'store_id' => $store->id,
+            'crees' => count($rapport->created),
+            'reaffectes' => count($rapport->reassigned),
+            'ignores' => count($rapport->skipped),
+        ]);
+
+        // Journal d'activité : décomptes seulement (chaque shift est déjà journalisé par ShiftWriter).
+        app(Journal::class)->enregistrer(Actions::IMPORT_TERMINE, $acteur, null, $store->id, [
             'crees' => count($rapport->created),
             'reaffectes' => count($rapport->reassigned),
             'ignores' => count($rapport->skipped),

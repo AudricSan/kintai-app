@@ -4,6 +4,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ## Non publié (jalon 6b : finitions de la v1)
 
+### Ajouté (journal d'activité)
+
+- **Journal d'activité** par organisation (table `activity_logs`, migrations tenant `2026_12_10_*`) : connexions et échecs, shifts (créés, modifiés, supprimés, par `ShiftWriter`, donc écrans, API et futur import), utilisateurs, magasins, rôles et attributions de rôle. Métadonnées minimales : jamais de secret, de note ni d'identifiant saisi ; l'IP n'est gardée que pour les connexions.
+- Écran **Administration > Journal d'activité** (filtres période, utilisateur, action, magasin ; pagination), `GET /api/v1/activity`, permission `admin.activity` (propriétaire, rôle global), purge nocturne `kintai:activite:purger` (`KINTAI_ACTIVITE_RETENTION_JOURS`, 365 par défaut, 0 = tout garder).
+
 ### Modifié
 
 - **Numérotation** : la première version publiée est **0.0.1** (majeur.mineur.correctif) ; `config/kintai.php` passe de 0.4.0 à 0.0.1. Conséquence : un bundle dont le `noyau_min` dépasse 0.0.1 (ex. l'ancien « congés » à 0.4.0) est refusé comme trop récent tant que son manifeste n'est pas aligné.
