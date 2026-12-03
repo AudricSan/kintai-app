@@ -1,3 +1,8 @@
+import { enregistrerServiceWorker } from './pwa.js';
+
+// PWA : le service worker (cache de l'app shell, page hors ligne) est enregistré une fois la page chargée.
+window.addEventListener('load', () => enregistrerServiceWorker(document, navigator));
+
 // Bascule de thème : l'attribut data-theme de <html> prime sur prefers-color-scheme.
 // Le choix est mémorisé dans le navigateur (aucune donnée envoyée au serveur).
 const CLE = 'kintai-theme';

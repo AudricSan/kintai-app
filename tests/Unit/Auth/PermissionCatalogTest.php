@@ -13,7 +13,7 @@ final class PermissionCatalogTest extends TestCase
     {
         $cles = PermissionCatalog::all();
 
-        $this->assertCount(18, $cles);
+        $this->assertCount(count(PermissionCatalog::clesDuNoyau()), $cles);
         $this->assertSame($cles, array_values(array_unique($cles)));
 
         foreach ($cles as $cle) {

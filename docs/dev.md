@@ -562,6 +562,52 @@ Non rejoué à la main (couvert par les tests ci-dessus) :
 4. SaaS : `php artisan kintai:super-admin:creer root@exemple.test`, ouvrir `/super-admin/connexion` sur le domaine central, créer
    une organisation, la suspendre puis la réactiver.
 
+## Finitions de la v1 (jalon 6b)
+
+### API REST et webhooks
+
+- Pas de Sanctum : `api_tokens` est une table **tenant** (isolation structurelle). Jeton `kt_<id>.<secret>`, sha256 stocké, comparé
+  par `hash_equals` après recherche par identifiant. Garde `api` (`Auth::viaRequest('jeton')`) : `$request->user()` et le middleware
+  `permission:` marchent tels quels ; les droits sont relus à chaque requête, jamais copiés sur le jeton. Les routes (`routes/api.php`)
+  passent par `ResolveOrganization` **explicitement** (le groupe `api` ne l'a pas : `RouteGuardTest` le vérifie), puis `auth:api`,
+  `throttle:api` (par organisation et par jeton) et `jeton.ecriture` (refus d'écriture d'un jeton en lecture seule).
+- Les écritures passent par les services existants (`ShiftWriter`, `MoteurDemandes`) : jamais de logique d'autorisation dupliquée.
+  Visibilité par `Permissions::storeIdsFor`; une ressource hors périmètre répond 404.
+- Webhooks : `App\Webhooks\Webhooks::emettre()` (offert aux bundles) crée une livraison par abonné puis `EnvoyerWebhook`
+  (`RequiresTenant`, 3 tentatives). Le corps JSON est figé à l'émission (la signature en dépend). SSRF (`CibleWebhook`) : SaaS = `https`
+  et adresses publiques (toutes les adresses résolues, adresse contrôlée = adresse utilisée via `CURLOPT_RESOLVE`) ; auto-hébergé = réseau
+  local autorisé (décision de l'administrateur). Le secret est chiffré (cast `encrypted`) : changer `APP_KEY` le rend illisible.
+- Contrat, révision 2 : `routesApi()` (préfixe `/api/v1/extensions/<slug>`, middlewares ajoutés par le chargeur) et `evenementsWebhook()`.
+- Écrans : un jeton ou un secret affiché une fois passe par une propriété `#[Locked]` du composant, effacée à l'action suivante.
+
+### PWA
+
+`PwaController` sert `/manifest.webmanifest`, `/sw.js` et `/hors-ligne`. Le modèle `resources/pwa/sw.js` reçoit le nom du cache
+(version du noyau + empreinte de `public/build/manifest.json`, donc automatique) et la liste des assets de build. Le worker ne
+met **jamais** en cache de HTML d'application, d'API ni de réponse Livewire (navigation : réseau, secours = page hors ligne
+publique). Enregistrement par `resources/js/pwa.js` (balise `<meta name="kintai-sw">`), sans script inline.
+
+### Sauvegardes
+
+`Sauvegardes` (service) réutilise `FabriqueSauvegarde`/`SauvegardeBase` de la mise à jour. Dossier = chemin absolu
+(`kintai.sauvegardes.dossier`), **jamais** le disque `local`, déraciné par organisation pendant une requête d'organisation. L'archive
+contient toutes les organisations : écran et téléchargement répondent 404 en SaaS. L'endpoint cron (`routes/api.php`) est une route
+centrale (listée dans `RouteGuardTest`), Bearer seulement. Limite : en SQLite la copie se fait fichier par fichier, sans arrêt
+de l'application (sauvegarde cohérente hors écriture concurrente) ; MySQL passe par `mysqldump` (non testé contre un vrai serveur).
+
+### Installateur
+
+`public/install.php` n'est qu'une enveloppe de `App\Install\Page` (sans Laravel : il n'est pas encore configuré). Verrou
+(`Verrou`) : installé = `storage/installed.lock` **ou** `.env` avec `APP_KEY`, sauf `storage/install.pending` (reprise). `FichierEnv`
+valide et protège chaque valeur (relue à l'identique par dotenv, saut de ligne refusé). Les règles du mot de passe reproduisent
+`Password::defaults()` (test de parité). L'application est démarrée **après** l'écriture du `.env` (`Page::__construct`, `$demarrer`).
+Tests : aucun accès au vrai `.env` (racine factice `CreeBaseInstallation`).
+
+### Tableau de bord
+
+`App\Dashboard\TableauDeBord` : shifts du jour (jour **local de chaque magasin**, `SemaineMagasin`), demandes à traiter
+(`MoteurDemandes`), absences du jour (`Absences`). Sans `shifts.view`, un utilisateur ne voit que ses propres shifts.
+
 ## Logs et CI
 
 - Dette « logs partagés » : le fichier de logs est commun à toutes les organisations. `ResolveOrganization` ajoute

@@ -36,10 +36,13 @@ final class MenuAdministration
             )],
             ['cle' => 'extensions', 'entrees' => $this->retenues(
                 $this->entree($utilisateur, 'bundles', 'admin.bundles', 'admin.bundles', global: true),
+                $this->entree($utilisateur, 'api', 'admin.api', 'admin.api', global: true),
+                $this->entree($utilisateur, 'webhooks', 'admin.webhooks', 'admin.webhooks', global: true),
             )],
             ['cle' => 'system', 'entrees' => $this->retenues(
                 $this->licence->active() ? $this->entree($utilisateur, 'license', 'admin.license', 'admin.license', global: true) : null,
                 config('kintai.mode') === 'selfhosted' ? $this->entree($utilisateur, 'updates', 'admin.updates', 'admin.updates', global: true) : null,
+                config('kintai.mode') === 'selfhosted' ? $this->entree($utilisateur, 'backups', 'admin.backups', 'admin.backups', global: true) : null,
             )],
         ];
 

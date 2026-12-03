@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Kintai\Contract\Demandes\DemandeVue;
 use Kintai\Contract\Demandes\Statut;
 
@@ -20,6 +21,8 @@ use Kintai\Contract\Demandes\Statut;
  * @property int $store_id
  * @property Statut $statut
  * @property array<string, mixed> $donnees
+ * @property Carbon|null $soumise_le
+ * @property Carbon|null $decide_le
  * @property int|null $decide_par
  * @property string|null $commentaire_decision
  */

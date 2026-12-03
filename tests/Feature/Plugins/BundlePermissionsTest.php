@@ -51,13 +51,13 @@ final class BundlePermissionsTest extends TenancyTestCase
     public function test_les_cles_du_bundle_n_existent_que_dans_l_organisation_ou_il_est_actif(): void
     {
         $this->dans($this->alpha);
-        $this->assertCount(20, PermissionCatalog::all());
+        $this->assertCount(count(PermissionCatalog::clesDuNoyau()) + 2, PermissionCatalog::all());
         $this->assertTrue(PermissionCatalog::exists('exemple.view'));
 
         $this->dans($this->beta);
-        $this->assertCount(18, PermissionCatalog::all());
+        $this->assertCount(count(PermissionCatalog::clesDuNoyau()), PermissionCatalog::all());
         $this->assertFalse(PermissionCatalog::exists('exemple.view'));
-        $this->assertCount(20, PermissionCatalog::toutesConnues());
+        $this->assertCount(count(PermissionCatalog::clesDuNoyau()) + 2, PermissionCatalog::toutesConnues());
     }
 
     public function test_le_proprietaire_recoit_les_cles_a_l_activation_et_peut_les_utiliser(): void
@@ -143,7 +143,7 @@ final class BundlePermissionsTest extends TenancyTestCase
         $chargeur = $this->app->make(BundleLoader::class);
         $this->assertSame(Etat::EnErreur, $chargeur->chargerUn($noyau)->etat);
         $this->assertSame(Etat::EnErreur, $chargeur->chargerUn($prefixe)->etat);
-        $this->assertCount(20, PermissionCatalog::toutesConnues());
+        $this->assertCount(count(PermissionCatalog::clesDuNoyau()) + 2, PermissionCatalog::toutesConnues());
     }
 
     public function test_deux_bundles_ne_partagent_pas_une_categorie(): void

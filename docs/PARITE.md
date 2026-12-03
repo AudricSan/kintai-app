@@ -1,0 +1,79 @@
+# Parité avec l'ancien Kintai : ce qui reste à faire
+
+État au jalon 6b (fin de la v1). Sources : `2026-12-01-inventaire-fonctionnel.md` (ancien Kintai, 45 fonctions) et le design du nouveau Kintai. Légende : **Fait** = présent et testé dans le noyau ou un bundle ; **Reste** = à faire pour la parité ; **Écarté / reporté** = décision à reposer.
+
+La v1 est volontairement le noyau et le moteur de plugins : la parité se livre bundle par bundle, à raison d'environ un par mois.
+
+## Déjà là (v1)
+
+| Fonction de l'ancien Kintai | Dans le nouveau |
+|---|---|
+| Shifts, types de shift, disponibilités | Noyau : écrans, planning (grille semaine/jour interactive, mois, liste, impression A4 paysage), fuseaux par magasin, chevauchements |
+| Utilisateurs, magasins, authentification, RBAC dynamique | Noyau : rôles en base par organisation, permissions par magasin, limitation de tentatives, réinitialisation |
+| Demandes en attente (agrégat) et cycle de demande | Moteur de demandes du noyau (statuts, approbation, notifications), types fournis par les bundles |
+| Congés (`timeoff`) | Premier bundle officiel (dépôt `kintai-bundle-timeoff`) |
+| Notifications (in-app et e-mail, préférences) | Noyau |
+| Tableau de bord (widgets) | Noyau : shifts du jour, demandes à traiter, absences ; widgets déclarés par les bundles |
+| i18n fr/en/ja | Fichiers JSON, repli sur le français, `composer check-lang` |
+| API REST v1, jetons | `/api/v1`, jetons par utilisateur et organisation, pagination, webhooks sortants signés (nouveau) |
+| PWA | Manifeste, service worker par route, page hors ligne |
+| Installateur web | `public/install.php`, verrouillé ; SQLite ou MySQL |
+| Sauvegarde | `kintai:backup`, rétention, écran, endpoint cron ; restauration **manuelle** documentée |
+| Mise à jour | Archive signée, retour arrière, déclenchée par l'admin ou le cron |
+| Licence | Client du serveur de licences, quotas, mode dégradé |
+| Moteur de bundles | Contrat versionné (révision 2), activation par organisation, écran d'administration |
+| Multi-tenant SaaS, super-admin | Une base par organisation ; espace super-admin (organisations, suspension) |
+
+## Bundles officiels pas encore faits
+
+| Bundle | Rôle (ancien Kintai) | Notes pour la refonte |
+|---|---|---|
+| Pointage (`timeclock`) | Entrée/sortie, historique, gestion admin | Fournit des heures réelles ; API |
+| Échanges de shifts (`shift-swap`) | Proposition, acceptation, application par un manager | Type de demande du moteur ; chevauche les shifts ouverts |
+| Shifts ouverts (`shift-claim`) | Publication, candidatures, approbation | Type de demande ; section du formulaire de shift |
+| Rapport journalier (`daily-report`) | Brouillon, soumis, validé ; ventes | Fournit les ventes lues par le salaire |
+| Salaire (`salary-report`) | Rapports mensuels préremplis, PDF | Dépend du rapport journalier ; reprendre `ShiftWageCalculator::costOf` comme source unique |
+| Messagerie (`messaging`) | Messagerie interne | Notifications existantes à réutiliser |
+| Annuaire (`team-directory`) | Profil enrichi et annuaire | Section de profil |
+| Photos de magasin (`store-photos`) | Photos hebdomadaires de l'espace de vente | Nécessite le service de fichiers par organisation (voir plus bas) |
+| Carnet (`notebook`) | Notes d'équipe sur le tableau de bord | Widget de bundle (le contrat le permet déjà) |
+| Rapports RH (`hiring-report` + `resignation-report`) | Embauche et démission fusionnés | Un seul bundle, un seul modèle « rapport sur un employé » |
+| Vérification du planning (`planning-check`) | Confirmation des shifts du lendemain, PDF, escalade | Utilise cron et notifications |
+
+## Noyau : fonctions de l'ancien Kintai absentes
+
+| Fonction | État | Remarque |
+|---|---|---|
+| Import Excel de shifts | Reste | Aperçu avant import ; passe par `ShiftWriter` |
+| Wiki / documentation intégrés, pages légales | Reste (décision reportée) | À reposer : wiki intégré ou liens vers la doc publique |
+| Mascottes Kitsune/Tanuki | Reste (décision reportée) | Réglage owner |
+| Thèmes éditables | Reste | Aujourd'hui : thème clair/sombre fixe + bascule ; palette modifiable par l'owner à faire |
+| Édition des traductions depuis l'interface | Reste | Les fichiers `lang/*.json` se modifient à la main ; l'ancienne page « Langues » n'existe pas |
+| Réglages d'instance (identité, fuseau, maintenance, e-mail, test d'envoi) | Reste | Regrouper en une page par onglets |
+| Calcul de coût de shift et taux par employé | Reste | Dépendance du salaire ; une source unique |
+| Exports PDF/Excel (planning, utilisateurs, activité) | Reste | Impression A4 du planning faite |
+| Journal d'activité (audit) | Reste | Voir aussi l'API (`/activity` de l'ancienne API) |
+| Agendas iCal et Google | Reste | Flux iCal par jeton, synchronisation Google |
+| Notifications push web | Reste | L'API mobile/FCM de l'ancienne version n'est pas reprise |
+| Navigation configurable | Reste | Ordre et visibilité des entrées |
+| Profil, avatars, optimisation d'images, stockage de fichiers | Reste | Le service de fichiers par organisation est à écrire (route de téléchargement tenant, voir `docs/dev.md`) |
+| Anonymisation et export d'un utilisateur | Reste | |
+| Alertes système | Reste | |
+| Vues du planning : conflits, suppression en masse, création rapide | Reste | La grille interactive couvre la création et le déplacement |
+| Statistiques et rentabilité de magasin, analytics | Reste | |
+| Réinitialisation de l'instance | Reste (décision reportée) | Zone dangereuse des réglages |
+| Support : signalement d'un problème vers GitHub | Reste | |
+| Changement d'appareil, « se souvenir de moi » avancé | Partiel | « Se souvenir de moi » est fait |
+| API : activité, notifications, push, iCal, préférences, taux | Reste | L'API v1 couvre magasins, utilisateurs, shifts, types, disponibilités, demandes ; les bundles étendent par `routesApi()` |
+| API : écriture des disponibilités, des utilisateurs et des magasins | Reste | Lecture seule aujourd'hui (shifts : lecture et écriture) |
+| Gestionnaire de bundles (marché, installation) | Reste | Paquet optionnel `kintai/bundle-manager` (dépôt voisin) ; le noyau n'en dépend pas |
+
+## Points de v1 à traiter avant de la publier
+
+- Générer la paire de clés de release (`php scripts/generate-release-keys.php`) et coller la clé publique dans `App\Maj\ClePublique` ; créer le secret `KINTAI_RELEASE_SIGNING_KEY` côté GitHub.
+- Décider des valeurs du palier gratuit et du nom des assets de release (provisoires).
+- Tester la sauvegarde, les mises à jour et l'installateur sur un **vrai MySQL** (seul SQLite est testé en continu).
+- Icônes PWA : PNG générés à partir d'un « K » provisoire ; à remplacer par l'identité visuelle définitive.
+- Webhooks en auto-hébergé : le réseau local est autorisé (décision à confirmer) ; `https` obligatoire et adresses publiques seulement en SaaS.
+- Documentation en français seulement : les traductions anglaise et japonaise de `docs/` et du README restent à faire.
+- La version du noyau (`config/kintai.php`) n'a pas été incrémentée : elle l'est au moment de la publication.

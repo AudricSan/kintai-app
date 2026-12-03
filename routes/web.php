@@ -4,12 +4,17 @@ use App\Http\Controllers\AdministrationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PlanningApiController;
 use App\Http\Controllers\PlanningController;
+use App\Http\Controllers\PwaController;
+use App\Http\Controllers\SauvegardeTelechargementController;
 use App\Http\Controllers\SuperAdmin\ConnexionController as SuperAdminConnexionController;
 use App\Http\Controllers\SuperAdmin\OrganisationsController as SuperAdminOrganisationsController;
 use App\Http\Middleware\ResolveOrganization;
 use App\Livewire\Admin\Bundles as AdminBundles;
+use App\Livewire\Admin\JetonsApi as AdminJetonsApi;
 use App\Livewire\Admin\Licence as AdminLicence;
 use App\Livewire\Admin\MisesAJour as AdminMisesAJour;
+use App\Livewire\Admin\SauvegardesEcran as AdminSauvegardes;
+use App\Livewire\Admin\Webhooks as AdminWebhooks;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\ResetPassword;
@@ -50,6 +55,11 @@ Route::prefix('super-admin')->name('super.')->middleware('central')->withoutMidd
         Route::post('/organisations/{organisation}/reactiver', [SuperAdminOrganisationsController::class, 'reactiver'])->name('organisations.reactivate');
     });
 });
+
+// PWA : manifeste, service worker (portée racine, servi par une route) et page hors ligne publique.
+Route::get('/manifest.webmanifest', [PwaController::class, 'manifeste'])->name('pwa.manifest');
+Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->name('pwa.sw');
+Route::get('/hors-ligne', [PwaController::class, 'horsLigne'])->name('pwa.offline');
 
 Route::view('/', 'welcome')->name('home');
 Route::post('/langue', [LocaleController::class, 'update'])->name('locale.update');
@@ -109,6 +119,10 @@ Route::middleware('auth')->group(function (): void {
     Route::prefix('administration')->name('admin.')->group(function (): void {
         Route::get('/', [AdministrationController::class, 'index'])->name('home');
         Route::livewire('/bundles', AdminBundles::class)->middleware('permission:admin.bundles')->name('bundles');
+        Route::livewire('/sauvegardes', AdminSauvegardes::class)->middleware('permission:admin.backups')->name('backups');
+        Route::get('/sauvegardes/{nom}/telecharger', SauvegardeTelechargementController::class)->middleware('permission:admin.backups')->name('backups.download');
+        Route::livewire('/api', AdminJetonsApi::class)->middleware('permission:admin.api')->name('api');
+        Route::livewire('/webhooks', AdminWebhooks::class)->middleware('permission:admin.webhooks')->name('webhooks');
         Route::livewire('/licence', AdminLicence::class)->middleware('permission:admin.license')->name('license');
         Route::livewire('/mises-a-jour', AdminMisesAJour::class)->middleware('permission:admin.updates')->name('updates');
     });

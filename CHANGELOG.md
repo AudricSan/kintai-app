@@ -1,0 +1,30 @@
+# Changelog
+
+Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La version du noyau est dans `config/kintai.php`.
+
+## Non publié (jalon 6b : finitions de la v1)
+
+### Ajouté
+
+- **API REST v1** (`/api/v1`) : jetons Bearer par utilisateur dans la base de l'organisation (hachés, montrés une seule fois, expiration, lecture seule), droits RBAC relus à chaque requête, pagination `{data, meta}` (20 par défaut, 200 au plus), plafond par jeton. Ressources : magasins, utilisateurs, types de shift, shifts (écriture par `ShiftWriter`), disponibilités, demandes (décision par le moteur). Documentation : `docs/api-v1.md`.
+- **Webhooks sortants** signés (HMAC-SHA256 sur l'horodatage et le corps), secret chiffré, trois tentatives, aucune redirection suivie, protection SSRF en SaaS ; événements `shift.created`, `shift.updated`, `shift.deleted`, `demande.decided`.
+- **Contrat de bundle, révision 2** : `Bundle::routesApi()` (routes d'API des bundles sous `/api/v1/extensions/<slug>`) et `Bundle::evenementsWebhook()`.
+- Écrans **Administration > Jetons d'API** et **Webhooks** (permissions `admin.api`, `admin.webhooks`, rôle propriétaire).
+- **PWA** : manifeste, service worker servi par la route `/sw.js` (cache limité aux assets de build, jamais de HTML ni d'API), page hors ligne, version du cache dérivée automatiquement du build.
+- **Sauvegardes** : commande `kintai:backup` (bases de toutes les organisations et fichiers, archive zip, rétention), planifiée chaque nuit, écran d'administration (auto-hébergé), endpoint `POST /api/cron/sauvegarde` protégé par jeton Bearer (`KINTAI_CRON_TOKEN`), restauration documentée (`docs/sauvegardes.md`).
+- **Installateur web** `public/install.php` (sans Node) : prérequis, SQLite ou MySQL, `.env` sans exposition de secret, migrations, organisation et propriétaire, licence facultative, verrou (aussi pour les instances existantes), reprise après interruption.
+- **Tableau de bord** : widgets du noyau (shifts du jour dans le fuseau de chaque magasin, demandes à traiter, absences du jour) puis widgets des bundles.
+- Documentation : installation, création de bundle, API, sauvegardes, `docs/PARITE.md`.
+
+### Modifié
+
+- Catalogue de permissions : `admin.api`, `admin.webhooks`, `admin.backups` (attribuées au propriétaire par migration).
+- `ContractVersion::REVISION` passe à 2.
+
+## Jalon 6a : licence, mises à jour, administration
+
+Client de licence (jeton RS256, quotas, mode dégradé), mises à jour par archive signée Ed25519 avec retour arrière, écran des bundles, espace d'administration regroupé, espace super-admin SaaS. Voir `docs/dev.md`.
+
+## Jalons 1 à 5
+
+Squelette multi-tenant, noyau métier (utilisateurs, magasins, shifts, rôles), moteur de plugins, grille de planning, moteur de demandes, notifications, absences. Voir `docs/dev.md`.

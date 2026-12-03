@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Admin\RegistreActionsBundles;
+use App\Api\JetonsApi;
 use App\Auth\PermissionCatalog;
 use App\Auth\Permissions;
 use App\Auth\TenantSessionGuard;
@@ -18,18 +19,23 @@ use App\Maj\SauvegardeBase;
 use App\Maj\StatutMaj;
 use App\Maj\Updater;
 use App\Maj\VerificateurSignature;
+use App\Models\ApiToken;
 use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Shifts\DatabaseUserHasUpcomingShifts;
 use App\Services\UserHasUpcomingShifts;
+use App\Webhooks\EmettreDemandeDecidee;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Kintai\Contract\Administration\ActionsAdminBundles;
@@ -86,6 +92,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Notifications d'une demande : envoyées après validation de la transaction du moteur de demandes.
         Event::listen(DemandeChangee::class, [NotifierChangement::class, 'handle']);
+        Event::listen(DemandeChangee::class, [EmettreDemandeDecidee::class, 'handle']);
 
         // @permission('cle') : permission détenue dans au moins un périmètre (global ou un magasin), pour le menu.
         // @can ne conviendrait pas : sans magasin il exige un rôle global et cacherait le menu aux managers d'un magasin.
@@ -128,6 +135,15 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return $garde;
+        });
+
+        // API REST : garde par jeton Bearer (sans session), puis plafond par organisation et par jeton (ou par IP).
+        Auth::viaRequest('jeton', fn (Request $request): ?User => app(JetonsApi::class)->utilisateurDe($request));
+        RateLimiter::for('api', function (Request $request): Limit {
+            $jeton = $request->attributes->get(JetonsApi::ATTRIBUT);
+
+            return Limit::perMinute((int) config('kintai.api.limite_par_minute'))
+                ->by((string) tenant()?->getTenantKey().'|'.($jeton instanceof ApiToken ? 'jeton:'.$jeton->id : 'ip:'.$request->ip()));
         });
 
         // Laravel ne replie pas les clés JSON manquantes sur la langue de repli (seuls les

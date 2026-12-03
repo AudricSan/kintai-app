@@ -10,6 +10,7 @@ use App\Models\Shift;
 use App\Models\ShiftType;
 use App\Models\Store;
 use App\Models\User;
+use App\Webhooks\Webhooks;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -49,7 +50,10 @@ final class ShiftWriter
         $this->avertissements = [];
         $this->autoriser($acteur, 'shifts.create', (int) ($donnees['store_id'] ?? 0));
 
-        return $this->enregistrer($acteur, new Shift, $donnees, $forcerDisponibilite);
+        $shift = $this->enregistrer($acteur, new Shift, $donnees, $forcerDisponibilite);
+        $this->emettre('shift.created', $shift);
+
+        return $shift;
     }
 
     /**
@@ -69,7 +73,10 @@ final class ShiftWriter
         // Déplacer un shift vers un autre magasin demande aussi le droit sur le magasin d'arrivée.
         $this->autoriser($acteur, 'shifts.update', (int) ($donnees['store_id'] ?? $actuel->store_id));
 
-        return $this->enregistrer($acteur, $actuel, $donnees, $forcerDisponibilite);
+        $shift = $this->enregistrer($acteur, $actuel, $donnees, $forcerDisponibilite);
+        $this->emettre('shift.updated', $shift);
+
+        return $shift;
     }
 
     /** @throws AuthorizationException */
@@ -80,6 +87,15 @@ final class ShiftWriter
         $this->autoriser($acteur, 'shifts.delete', $actuel->store_id);
 
         $actuel->delete();
+        $this->emettre('shift.deleted', $actuel);
+    }
+
+    /** Webhook sortant (hors transaction, jamais bloquant) : l'horaire est celui du magasin, sans les notes. */
+    private function emettre(string $evenement, Shift $shift): void
+    {
+        $shift->loadMissing(['store', 'employe']);
+
+        app(Webhooks::class)->emettre($evenement, (new ShiftPresenter)->toArray($shift));
     }
 
     /**
