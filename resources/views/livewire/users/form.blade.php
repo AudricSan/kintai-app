@@ -48,6 +48,21 @@
                             <option value="{{ $role->id }}">{{ $role->nom }}</option>
                         @endforeach
                     </select>
+                    @if (in_array($store->id, $magasinsTaux, true))
+                        <label for="taux-{{ $store->id }}">{{ __('users.hourly_rate') }}</label>
+                        <input id="taux-{{ $store->id }}" type="number" min="0" step="1" inputmode="numeric" wire:model="taux.{{ $store->id }}">
+                        <label for="taux-date-{{ $store->id }}">{{ __('users.rate_effective_from') }}</label>
+                        <input id="taux-date-{{ $store->id }}" type="date" wire:model="taux_date.{{ $store->id }}">
+                        @error('taux.'.$store->id) <p role="alert">{{ $message }}</p> @enderror
+                        @error('taux_date.'.$store->id) <p role="alert">{{ $message }}</p> @enderror
+                        @if (! empty($historiques[$store->id]) && count($historiques[$store->id]) > 0)
+                            <ul>
+                                @foreach ($historiques[$store->id] as $ligne)
+                                    <li>{{ __('users.rate_history_line', ['date' => $ligne->getRawOriginal('effectif_du'), 'montant' => $ligne->montant]) }}</li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    @endif
                 </div>
             @endforeach
             @error('magasins') <p role="alert">{{ $message }}</p> @enderror

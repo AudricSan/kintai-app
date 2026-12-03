@@ -642,5 +642,14 @@
     "install.license_result_ignoree": "ライセンス未入力のため、無料プランが適用されます。",
     "install.license_result_activee": "ライセンスを有効化しました。",
     "install.license_result_echec": "ライセンスを有効化できませんでした（キー拒否またはサーバー到達不可）。「管理 > ライセンス」から再試行できます。",
-    "install.license_result_sans_serveur": "このインストールにはライセンスサーバー（KINTAI_LICENCE_URL）が設定されていないため、入力したキーは保存されませんでした。"
+    "install.license_result_sans_serveur": "このインストールにはライセンスサーバー（KINTAI_LICENCE_URL）が設定されていないため、入力したキーは保存されませんでした。",
+    "permissions.category.salaries": "給与",
+    "users.hourly_rate": "時給（整数、1時間あたり）",
+    "users.rate_effective_from": "適用開始日",
+    "users.rate_history_line": ":date から：1時間 :montant",
+    "shifts.cost": "人件費",
+    "shifts.cost_unknown": "時給未設定",
+    "shifts.cost_totals": "従業員別の人件費",
+    "shifts.cost_week_total": "週合計（:magasin）",
+    "shifts.cost_missing_rate": "時給が未設定のシフトが :nombre 件あります。合計には含まれません。"
 }

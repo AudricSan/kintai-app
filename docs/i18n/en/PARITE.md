@@ -25,6 +25,7 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | License | License server client, quotas, degraded mode |
 | Bundle engine | Versioned contract (revision 2), per-organization activation, administration screen |
 | Multi-tenant SaaS, super-admin | One database per organization; super-admin area (organizations, suspension) |
+| Shift cost calculation and per-employee rates | Core: `CoutShift` (single source: net duration x rate, integer, rounded half up, currency `KINTAI_DEVISE`, JPY by default); rate per employee and per store, history by effective date; `salaries.view` / `salaries.manage` permissions (owner only by default); cost, per-employee subtotals and week total in the shift list; rate entered in the user form. **Out of scope**: night/holiday premiums, per-shift-type rates (`ShiftWageCalculator` bands), per-shift rate or minutes override, cost in the grid and REST API, rate-change audit log |
 
 ## Official bundles not yet built
 
@@ -34,7 +35,7 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Shift swaps (`shift-swap`) | Proposal, acceptance, application by a manager | Request engine type; overlaps with open shifts |
 | Open shifts (`shift-claim`) | Publishing, applications, approval | Request type; section of the shift form |
 | Daily report (`daily-report`) | Draft, submitted, validated; sales | Provides the sales read by payroll |
-| Payroll (`salary-report`) | Pre-filled monthly reports, PDF | Depends on the daily report; reuse `ShiftWageCalculator::costOf` as the single source |
+| Payroll (`salary-report`) | Pre-filled monthly reports, PDF | Depends on the daily report; build on the core `CoutShift` as the single source, with no second calculation |
 | Messaging (`messaging`) | Internal messaging | Reuse existing notifications |
 | Directory (`team-directory`) | Extended profile and directory | Profile section |
 | Store photos (`store-photos`) | Weekly photos of the sales floor | Requires the per-organization file service (see below) |
@@ -52,7 +53,6 @@ v1 is deliberately the core and the plugin engine: parity is delivered bundle by
 | Editable themes | Remaining | Today: fixed light/dark theme with a toggle; an owner-editable palette is still to do |
 | Editing translations from the interface | Remaining | The `lang/*.json` files are edited by hand; the old "Languages" page does not exist |
 | Instance settings (identity, time zone, maintenance, email, test send) | Remaining | Group into a single tabbed page |
-| Shift cost calculation and per-employee rates | Remaining | A payroll dependency; a single source |
 | PDF/Excel exports (planning, users, activity) | Remaining | A4 printing of the planning is done |
 | Activity log (audit) | Remaining | See also the API (`/activity` of the old API) |
 | iCal and Google calendars | Remaining | Token-based iCal feed, Google sync |

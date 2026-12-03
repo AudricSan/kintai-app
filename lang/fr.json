@@ -642,5 +642,14 @@
     "install.license_result_ignoree": "Aucune licence saisie : le palier gratuit s'applique.",
     "install.license_result_activee": "Licence activée.",
     "install.license_result_echec": "La licence n'a pas pu être activée (clé refusée ou serveur injoignable). Vous pourrez réessayer dans Administration > Licence.",
-    "install.license_result_sans_serveur": "Aucun serveur de licences n'est configuré sur cette installation (KINTAI_LICENCE_URL) : la clé saisie n'a pas été enregistrée."
+    "install.license_result_sans_serveur": "Aucun serveur de licences n'est configuré sur cette installation (KINTAI_LICENCE_URL) : la clé saisie n'a pas été enregistrée.",
+    "permissions.category.salaries": "Salaires",
+    "users.hourly_rate": "Taux horaire (entier, par heure)",
+    "users.rate_effective_from": "Taux applicable à partir du",
+    "users.rate_history_line": "Depuis le :date : :montant par heure",
+    "shifts.cost": "Coût",
+    "shifts.cost_unknown": "Aucun taux",
+    "shifts.cost_totals": "Coût par employé",
+    "shifts.cost_week_total": "Total de la semaine, :magasin",
+    "shifts.cost_missing_rate": ":nombre shift(s) sans taux horaire : leur coût n'est pas compté dans les totaux."
 }

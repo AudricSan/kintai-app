@@ -12,6 +12,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ### Ajouté
 
+- **Coût de shift et taux horaires** : service unique `CoutShift` (durée nette × taux, entiers, arrondi au demi vers le haut, devise `KINTAI_DEVISE`, JPY par défaut) ; taux par employé et par magasin, historisés par date d'effet (table `taux_horaires`, un changement ajoute une ligne : le coût du passé ne bouge pas) ; permissions `salaries.view` et `salaries.manage` (propriétaire par migration, aucun autre rôle) ; coût, sous-totaux par employé et total de semaine dans la liste des shifts ; saisie du taux dans le formulaire utilisateur. Hors périmètre : majorations, taux par type de shift, ajustement par shift, grille et API.
 - **API REST v1** (`/api/v1`) : jetons Bearer par utilisateur dans la base de l'organisation (hachés, montrés une seule fois, expiration, lecture seule), droits RBAC relus à chaque requête, pagination `{data, meta}` (20 par défaut, 200 au plus), plafond par jeton. Ressources : magasins, utilisateurs, types de shift, shifts (écriture par `ShiftWriter`), disponibilités, demandes (décision par le moteur). Documentation : `docs/api-v1.md`.
 - **Webhooks sortants** signés (HMAC-SHA256 sur l'horodatage et le corps), secret chiffré, trois tentatives, aucune redirection suivie, protection SSRF en SaaS ; événements `shift.created`, `shift.updated`, `shift.deleted`, `demande.decided`.
 - **Contrat de bundle, révision 2** : `Bundle::routesApi()` (routes d'API des bundles sous `/api/v1/extensions/<slug>`) et `Bundle::evenementsWebhook()`.

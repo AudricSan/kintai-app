@@ -642,5 +642,14 @@
     "install.license_result_ignoree": "No licence entered: the free tier applies.",
     "install.license_result_activee": "Licence activated.",
     "install.license_result_echec": "The licence could not be activated (key refused or server unreachable). You can retry in Administration > Licence.",
-    "install.license_result_sans_serveur": "No licence server is configured on this installation (KINTAI_LICENCE_URL): the key you entered was not saved."
+    "install.license_result_sans_serveur": "No licence server is configured on this installation (KINTAI_LICENCE_URL): the key you entered was not saved.",
+    "permissions.category.salaries": "Salaries",
+    "users.hourly_rate": "Hourly rate (whole number, per hour)",
+    "users.rate_effective_from": "Rate applies from",
+    "users.rate_history_line": "Since :date: :montant per hour",
+    "shifts.cost": "Cost",
+    "shifts.cost_unknown": "No rate",
+    "shifts.cost_totals": "Cost per employee",
+    "shifts.cost_week_total": "Week total, :magasin",
+    "shifts.cost_missing_rate": ":nombre shift(s) without an hourly rate: their cost is not counted in the totals."
 }
