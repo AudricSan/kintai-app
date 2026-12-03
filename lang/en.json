@@ -642,5 +642,22 @@
     "install.license_result_ignoree": "No licence entered: the free tier applies.",
     "install.license_result_activee": "Licence activated.",
     "install.license_result_echec": "The licence could not be activated (key refused or server unreachable). You can retry in Administration > Licence.",
-    "install.license_result_sans_serveur": "No licence server is configured on this installation (KINTAI_LICENCE_URL): the key you entered was not saved."
+    "install.license_result_sans_serveur": "No licence server is configured on this installation (KINTAI_LICENCE_URL): the key you entered was not saved.",
+    "profile.title": "My profile",
+    "profile.avatar": "Profile picture",
+    "profile.avatar_choose": "Choose an image",
+    "profile.avatar_upload": "Upload image",
+    "profile.avatar_remove": "Remove picture",
+    "profile.avatar_hint": "JPEG, PNG or WebP, at most :max MB, at least :min × :min pixels. The image is cropped to a square and optimised; metadata (GPS position, device) is removed.",
+    "profile.avatar_saved": "Profile picture saved.",
+    "profile.avatar_removed": "Profile picture removed.",
+    "profile.saved": "Profile saved.",
+    "profile.default_language": "Organisation's default language",
+    "profile.theme_hint": "Switch between light and dark theme with the button in the header; it is remembered in this browser.",
+    "profile.error_gd": "Image processing is not available on this server (PHP GD extension).",
+    "profile.error_size": "The image is empty or larger than :max MB.",
+    "profile.error_type": "File rejected: it is not a valid JPEG, PNG or WebP image.",
+    "profile.error_too_small": "The image is too small (at least :min × :min pixels).",
+    "profile.error_too_large": "The image is too large (at most :max pixels per side).",
+    "profile.error_storage": "The image could not be saved."
 }

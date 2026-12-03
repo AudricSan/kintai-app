@@ -49,7 +49,7 @@
             <tbody>
                 @foreach ($users as $user)
                     <tr wire:key="user-{{ $user->id }}">
-                        <td>{{ $user->nom }}</td>
+                        <td><span class="user-chip"><x-avatar :user="$user" /> {{ $user->nom }}</span></td>
                         <td>{{ $user->email }}</td>
                         <td>{{ $user->stores->pluck('nom')->implode(', ') }}</td>
                         <td>{{ $user->roles->pluck('nom')->unique()->implode(', ') }}</td>
