@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Absences\Absences;
 use App\Auth\Permissions;
 use App\Models\Shift;
 use App\Models\ShiftType;
@@ -23,7 +24,10 @@ use Illuminate\Support\Facades\Lang;
  */
 final class PlanningController extends Controller
 {
-    public function __construct(private readonly SemaineMagasin $semaines) {}
+    public function __construct(
+        private readonly SemaineMagasin $semaines,
+        private readonly Absences $absences,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -79,6 +83,21 @@ final class PlanningController extends Controller
             ->get()
             ->groupBy('date_locale');
 
+        // Absences (bundles actifs) des employés du magasin sur les semaines affichées : nom et libellé par jour.
+        $employesDuMagasin = $this->employesDuMagasin($store);
+        $noms = $employesDuMagasin->pluck('nom', 'id');
+        $absencesParJour = [];
+
+        foreach ($this->absences->pour($employesDuMagasin->modelKeys(), $debut->format('Y-m-d'), $fin->format('Y-m-d')) as $absence) {
+            if ($employe > 0 && $absence->utilisateurId !== $employe) {
+                continue;
+            }
+
+            for ($j = max($absence->debut, $debut->format('Y-m-d')); $j <= min($absence->fin, $fin->format('Y-m-d')); $j = CarbonImmutable::parse($j)->addDay()->format('Y-m-d')) {
+                $absencesParJour[$j][] = $noms->get($absence->utilisateurId, '').' : '.$absence->libelle;
+            }
+        }
+
         $semaines = [];
         for ($ligne = $debut; $ligne->lessThanOrEqualTo($fin); $ligne = $ligne->addDays(7)) {
             $semaines[] = array_map(fn (int $i): CarbonImmutable => $ligne->addDays($i), range(0, 6));
@@ -97,6 +116,7 @@ final class PlanningController extends Controller
             'aujourdhui' => $this->semaines->aujourdhui($store),
             'semaines' => $semaines,
             'shifts' => $shifts,
+            'absences' => $absencesParJour,
             'jours' => array_map(fn (int $i): int => (($store->semaine_debut - 1 + $i) % 7) + 1, range(0, 6)),
         ]);
     }

@@ -1,0 +1,14 @@
+{
+    "slug": "demande-test",
+    "nom": "Demande test",
+    "version": "1.0.0",
+    "noyau_min": "0.4.0",
+    "auteur": "Test",
+    "confiance": "tiers",
+    "classe": "Kintai\\Bundles\\DemandeTest\\DemandeTestBundle",
+    "autoload": {
+        "Kintai\\Bundles\\DemandeTest\\": "src/"
+    },
+    "contrat": 1,
+    "contrat_revision": 1
+}

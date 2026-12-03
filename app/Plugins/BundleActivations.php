@@ -38,6 +38,20 @@ final class BundleActivations
         return $this->cache[$cle] ??= $this->lire($cle);
     }
 
+    /** @return list<LoadedBundle> bundles chargés ET actifs sur l'organisation courante */
+    public function bundlesActifs(): array
+    {
+        $bundles = [];
+
+        foreach ($this->actifs() as $slug) {
+            if (($charge = $this->chargeur->charge($slug)) !== null) {
+                $bundles[] = $charge;
+            }
+        }
+
+        return $bundles;
+    }
+
     public function estActif(string $slug): bool
     {
         return in_array($slug, $this->actifs(), true);

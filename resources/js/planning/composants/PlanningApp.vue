@@ -26,6 +26,7 @@ const donnees = reactive({
     employes: [],
     types: [],
     shifts: [],
+    absences: [],
     droits: { creer: false, modifier: false, supprimer: false },
 });
 
@@ -57,6 +58,23 @@ const employesAffiches = computed(() =>
     donnees.employes.filter((employe) => filtreEmploye.value === '' || employe.id === Number(filtreEmploye.value)),
 );
 
+/** Absences (congés...) d'un jour local, avec le filtre d'employé de l'écran ; texte déjà traduit côté serveur. */
+function absencesDuJour(jour, employeId, avecNom) {
+    return donnees.absences
+        .filter(
+            (absence) =>
+                absence.debut <= jour &&
+                absence.fin >= jour &&
+                (employeId === null || absence.user_id === employeId) &&
+                (filtreEmploye.value === '' || absence.user_id === Number(filtreEmploye.value)),
+        )
+        .map((absence) => {
+            const nom = donnees.employes.find((employe) => employe.id === absence.user_id)?.nom ?? '';
+
+            return avecNom && nom !== '' ? nom + ' : ' + absence.libelle : absence.libelle;
+        });
+}
+
 const colonnes = computed(() => {
     if (vue.value === 'jour') {
         return employesAffiches.value.map((employe) => ({
@@ -65,6 +83,7 @@ const colonnes = computed(() => {
             employeId: employe.id,
             titre: employe.nom,
             sousTitre: '',
+            absences: absencesDuJour(date.value, employe.id, false),
         }));
     }
 
@@ -74,6 +93,7 @@ const colonnes = computed(() => {
         employeId: null,
         titre: formaterDate(jour, { weekday: 'short' }),
         sousTitre: formaterDate(jour, { day: 'numeric', month: 'short' }),
+        absences: absencesDuJour(jour, null, true),
     }));
 });
 

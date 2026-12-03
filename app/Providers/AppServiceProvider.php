@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Auth\PermissionCatalog;
 use App\Auth\Permissions;
 use App\Auth\TenantSessionGuard;
+use App\Demandes\Events\DemandeChangee;
+use App\Demandes\NotifierChangement;
 use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
@@ -14,6 +16,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\ServiceProvider;
@@ -49,6 +52,9 @@ class AppServiceProvider extends ServiceProvider
         foreach (PermissionCatalog::toutesConnues() as $cle) {
             Permissions::definirGate($cle);
         }
+
+        // Notifications d'une demande : envoyées après validation de la transaction du moteur de demandes.
+        Event::listen(DemandeChangee::class, [NotifierChangement::class, 'handle']);
 
         // @permission('cle') : permission détenue dans au moins un périmètre (global ou un magasin), pour le menu.
         // @can ne conviendrait pas : sans magasin il exige un rôle global et cacherait le menu aux managers d'un magasin.

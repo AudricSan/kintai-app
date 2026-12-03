@@ -134,7 +134,10 @@ final class PlanningImpressionTest extends TenancyTestCase
     {
         $css = (string) file_get_contents(resource_path('css/planning.css'));
 
-        $this->assertMatchesRegularExpression('/@page\s*\{[^}]*size:\s*A4 landscape/', $css);
+        // Page nommée : le format paysage ne s'applique qu'à la page d'impression, jamais aux autres pages.
+        $this->assertMatchesRegularExpression('/@page\s+planning\s*\{[^}]*size:\s*A4 landscape/', $css);
+        $this->assertDoesNotMatchRegularExpression('/@page\s*\{/', $css);
+        $this->assertMatchesRegularExpression('/\.impression\s*\{[^}]*page:\s*planning/', $css);
         $this->assertStringContainsString('grid-template-columns: repeat(7, 1fr)', $css);
     }
 

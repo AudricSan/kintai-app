@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Shifts;
 
+use App\Absences\Absences;
 use App\Auth\Permissions;
 use App\Models\Shift;
 use App\Models\ShiftType;
@@ -34,6 +35,7 @@ final class ShiftWriter
         private readonly ShiftTimeResolver $resolveur,
         private readonly ConflictDetector $conflits,
         private readonly AvailabilityChecker $disponibilites,
+        private readonly Absences $absences,
     ) {}
 
     /**
@@ -132,6 +134,10 @@ final class ShiftWriter
                 throw ValidationException::withMessages(['chevauchement' => __('shifts.error_overlap')]);
             }
 
+            // Sous le verrou de la ligne employé, comme le chevauchement : MoteurDemandes verrouille la même ligne pour
+            // décider d'une demande, donc un congé approuvé en même temps qu'un shift ne passe pas entre les deux (MySQL).
+            $this->refuserSiAbsent($userId, $store, $shift);
+
             $shift->fill([
                 'store_id' => $store->id,
                 'user_id' => $userId,
@@ -151,6 +157,28 @@ final class ShiftWriter
         $this->avertissements = $forcerDisponibilite ? [] : $this->disponibilites->warnings($userId, $store->id, $shift->date_locale);
 
         return $shift;
+    }
+
+    /**
+     * Une absence bloquante (fournie par un bundle actif) sur un des jours locaux du shift l'interdit. Un shift de
+     * nuit touche deux jours ; fin à minuit pile ne touche pas le lendemain.
+     *
+     * @throws ValidationException
+     */
+    private function refuserSiAbsent(int $userId, Store $store, Shift $shift): void
+    {
+        $du = $shift->date_locale;
+        $au = $shift->finUtc()->subMinute()->setTimezone($store->fuseau)->format('Y-m-d');
+
+        foreach ($this->absences->pour([$userId], $du, max($du, $au)) as $absence) {
+            if ($absence->bloquante) {
+                throw ValidationException::withMessages(['absence' => __('shifts.error_absence', [
+                    'libelle' => $absence->libelle,
+                    'debut' => $absence->debut,
+                    'fin' => $absence->fin,
+                ])]);
+            }
+        }
     }
 
     /** @throws AuthorizationException */

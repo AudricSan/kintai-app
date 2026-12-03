@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Services\Shifts;
 
+use App\Absences\Absences;
 use App\Models\Availability;
 use DateTimeImmutable;
 
-/** Avertissements de disponibilité : de l'information, jamais un blocage. */
+/** Avertissements de disponibilité et d'absence non bloquante : de l'information, jamais un blocage. */
 final class AvailabilityChecker
 {
+    public function __construct(private readonly Absences $absences) {}
+
     /**
      * Clés de traduction des avertissements pour cet employé, ce magasin et ce jour local.
      * Vide si l'employé n'a rien déclaré pour ce jour dans ce magasin.
@@ -31,6 +34,17 @@ final class AvailabilityChecker
             ->where('disponible', false)
             ->exists();
 
-        return $indisponible ? ['shifts.warning_unavailable'] : [];
+        $avertissements = $indisponible ? ['shifts.warning_unavailable'] : [];
+
+        // Absence non bloquante déclarée par un bundle : à confirmer comme une indisponibilité.
+        foreach ($this->absences->pour([$userId], $dateLocale, $dateLocale) as $absence) {
+            if (! $absence->bloquante) {
+                $avertissements[] = 'shifts.warning_absence';
+
+                break;
+            }
+        }
+
+        return $avertissements;
     }
 }

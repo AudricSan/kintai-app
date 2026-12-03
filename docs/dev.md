@@ -321,7 +321,7 @@ Non rejoué à la main : `BundleRoutesTest`, `BundleSurfaceTest`, `BundleListene
 
 Pages (`PlanningController`) : `/planning` (grille semaine/jour, îlot Vue), `/planning/mois` (calendrier mensuel rendu
 par Blade), `/shifts` (liste Livewire, filtres magasin/semaine/employé/type instantanés), `/planning/impression`
-(A4 paysage, 7 jours sur une page, sans colonne de noms ; `autoprint=1` ouvre la boîte d'impression). Les onglets sont
+(A4 paysage par la page CSS nommée « planning » appliquée à `.impression` seulement, 7 jours sur une page, sans colonne de noms ; `autoprint=1` ouvre la boîte d'impression). Les onglets sont
 le composant `x-planning.onglets`. Un magasin hors périmètre de `shifts.view` répond 403 (jamais remplacé en silence).
 
 API interne (`PlanningApiController`, session + CSRF, JSON, routes `planning.api.*`) : `GET /planning/api/donnees`
@@ -354,6 +354,103 @@ détail).
 
 Tests front : `npm test` (ou `composer test:front`). Non rejoué en navigateur réel : le glisser est testé sous jsdom avec
 une mise en page simulée ; un passage à la main sur de vrais écrans (souris, tactile, lecteur d'écran) reste à faire.
+
+## Moteur de demandes, notifications et absences (jalon 5)
+
+### Contrat : révision 1 (compatible)
+
+`ContractVersion::COURANTE` reste 1 : un bundle écrit pour le jalon 3 (dont `bundles-exemple/exemple`) se charge sans
+changement. Les nouveautés sont des méthodes **optionnelles** de `Bundle` et de nouvelles classes ; un bundle qui s'en sert
+déclare `"contrat_revision": 1` dans `bundle.json` (le chargeur refuse un bundle qui déclare des types de demande ou des
+fournisseurs d'absences sans cette révision, et le manifeste refuse une révision que le noyau ne connaît pas). Le noyau passe en
+0.4.0 (`noyau_min` des bundles qui en dépendent). Règle pour la suite : ne jamais ajouter de méthode à une interface existante
+(`PluginHost`...), seulement à `Bundle` (avec une valeur par défaut) ou de nouvelles classes ; un changement incompatible
+incrémente `COURANTE`.
+
+- `Bundle::typesDeDemande()` : liste de `Demandes\TypeDeDemande` (clé locale, libellé, permissions « demander » et « approuver »
+  du noyau ou du bundle, `champs()` du formulaire, `valider()` des règles croisées qui lève `DonneesInvalides`, `resume()`,
+  `apresChangement()`). Identifiant global : `<slug>.<cle>`.
+- `Bundle::fournisseursAbsences()` : liste de `Absences\FournisseurAbsences` (`absences(list<int> $utilisateurs, $du, $au)`
+  renvoie des `Absence` : dates locales `Y-m-d` bornes incluses, libellé traduit, `bloquante`).
+- `Demandes\Statut` (brouillon, en attente, approuvée, refusée, annulée) porte la machine d'état : `transitions()`.
+
+### Moteur de demandes (`App\Demandes\MoteurDemandes`)
+
+Unique point d'écriture (écrans, plus tard API). Tables par organisation : `demandes` (type, demandeur, magasin, statut,
+`donnees` JSON validées par le type, décideur, commentaire) et `demande_evenements` (historique d'audit).
+
+- Transitions : brouillon -> en attente (soumettre) ou annulée ; en attente -> approuvée, refusée (approbateur) ou annulée
+  (demandeur) ; approuvée -> annulée (demandeur, ou approbateur qui révoque). Refusée et annulée sont finales.
+- Chaque action recharge la demande en base **dans la transaction, ligne verrouillée** (MySQL), vérifie que le type est toujours
+  disponible (bundle actif sur l'organisation, sinon 404), **ré-autorise sur le magasin de la demande tel qu'en base**, puis fait
+  une mise à jour **conditionnelle sur l'ancien statut** (protège aussi SQLite) : une double décision lève `TransitionInvalide`.
+  Historique et `apresChangement()` du type sont dans la même transaction (une exception du bundle annule le changement). La ligne
+  de l'employé demandeur est verrouillée comme dans `ShiftWriter` : une décision et l'écriture d'un shift du même employé, ou deux
+  dépôts simultanés (chevauchement, solde), passent l'un après l'autre. Comme pour tout `lockForUpdate`, seul MySQL est protégé (non testable en SQLite).
+- Droits : déposer = permission « demander » du type sur le magasin + compte actif affecté à ce magasin ; approuver, refuser =
+  permission « approuver » sur le magasin, **jamais sur sa propre demande** ; annuler = le demandeur (même s'il a perdu le droit de
+  déposer) ou un approbateur pour une demande déjà approuvée. Un tiers ne voit pas la demande (404, jamais 403 : on ne révèle
+  pas l'existence) ; un approbateur ne voit pas les brouillons.
+- Les clés de `donnees` non déclarées par `champs()` sont écartées ; formes (date, entier, longueur) validées par le noyau avant
+  `valider()` du type.
+- Écrans (Livewire `csp_safe`, aucun identifiant de demande n'est une preuve de droit : `#[Locked]` et rechargement) :
+  `/demandes` (mes demandes), `/demandes/creer`, `/demandes/{id}` (détail, historique, actions), `/demandes/{id}/modifier`
+  (brouillon), `/demandes/a-traiter`. Menu : « Mes demandes » si l'utilisateur peut déposer un type disponible, « À traiter (n) »
+  s'il peut en traiter.
+
+### Notifications
+
+Boîte in-app (table `notifications`) et e-mail, par type (`App\Notifications\TypeNotification`) et par canal selon les préférences
+de l'utilisateur (`notification_preferences`, tout activé par défaut ; écran `/notifications/preferences`).
+
+- Le moteur annonce chaque changement par l'événement `DemandeChangee`, **après** la transaction ; `NotifierChangement` choisit
+  les destinataires : soumise = approbateurs du magasin ; approuvée ou refusée = le demandeur ; annulée = approbateurs (par le
+  demandeur) ou demandeur (par un tiers). Un brouillon ne notifie personne, un compte désactivé non plus.
+- In-app écrite tout de suite ; e-mail par la **file d'attente centrale** (`NotificationKintaiMail`, `ShouldQueue`) : le job porte
+  `tenant_id`, le worker initialise l'organisation et le destinataire est relu dans sa base. Vérifié avec le vrai worker
+  (`NotificationsDemandesTest`). `NotificationKintaiMail` est `RequiresTenant` : la garde de charge utile regarde aussi la notification
+  portée par `SendQueuedNotifications`, donc un envoi hors organisation échoue au lieu de partir sans `tenant_id`.
+- Le message stocké est une **clé de langue + paramètres** (`Rendu`) : `xxx_cle` est traduit, `demande` devient `:resume`
+  (recalculé par le type). Rendu dans la langue du lecteur (écran) ou du destinataire (e-mail, `User::preferredLocale()`).
+- Une panne d'envoi est journalisée et n'annule jamais la décision ; les vues d'e-mail (`resources/views/mail`) n'ont ni
+  ressource distante ni style.
+
+### Absences : le point d'extension du planning
+
+`App\Absences\Absences` agrège les fournisseurs des bundles **actifs** de l'organisation (un fournisseur qui lève est ignoré avec un
+avertissement). Désactiver le bundle retire tout : plus d'absence, plus de blocage.
+
+- `ShiftWriter` (dans la transaction, après le verrou employé) : absence **bloquante** sur un des jours locaux du shift (un shift
+  de nuit touche deux jours ; fin à minuit pile ne touche pas le lendemain) = `ValidationException` clé `absence`. Absence **non
+  bloquante** = avertissement `shifts.warning_absence` dans `AvailabilityChecker` (même confirmation que les disponibilités).
+- `GET /planning/api/donnees` renvoie `absences` (employés du magasin, fenêtre demandée) ; la grille les affiche sous l'en-tête du
+  jour (vue semaine : « Nom : libellé ») ou de l'employé (vue jour), le calendrier mensuel dans la case du jour.
+- Limite : rien n'avertit à l'approbation qu'un shift existe déjà sur la période (le shift existant n'est pas supprimé).
+
+### Bundle « congés » (`kintai-bundle-timeoff`, dépôt voisin)
+
+Type `timeoff.conges` (début, fin incluse, motif), permissions `timeoff.request`, `timeoff.approve`, `timeoff.configure`, absence
+bloquante pour un congé approuvé, solde annuel facultatif (réglage `jours par an`, jours calendaires, demandes en attente et
+approuvées, une demande à cheval sur deux années compte pour chacune), page `/extensions/timeoff/reglages`. Tables : `timeoff_demandes`
+(tenue à jour par `apresChangement`, sert au chevauchement, au solde et aux absences) et `timeoff_reglages`. Pas de jours ouvrés ni
+fériés ni demi-journées. À l'activation seul le rôle propriétaire reçoit les clés : les autres rôles se règlent dans l'écran des rôles.
+
+Tests : le dépôt a les siens (`../Kintai-app/vendor/bin/phpunit`, conteneur Illuminate minimal, SQLite en mémoire). Dans le noyau,
+`ParcoursBundleDeTestTest` (bundle `tests/fixtures/bundles/demande-test`, toujours exécuté) et `ParcoursCongesTest` (vrai dépôt,
+ignoré s'il est absent ; `KINTAI_BUNDLE_TIMEOFF_PATH` pour un autre emplacement) jouent le même parcours : demande, notification,
+approbation, absence dans la grille, shift refusé, annulation, et organisation sans le bundle.
+
+### Parcours manuel du jalon 5
+
+1. `KINTAI_BUNDLES_PATH` vers un dossier contenant `timeoff` (lien ou copie du dépôt), `kintai:tenants:migrate`, puis
+   `php artisan kintai:bundles:activate timeoff alpha` (en SaaS : `KINTAI_PLUGINS_OFFICIELS=timeoff`).
+2. Dans l'écran des rôles d'alpha : donner `timeoff.request` au rôle Employé et `timeoff.approve` au rôle Manager.
+3. Employé : « Mes demandes » > « Nouvelle demande », période puis « Soumettre » ; le manager voit la notification et « À traiter (1) ».
+4. Manager : ouvrir la demande, « Approuver » ; l'employé est notifié, la période apparaît dans la grille et le calendrier, et
+   créer un shift ce jour-là échoue avec le message d'absence.
+5. Employé : « Annuler la demande » ; la période se libère. Sur beta : ni menu, ni écran, ni absence.
+
+Non rejoué à la main : couvert par les tests ci-dessus (écrans Livewire et grille Vue testés sous jsdom, pas en navigateur réel).
 
 ## Logs et CI
 

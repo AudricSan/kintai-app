@@ -8,6 +8,7 @@ use App\Http\Middleware\ResolveOrganization;
 use App\Tenancy\IsolationGuard;
 use App\Tenancy\RequiresTenant;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
@@ -75,7 +76,11 @@ class TenancyServiceProvider extends ServiceProvider
             $commande = $payload['data']['commandName'] ?? null;
             $classe = is_object($commande) ? $commande::class : (string) $commande;
 
-            if (is_subclass_of($classe, RequiresTenant::class) && ! tenancy()->initialized) {
+            // Une notification en file voyage dans SendQueuedNotifications : c'est elle qui porte la marque RequiresTenant.
+            $exigeTenant = is_subclass_of($classe, RequiresTenant::class)
+                || ($commande instanceof SendQueuedNotifications && $commande->notification instanceof RequiresTenant);
+
+            if ($exigeTenant && ! tenancy()->initialized) {
                 throw new RuntimeException(
                     "Le job {$classe} exige une organisation : l'envoyer pendant qu'un tenant est initialisé "
                     .'(attention à ne pas renvoyer le dispatch depuis la closure de run()).'

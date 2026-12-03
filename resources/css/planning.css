@@ -364,6 +364,7 @@
 
 /* Impression : A4 paysage, 7 jours sur une page, pas de colonne de noms (le nom est dans chaque entrée) */
 .impression {
+    page: planning;
     padding: var(--space-4);
 }
 
@@ -424,7 +425,8 @@
     font-size: var(--font-size-sm);
 }
 
-@page {
+/* Page nommée : seule la page d'impression du planning (.impression) est en paysage. */
+@page planning {
     size: A4 landscape;
     margin: 8mm;
 }
@@ -448,4 +450,22 @@
     .impression__entree {
         font-size: var(--font-size-sm);
     }
+}
+
+/* Absences (fournies par les bundles actifs) : dans l'en-tête de colonne de la grille et dans le calendrier mensuel */
+.grille__absences {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-sm);
+}
+
+.grille__absence,
+.mois__absence {
+    display: block;
+    padding: 0 var(--space-1);
+    border-left: var(--space-1) solid var(--color-danger);
+    background: var(--color-surface-alt);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
 }

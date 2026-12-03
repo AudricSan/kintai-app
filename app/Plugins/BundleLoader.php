@@ -11,7 +11,10 @@ use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
+use Kintai\Contract\Absences\FournisseurAbsences;
 use Kintai\Contract\Bundle;
+use Kintai\Contract\Demandes\Champ;
+use Kintai\Contract\Demandes\TypeDeDemande;
 use Kintai\Contract\Manifest;
 use Kintai\Contract\ManifestInvalide;
 use Kintai\Contract\Navigation;
@@ -139,7 +142,7 @@ final class BundleLoader
     /**
      * Lit et valide toutes les déclarations du bundle AVANT d'en enregistrer une : pas de demi-bundle.
      *
-     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string}
+     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>}
      */
     private function collecter(Manifest $manifest, Bundle $bundle, string $racine): array
     {
@@ -182,6 +185,22 @@ final class BundleLoader
             }
         }
 
+        $demandes = $this->collecterDemandes($bundle, $connues);
+        $absences = [];
+
+        foreach ($this->elements($bundle->fournisseursAbsences()) as $fournisseur) {
+            if (! $fournisseur instanceof FournisseurAbsences) {
+                throw new RuntimeException("Fournisseur d'absences invalide.");
+            }
+
+            $absences[] = $fournisseur;
+        }
+
+        // Un bundle qui s'appuie sur la révision 1 du contrat le dit dans son manifeste (jamais de dépendance implicite).
+        if (($demandes !== [] || $absences !== []) && $manifest->contratRevision < 1) {
+            throw new RuntimeException('Types de demande et absences exigent « contrat_revision »: 1 dans bundle.json.');
+        }
+
         $migrations = $this->resoudre($racine, $bundle->migrations(), false, 'migrations');
 
         if ($migrations !== null) {
@@ -190,6 +209,8 @@ final class BundleLoader
 
         return [
             'migrations' => $migrations,
+            'demandes' => $demandes,
+            'absences' => $absences,
             'ecouteurs' => $ecouteurs,
             'navigation' => $navigation,
             'widgets' => $widgets,
@@ -198,6 +219,45 @@ final class BundleLoader
             'vues' => $this->resoudre($racine, $bundle->vues(), false, 'vues'),
             'langues' => $this->resoudre($racine, $bundle->langues(), false, 'langues'),
         ];
+    }
+
+    /**
+     * Types de demande : clé locale unique, champs uniques et valides, permissions du noyau ou du bundle.
+     *
+     * @param  list<string>  $connues
+     * @return list<TypeDeDemande>
+     */
+    private function collecterDemandes(Bundle $bundle, array $connues): array
+    {
+        $types = [];
+        $cles = [];
+
+        foreach ($this->elements($bundle->typesDeDemande()) as $type) {
+            if (! $type instanceof TypeDeDemande || preg_match('/^[a-z][a-z0-9_]*$/', $type->cle()) !== 1 || isset($cles[$type->cle()]) || trim($type->libelle()) === '') {
+                throw new RuntimeException('Type de demande invalide ou en double.');
+            }
+
+            foreach ([$type->permissionDemander(), $type->permissionApprouver()] as $permission) {
+                if (! in_array($permission, $connues, true)) {
+                    throw new RuntimeException("Permission inconnue pour le type de demande {$type->cle()} : {$permission} (noyau ou propre au bundle seulement).");
+                }
+            }
+
+            $noms = [];
+
+            foreach ($this->elements($type->champs()) as $champ) {
+                if (! $champ instanceof Champ || isset($noms[$champ->nom])) {
+                    throw new RuntimeException("Champ invalide ou en double pour le type de demande {$type->cle()}.");
+                }
+
+                $noms[$champ->nom] = true;
+            }
+
+            $cles[$type->cle()] = true;
+            $types[] = $type;
+        }
+
+        return $types;
     }
 
     /**
@@ -246,7 +306,7 @@ final class BundleLoader
      * Enregistre ce que le bundle déclare. Global : l'état par organisation est vérifié à chaque usage
      * (middleware `bundle:`, BundleActivations), pas ici.
      *
-     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string}  $declarations
+     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>}  $declarations
      */
     private function enregistrer(Manifest $manifest, array $declarations): void
     {
