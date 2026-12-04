@@ -6,6 +6,7 @@ namespace Tests\Feature\Salaires;
 
 use App\Activite\Actions;
 use App\Auth\Permissions;
+use App\Http\Controllers\PlanningApiController;
 use App\Http\Middleware\ResolveOrganization;
 use App\Livewire\Shifts\Index;
 use App\Livewire\Users\Form;
@@ -261,6 +262,58 @@ final class CoutShiftTest extends TenancyTestCase
         $this->assertSame(['2027-06-14' => $formater(11250)], $totaux['par_jour']);
     }
 
+    public function test_la_grille_formate_le_cout_dans_la_devise_du_magasin(): void
+    {
+        $this->b->forceFill(['devise' => 'EUR'])->save();
+        $this->taux(1250, '2027-01-01');
+        $this->taux(50, '2027-01-01', $this->b);
+        $this->shift('2027-06-14', '09:00', '17:00');
+        $this->shift('2027-06-14', '18:00', '19:00', 0, $this->b);
+        $this->actingAs($this->proprietaire());
+        $formater = fn (int $m, string $d): string => app(CoutShift::class)->formater($m, $d);
+
+        $grilleA = $this->grille($this->a);
+        $grilleB = $this->grille($this->b);
+
+        $this->assertSame($formater(10000, 'JPY'), $grilleA['shifts'][0]['cout_libelle']);
+        $this->assertSame($formater(10000, 'JPY'), $grilleA['totaux_cout']['total_libelle']);
+        $this->assertSame([$this->employe->id => $formater(10000, 'JPY')], $grilleA['totaux_cout']['par_employe']);
+        $this->assertSame($formater(50, 'EUR'), $grilleB['shifts'][0]['cout_libelle']);
+        $this->assertSame(['2027-06-14' => $formater(50, 'EUR')], $grilleB['totaux_cout']['par_jour']);
+        $this->assertSame(['EUR' => 50], $grilleB['totaux_cout']['par_devise']);
+        $this->assertStringContainsString('EUR', $grilleB['totaux_cout']['total_libelle']);
+        $this->assertStringNotContainsString('JPY', $grilleB['totaux_cout']['total_libelle']);
+    }
+
+    public function test_les_libelles_de_totaux_concatenent_les_devises_triees_par_code(): void
+    {
+        $methode = new \ReflectionMethod(PlanningApiController::class, 'totauxCout');
+        $totaux = $methode->invoke(app(PlanningApiController::class), [
+            'EUR' => ['total' => 50, 'par_jour' => ['2027-06-14' => 50], 'par_employe' => [7 => 50]],
+            'JPY' => ['total' => 10000, 'par_jour' => ['2027-06-14' => 10000, '2027-06-15' => 300], 'par_employe' => [7 => 10300]],
+        ], 'JPY', 2);
+        $formater = fn (int $m, string $d): string => app(CoutShift::class)->formater($m, $d);
+
+        $this->assertSame($formater(50, 'EUR').' + '.$formater(10000, 'JPY'), $totaux['par_jour']['2027-06-14']);
+        $this->assertSame($formater(300, 'JPY'), $totaux['par_jour']['2027-06-15']);
+        $this->assertSame([7 => $formater(50, 'EUR').' + '.$formater(10300, 'JPY')], $totaux['par_employe']);
+        $this->assertSame($formater(50, 'EUR').' + '.$formater(10000, 'JPY'), $totaux['total_libelle']);
+        $this->assertNull($totaux['total']);
+        $this->assertSame(['EUR' => 50, 'JPY' => 10000], $totaux['par_devise']);
+        $this->assertSame(2, $totaux['sans_taux']);
+    }
+
+    public function test_formater_prend_une_devise_explicite_et_devise_pour_lit_le_magasin(): void
+    {
+        $this->b->forceFill(['devise' => 'EUR'])->save();
+        $service = app(CoutShift::class);
+
+        $this->assertStringEndsWith(' JPY', $service->formater(1000));
+        $this->assertStringEndsWith(' EUR', $service->formater(1000, 'EUR'));
+        $this->assertSame('JPY', $service->devisePour($this->shift('2027-06-14', '09:00', '10:00')));
+        $this->assertSame('EUR', $service->devisePour($this->shift('2027-06-14', '11:00', '12:00', 0, $this->b)));
+    }
+
     public function test_la_grille_n_expose_aucun_total_sans_salaries_view(): void
     {
         $this->taux(1250, '2027-01-01');
@@ -373,7 +426,7 @@ final class CoutShiftTest extends TenancyTestCase
         $this->assertSame([], $helper->pour($this->compta($this->b), []));
 
         $visibles = $helper->pour($this->compta($this->a), [$surA, $surB]);
-        $this->assertSame([$surA->id => ['cout' => 10000, 'ajuste' => false]], $visibles);
+        $this->assertSame([$surA->id => ['cout' => 10000, 'ajuste' => false, 'devise' => 'JPY']], $visibles);
 
         // Magasin supprimé : Shift::store reste lisible (withTrashed), le coût détaillé se calcule.
         $this->b->delete();

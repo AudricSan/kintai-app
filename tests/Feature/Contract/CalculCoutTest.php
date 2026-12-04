@@ -147,7 +147,8 @@ final class CalculCoutTest extends TenancyTestCase
         $r = $this->service()->coutPeriode($this->proprio->id, '2027-06-14', '2027-06-16');
 
         $this->assertSame(
-            ['devise' => 'JPY', 'total' => 2000 + 1000 + 2000 + 1000, 'par_employe' => [$this->employe->id => 4000, $autre->id => 2000], 'par_magasin' => [$this->a->id => 5000, $this->b->id => 1000], 'sans_taux' => 1],
+            ['devise' => 'JPY', 'total' => 2000 + 1000 + 2000 + 1000, 'par_employe' => [$this->employe->id => 4000, $autre->id => 2000], 'par_magasin' => [$this->a->id => 5000, $this->b->id => 1000], 'sans_taux' => 1,
+                'par_devise' => ['JPY' => ['total' => 6000, 'par_employe' => [$this->employe->id => 4000, $autre->id => 2000], 'par_magasin' => [$this->a->id => 5000, $this->b->id => 1000]]]],
             $r,
         );
 
@@ -176,7 +177,7 @@ final class CalculCoutTest extends TenancyTestCase
         $acteur = $this->acteur($this->a, ['shifts.view']);
 
         $this->assertSame(
-            ['devise' => 'JPY', 'total' => 0, 'par_employe' => [], 'par_magasin' => [], 'sans_taux' => 0],
+            ['devise' => 'JPY', 'total' => 0, 'par_employe' => [], 'par_magasin' => [], 'sans_taux' => 0, 'par_devise' => []],
             $this->service()->coutPeriode($acteur->id, '2027-06-01', '2027-06-30'),
         );
     }
@@ -199,5 +200,32 @@ final class CalculCoutTest extends TenancyTestCase
         $shift->delete();
 
         $this->assertSame(0, $this->service()->coutPeriode($this->proprio->id, '2027-06-14', '2027-06-14')['total']);
+    }
+
+    public function test_la_periode_separe_les_totaux_par_devise_de_magasin(): void
+    {
+        $this->b->forceFill(['devise' => 'EUR'])->save();
+        $this->shift($this->a, '2027-06-14', '09:00', '11:00');
+        $this->shift($this->b, '2027-06-15', '09:00', '10:00');
+
+        $r = $this->service()->coutPeriode($this->proprio->id, '2027-06-14', '2027-06-16');
+
+        // Plusieurs devises : `devise` retombe sur la devise globale, la vérité est dans `par_devise` (triée par code).
+        $this->assertSame('JPY', $r['devise']);
+        $this->assertSame(['EUR', 'JPY'], array_keys($r['par_devise']));
+        $this->assertSame(['total' => 1000, 'par_employe' => [$this->employe->id => 1000], 'par_magasin' => [$this->b->id => 1000]], $r['par_devise']['EUR']);
+        $this->assertSame(['total' => 2000, 'par_employe' => [$this->employe->id => 2000], 'par_magasin' => [$this->a->id => 2000]], $r['par_devise']['JPY']);
+    }
+
+    public function test_la_devise_est_celle_du_magasin_quand_elle_est_unique(): void
+    {
+        $this->b->forceFill(['devise' => 'EUR'])->save();
+        $this->shift($this->b, '2027-06-15', '09:00', '10:00');
+
+        $this->assertSame('EUR', $this->service()->coutPeriode($this->proprio->id, '2027-06-14', '2027-06-16')['devise']);
+        // Rien de compté mais un magasin demandé : sa devise.
+        $this->assertSame('EUR', $this->service()->coutPeriode($this->proprio->id, '2027-07-01', '2027-07-02', null, $this->b->id)['devise']);
+        // La devise globale du service ne change pas.
+        $this->assertSame('JPY', $this->service()->devise());
     }
 }

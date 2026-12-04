@@ -221,7 +221,7 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
   Le taux d'un shift est la ligne la plus récente avec `effectif_du <= date_locale` (un shift de nuit prend le taux de son
   jour de début) : ajouter un taux plus récent ne change jamais le coût du passé. Écriture par `TauxHoraires::definir`
   (revérifie `salaries.manage` sur le magasin ; une ligne au même jour est corrigée, une date passée est donc une correction).
-- Devise : `config('kintai.devise')` (`KINTAI_DEVISE`, JPY), montants entiers sans décimales ; à terme à passer dans les réglages.
+- Devise : celle du magasin du shift (`stores.devise`, défaut `JPY`, éditable dans le formulaire du magasin ; `CoutShift::devisePour`, `formater($montant, $devise)`) ; `config('kintai.devise')` (`KINTAI_DEVISE`, JPY) ne sert que de repli quand le magasin est inconnu. Montants entiers sans décimales ; deux devises ne s'additionnent jamais (totaux par devise).
 - Permissions `salaries.view` (voir les coûts) et `salaries.manage` (fixer les taux), par magasin, accordées au seul
   propriétaire par migration. Le coût n'est calculé et rendu que si `salaries.view` est détenue sur le magasin affiché
   (liste des shifts, JSON de la grille `PlanningApiController::donnees`, API REST v1 `Api\V1\ShiftsController`). `CoutsVisibles`
@@ -229,7 +229,7 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
   il ajoute `cout` (null sans taux, jamais 0) et `cout_ajuste` aux seuls shifts autorisés (clés absentes sinon) ; la grille ajoute
   aussi `cout_libelle` (montant formaté). `ShiftPresenter` (partagé avec les webhooks) n'expose volontairement **aucun** coût.
   Totaux de coût : grille (`totaux_cout`) et API v1 `GET /api/v1/shifts/couts?du=&au=` (`du` et `au` obligatoires, filtres `store_id`/`user_id` ;
-  `devise`, `total`, `par_jour`, `par_employe`, `sans_taux`), mêmes règles de droit par magasin, jamais de 403 (sans droit, totaux vides).
+  `par_devise` = `{ "JPY": {total, par_jour, par_employe}, ... }` (triée par code, objet vide sans coût visible) et `sans_taux` global), mêmes règles de droit par magasin, jamais de 403 (sans droit, totaux vides). **Changement volontairement incompatible** : les anciens champs globaux `devise`/`total`/`par_jour`/`par_employe` n'existent plus (endpoint publié quelques heures plus tôt, PR #20). Dans la grille, `totaux_cout` garde ses libellés mais ils concatènent les montants par devise (« 10 000 JPY + 50 EUR »), et `cout_libelle` d'un shift est dans la devise de son magasin.
   Le formulaire utilisateur n'affiche et n'écrit que les magasins où l'acteur a `salaries.manage` (revérifié à l'enregistrement).
 - **Majorations, tranches, ajustements** (même service, aucun second calcul). Sans règle applicable le coût est exactement
   `taux × durée nette` (calcul simple, ancien comportement). Dès qu'une règle s'applique, `CoutShift::detaille` compte chaque
@@ -272,7 +272,7 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
 - **Contrat de bundle (révision 5)** : `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`, lié à
   `CalculCoutNoyau`, simple délégation à `CoutShift` après vérification des droits) : `devise()`, `coutShift($acteurId,
   $shiftId): ?int`, `coutPeriode($acteurId, $du, $au, $employeId = null, $magasinId = null)` (totaux, par employé, par magasin,
-  `sans_taux`). `salaries.view` est vérifiée par magasin (période : seuls les magasins visibles sont comptés) ; refus par
+  `sans_taux`, plus `par_devise` : les mêmes totaux séparés par devise de magasin ; `devise` est celle des montants quand elle est unique, sinon la devise globale). `salaries.view` est vérifiée par magasin (période : seuls les magasins visibles sont comptés) ; refus par
   `CalculRefuse`. Un bundle `salary-report` s'en sert sans importer `App\`.
 - Journal : `TauxHoraires::definir` journalise `salaries.rate_set` (sujet : l'employé, magasin ; métadonnées : magasin, date d'effet, montant, aucun nom).
 

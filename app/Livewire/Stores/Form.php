@@ -30,7 +30,7 @@ class Form extends Component
 
     public string $fuseau = '';
 
-    public string $devise = 'EUR';
+    public string $devise = 'JPY';
 
     public int $semaine_debut = 1;
 

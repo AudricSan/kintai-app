@@ -100,9 +100,9 @@ mon-bundle/
 互換性のある追加です。サービスが1つ増えるだけで、`Bundle` で宣言するものはありません。これを使うバンドルは `"contrat_revision": 5` が**必須**で、コアが知らないリビジョンを要求するバンドルは読み込み時に拒否されます。
 
 - **シフトのコスト**：`Kintai\Contract\Salaires\CalculCout`（`app(CalculCout::class)`）。コスト計算の唯一の算出元です（適用開始日で履歴管理される従業員の時給、シフトタイプ別の時給、組織の深夜・祝日の割増、シフトごとの調整）。給与レポート系のバンドルはこれを使い、計算をやり直してはいけません。
-  - `devise(): string`（ISO コード、「JPY」）
+  - `devise(): string`（インスタンス全体の通貨の ISO コード、「JPY」。各店舗は独自の通貨を持ちます。`par_devise` を参照）
   - `coutShift(int $acteurId, int $shiftId): ?int`：整数の金額（四捨五入）。適用できる時給がなければ `null`
-  - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array`：開始日（現地日付）が `$du` から `$au`（Y-m-d、両端を含む）のシフト。`['devise', 'total', 'par_employe'（id => 金額）, 'par_magasin'（id => 金額）, 'sans_taux'（時給のないシフト数、合計に含まない）]` を返します
+  - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array`：開始日（現地日付）が `$du` から `$au`（Y-m-d、両端を含む）のシフト。`['devise', 'total', 'par_employe'（id => 金額）, 'par_magasin'（id => 金額）, 'sans_taux'（時給のないシフト数、合計に含まない）, 'par_devise'（{ ISO コード => `['total', 'par_employe', 'par_magasin']` }、コード順）]` を返します。`devise` は結果内の通貨が1つだけならその通貨、それ以外はインスタンス全体の通貨です。通貨が複数ある場合、`total` と `par_employe` は異なる通貨の合計になるため、`par_devise` を参照してください
 
   実行者は現在の組織の有効なユーザーで、シフトの店舗で `salaries.view` を持つ必要があります。期間指定では、持っている店舗だけが集計されます（なければ合計は 0）。拒否はすべて `Kintai\Contract\Salaires\CalculRefuse` を投げます（権限なし・実行者不明なら `nonAutorise` が true、それ以外はシフトが見つからない・期間が不正）。
 

@@ -87,7 +87,7 @@
             <h2>{{ __('shifts.adjust_title') }}</h2>
             <p>{{ __('shifts.adjust_hint') }}</p>
             @if ($serviceCout !== null)
-                <p>{{ __('shifts.adjust_current_cost') }} {{ $coutActuel === null ? __('shifts.cost_unknown') : $serviceCout->formater($coutActuel) }}</p>
+                <p>{{ __('shifts.adjust_current_cost') }} {{ $coutActuel === null ? __('shifts.cost_unknown') : $serviceCout->formater($coutActuel, $serviceCout->devisePour($ajustable)) }}</p>
             @endif
             @if ($ajustementEnregistre)
                 <p role="status">{{ __('shifts.adjust_saved') }}</p>

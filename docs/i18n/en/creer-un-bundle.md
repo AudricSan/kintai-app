@@ -100,9 +100,9 @@ Compatible additions, all optional: a bundle that declares none of them is never
 Compatible addition: a service, nothing to declare in `Bundle`. A bundle that uses it **must** set `"contrat_revision": 5`; a bundle that requires a revision the core does not know is refused at load time.
 
 - **Shift costs**: `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`), the only source of cost calculation (employee rates with effective-date history, per-shift-type rates, the organization's night and holiday premiums, per-shift adjustment). A payroll report bundle uses it and never recomputes the cost:
-  - `devise(): string` (ISO code, "JPY");
+  - `devise(): string` (ISO code of the instance-wide currency, "JPY"; each store has its own currency, see `par_devise`);
   - `coutShift(int $acteurId, int $shiftId): ?int`: integer amount (rounded half up), or `null` when the shift has no applicable rate;
-  - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array`: shifts whose local start day is between `$du` and `$au` (Y-m-d, inclusive); returns `['devise', 'total', 'par_employe' (id => amount), 'par_magasin' (id => amount), 'sans_taux' (number of shifts without a rate, excluded from totals)]`.
+  - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array`: shifts whose local start day is between `$du` and `$au` (Y-m-d, inclusive); returns `['devise', 'total', 'par_employe' (id => amount), 'par_magasin' (id => amount), 'sans_taux' (number of shifts without a rate, excluded from totals), 'par_devise' ({ ISO code => `['total', 'par_employe', 'par_magasin']` }, sorted by code)]`. `devise` is the currency of the amounts when it is the only one in the result, otherwise the instance-wide currency: with several currencies, `total` and `par_employe` add different currencies together, so read `par_devise`.
 
   The actor is an active user of the current organization holding `salaries.view` on the shift's store; over a period, only the stores where they hold it are counted (none: totals are 0). Any refusal throws `Kintai\Contract\Salaires\CalculRefuse` (`nonAutorise` is true when the right is missing or the actor is unknown; otherwise shift not found or invalid period).
 

@@ -12,12 +12,20 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 - `Kintai\Contract\Demandes\ClotureDemandes::clore()` et `ClotureRefusee` : refus en lot, par le moteur de demandes, des demandes en attente d'un type dont une donnée vaut une valeur.
 - Non fait : migration des bundles vers `DroitsMagasin`, contrat d'écriture de comptes, service e-mail/PDF, service de fichiers, `fonctionsMagasin`.
 
+### Modifié (devise du coût par magasin)
+
+- **Le coût de shift s'affiche dans la devise du magasin du shift** (`stores.devise`) et non plus dans `KINTAI_DEVISE`, qui ne sert plus que de repli (`CoutShift::devise()`, `formater($montant, $devise = null)`, `devisePour($shift)`). Deux devises ne s'additionnent jamais : les totaux sont calculés par devise.
+- Migration tenant `2026_12_15_000100_set_stores_devise_default_to_jpy` : le défaut de `stores.devise` passe de `EUR` à `JPY` (modèle, fabrique et formulaire de création alignés) et les magasins encore en `EUR` passent à `JPY` (les montants de coût sont saisis en yens).
+- **Changement volontairement incompatible de l'API REST v1** `GET /api/v1/shifts/couts` : les champs globaux `devise`, `total`, `par_jour`, `par_employe` sont remplacés par `par_devise` (`{ "JPY": { "total", "par_jour", "par_employe" }, ... }`, objet vide sans coût visible) ; `sans_taux` reste global. L'endpoint a été publié quelques heures plus tôt (PR #20) : le contrat est corrigé tout de suite, sans révision d'API.
+- Grille du planning : `cout_libelle` dans la devise du magasin du shift ; `totaux_cout` garde ses libellés (`total_libelle`, `par_jour`, `par_employe`) mais ils concatènent les montants par devise triés par code (« 10 000 JPY + 50 EUR ») ; ajout de `par_devise` (totaux entiers) ; `total` vaut `null` s'il y a plusieurs devises.
+- Contrat `CalculCout::coutPeriode()` : ajout compatible de `par_devise` (`{ code => {total, par_employe, par_magasin} }`) ; `devise` est la devise des montants quand elle est unique, sinon la devise globale (`total` additionne alors des devises différentes : lire `par_devise`). `REVISION` n'est pas modifiée.
+
 ### Ajouté (jalon 7, saisie et affichage du coût de shift)
 
 - **Écrans de saisie** : Administration > Coûts (`/administration/couts` : plage de nuit, majorations de nuit et de jour férié, jours fériés ; `salaries.manage` global), taux par type de shift dans le formulaire utilisateur (par employé et par magasin) et ajustement du taux ou des minutes dans le formulaire de shift (`salaries.manage` sur le magasin ; l'ajustement est conservé quand le shift est modifié ; repère « ajusté » dans la liste des shifts).
 - **Coût dans la grille du planning** : par shift (une seule fois pour une nuit, « Aucun taux » sans taux, « ajusté », y compris dans les blocs d'une heure ou moins) et totaux par jour (vue semaine) ou par employé (vue jour), calculés depuis les coûts visibles. Clés `cout`, `cout_libelle` et `totaux_cout` absentes sans `salaries.view` sur le magasin du shift.
 - **Coût dans l'API REST v1** : `cout` (entier, `null` sans taux) et `cout_ajuste` par shift, avec le même droit par magasin, calculés en une passe (pas de N+1). Jamais dans `ShiftPresenter` ni dans les webhooks. Détail : `docs/dev.md`.
-- **Totaux de coût dans l'API REST v1** : `GET /api/v1/shifts/couts?du=&au=` (filtres `store_id`, `user_id`) renvoie `devise`, `total`, `par_jour`, `par_employe`, `sans_taux`, limités aux magasins où le jeton détient `salaries.view` (jamais de 403, totaux vides sinon).
+- **Totaux de coût dans l'API REST v1** : `GET /api/v1/shifts/couts?du=&au=` (filtres `store_id`, `user_id`) renvoie `par_devise` (code de devise => `total`, `par_jour`, `par_employe`) et `sans_taux`, limités aux magasins où le jeton détient `salaries.view` (jamais de 403, totaux vides sinon).
 
 ### Ajouté (jalon 7, tâche 0 ter : coût de shift complet et révision 5 du contrat)
 

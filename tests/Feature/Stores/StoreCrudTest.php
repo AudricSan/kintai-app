@@ -45,7 +45,7 @@ final class StoreCrudTest extends TenancyTestCase
 
         $store = Store::query()->firstOrFail();
         $this->assertSame('Europe/Paris', $store->fuseau);
-        $this->assertSame('EUR', $store->devise);
+        $this->assertSame('JPY', $store->devise);
         $this->assertSame(1, $store->semaine_debut);
         $this->assertTrue($store->actif);
     }
