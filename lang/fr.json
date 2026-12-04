@@ -776,6 +776,8 @@
     "activity.action.role.revoked": "Rôle retiré",
     "activity.action.settings.updated": "Réglages modifiés",
     "activity.action.salaries.rate_set": "Taux horaire fixé",
+    "activity.action.salaries.type_rate_set": "Taux horaire par type fixé",
+    "activity.action.salaries.shift_adjusted": "Coût d'un shift ajusté",
     "activity.action.import.completed": "Import terminé",
     "activity.action.activity.purged": "Journal purgé",
     "activity.action.appearance.palette_updated": "Palette modifiée",

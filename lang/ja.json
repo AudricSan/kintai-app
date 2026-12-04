@@ -776,6 +776,8 @@
     "activity.action.role.revoked": "ロール解除",
     "activity.action.settings.updated": "設定変更",
     "activity.action.salaries.rate_set": "時給を設定",
+    "activity.action.salaries.type_rate_set": "シフト種別の時給を設定",
+    "activity.action.salaries.shift_adjusted": "シフトの費用を調整",
     "activity.action.import.completed": "インポート完了",
     "activity.action.activity.purged": "ログ削除",
     "activity.action.appearance.palette_updated": "パレットを変更",

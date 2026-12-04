@@ -776,6 +776,8 @@
     "activity.action.role.revoked": "Role revoked",
     "activity.action.settings.updated": "Settings updated",
     "activity.action.salaries.rate_set": "Hourly rate set",
+    "activity.action.salaries.type_rate_set": "Hourly rate by shift type set",
+    "activity.action.salaries.shift_adjusted": "Shift cost adjusted",
     "activity.action.import.completed": "Import completed",
     "activity.action.activity.purged": "Log purged",
     "activity.action.appearance.palette_updated": "Palette changed",

@@ -48,6 +48,10 @@ final class Actions
 
     public const TAUX_HORAIRE_DEFINI = 'salaries.rate_set';
 
+    public const TAUX_TYPE_DEFINI = 'salaries.type_rate_set';
+
+    public const SHIFT_COUT_AJUSTE = 'salaries.shift_adjusted';
+
     public const IMPORT_TERMINE = 'import.completed';
 
     public const JOURNAL_PURGE = 'activity.purged';
@@ -69,7 +73,7 @@ final class Actions
             self::UTILISATEUR_CREE, self::UTILISATEUR_MODIFIE, self::UTILISATEUR_DESACTIVE, self::UTILISATEUR_REACTIVE,
             self::MAGASIN_CREE, self::MAGASIN_MODIFIE, self::MAGASIN_SUPPRIME,
             self::ROLE_CREE, self::ROLE_MODIFIE, self::ROLE_SUPPRIME, self::ROLE_ATTRIBUE, self::ROLE_RETIRE,
-            self::REGLAGES_MODIFIES, self::TAUX_HORAIRE_DEFINI, self::IMPORT_TERMINE, self::JOURNAL_PURGE,
+            self::REGLAGES_MODIFIES, self::TAUX_HORAIRE_DEFINI, self::TAUX_TYPE_DEFINI, self::SHIFT_COUT_AJUSTE, self::IMPORT_TERMINE, self::JOURNAL_PURGE,
             self::PALETTE_MODIFIEE, self::PALETTE_REINITIALISEE, self::MENU_MODIFIE, self::MENU_REINITIALISE,
         ];
     }

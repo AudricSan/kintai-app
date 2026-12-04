@@ -29,6 +29,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $pause_minutes
  * @property int $duree_minutes Durée nette, pause déduite
  * @property string|null $notes
+ * @property int|null $taux_ajuste Taux horaire plat imposé pour le coût (null = taux de l'employé)
+ * @property int|null $minutes_ajustees Minutes payées imposées pour le coût (null = durée nette)
  * @property int|null $created_by
  * @property string|null $deleted_at
  */
@@ -43,7 +45,7 @@ class Shift extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['pause_minutes' => 'integer', 'duree_minutes' => 'integer'];
+        return ['pause_minutes' => 'integer', 'duree_minutes' => 'integer', 'taux_ajuste' => 'integer', 'minutes_ajustees' => 'integer'];
     }
 
     /** @return BelongsTo<Store, $this> */
