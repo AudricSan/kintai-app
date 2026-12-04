@@ -35,7 +35,7 @@ mon-bundle/
 ```
 
 - `slug` : minuscules, chiffres et tirets, 2 à 40 caractères. Il préfixe tout ce que le bundle déclare (routes, permissions, tables, événements).
-- `contrat_revision` : à déclarer dès qu'on utilise un ajout du contrat (types de demande et absences : 1 ; routes d'API et webhooks : 2 ; pointages, ventes, tâches cron, sections de profil et fonctions de magasin : 3 ; notifications, écriture de shifts, destinataires supplémentaires et refus délégué : 4 ; coût des shifts `CalculCout` : 5). Le noyau refuse un bundle qui exige une révision qu'il ne connaît pas ; un bundle qui n'en déclare pas n'est jamais affecté par les ajouts.
+- `contrat_revision` : à déclarer dès qu'on utilise un ajout du contrat (types de demande et absences : 1 ; routes d'API et webhooks : 2 ; pointages, ventes, tâches cron, sections de profil et fonctions de magasin : 3 ; notifications, écriture de shifts, destinataires supplémentaires et refus délégué : 4 ; coût des shifts `CalculCout` : 5 ; échange de shifts, droits par magasin `DroitsMagasin` et clôture de demandes `ClotureDemandes` : 6). Le noyau refuse un bundle qui exige une révision qu'il ne connaît pas ; un bundle qui n'en déclare pas n'est jamais affecté par les ajouts.
 - `confiance` est **informatif** : le niveau réel (officiel, validé, tiers) est décidé par la configuration du serveur (`KINTAI_PLUGINS_OFFICIELS`, `KINTAI_PLUGINS_VALIDES`), jamais par le bundle. En SaaS, seuls les bundles officiels ou validés sont chargés ; en auto-hébergé, tout bundle présent l'est, sous la responsabilité de l'administrateur.
 
 ## La classe du bundle
@@ -95,7 +95,7 @@ Ajouts compatibles, tous optionnels : un bundle qui n'en déclare aucun n'est ja
 
 ### Révision 5 du contrat
 
-Ajout compatible : un service, rien à déclarer dans `Bundle`. Un bundle qui l'utilise **doit** avoir `"contrat_revision": 5` ; un bundle qui exige la révision 6 ou plus est refusé au chargement (« Révision 6 du contrat non prise en charge (maximum : 5) »).
+Ajout compatible : un service, rien à déclarer dans `Bundle`. Un bundle qui l'utilise **doit** avoir `"contrat_revision": 5` ; un bundle qui exige une révision que le noyau ne connaît pas est refusé au chargement.
 
 - **Coût des shifts** : `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`), la seule source de calcul du coût (taux de l'employé historisés par date d'effet, taux par type de shift, majorations de nuit et de jour férié de l'organisation, ajustement par shift). Un bundle de rapport de salaires s'en sert et ne refait jamais ce calcul :
   - `devise(): string` (code ISO, « JPY ») ;
@@ -103,6 +103,18 @@ Ajout compatible : un service, rien à déclarer dans `Bundle`. Un bundle qui l'
   - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array` : shifts dont le jour local de début est entre `$du` et `$au` (Y-m-d, inclus) ; renvoie `['devise', 'total', 'par_employe' (id => montant), 'par_magasin' (id => montant), 'sans_taux' (nombre de shifts sans taux, hors totaux)]`.
 
   L'acteur est un utilisateur actif de l'organisation courante qui détient `salaries.view` sur le magasin du shift ; sur une période, seuls les magasins où il la détient sont comptés (liste vide : totaux à 0). Tout refus lève `Kintai\Contract\Salaires\CalculRefuse` (`nonAutorise` vrai si le droit manque ou si l'acteur est inconnu ; sinon shift introuvable ou période invalide).
+
+### Révision 6 du contrat
+
+Ajouts compatibles : des services, rien à déclarer dans `Bundle`. Un bundle qui les utilise **doit** avoir `"contrat_revision": 6` ; un bundle qui exige la révision 7 ou plus est refusé au chargement (« Révision 7 du contrat non prise en charge (maximum : 6) »). Aucun ne dépend de `App\…` : un bundle n'importe jamais de classe du noyau.
+
+- **Échange de shifts** : `EcritureShifts::echanger(int $acteurId, int $shiftIdA, int $shiftIdB): void` échange les employés de deux shifts en une seule transaction (tout ou rien). Mêmes contrôles que `reassigner` : droit `shifts.update` de l'acteur sur le magasin de **chacun** des deux shifts, employé actif et affecté au magasin d'arrivée, absences bloquantes. Le chevauchement est évalué sur l'**état final** : deux shifts qui se chevauchent le même jour peuvent s'échanger, alors qu'une réassignation en deux temps échoue. Le journal d'activité (`shift.updated`, un par shift), le webhook `shift.updated` et l'événement `ShiftEnregistre` (création fausse) partent **après** la validation de la transaction (même imbriquée dans celle de l'appelant) et jamais si l'échange est refusé. Refus (`EcritureRefusee`) aussi si les deux identifiants sont identiques, si un shift est introuvable ou si les deux shifts ont déjà le même employé.
+- **Droits par magasin** : `Kintai\Contract\Droits\DroitsMagasin` (`app(DroitsMagasin::class)`), calculés par le noyau (rôles globaux ou propres à un magasin ; les clés d'un bundle inactif ne donnent rien) :
+  - `peut(int $utilisateurId, string $cle, ?int $storeId = null): bool` : sans `$storeId`, seul un rôle **global** compte ;
+  - `magasinsPour(int $utilisateurId, string $cle): ?array` : `null` = toute l'organisation, sinon la liste des identifiants de magasins (éventuellement vide).
+
+  Seul un utilisateur **actif de l'organisation courante** a des droits : inconnu, inactif, d'une autre organisation ou hors organisation, `peut()` vaut `false` et `magasinsPour()` une liste vide (jamais `null`). Les bundles qui lisent aujourd'hui `role_assignments` / `role_permissions` en base (carnet, messagerie, pointeuse, candidature aux shifts ouverts, rapports RH) doivent passer par ce service ; leur migration est faite dans leurs dépôts.
+- **Clôture de demandes** : `Kintai\Contract\Demandes\ClotureDemandes` (`app(ClotureDemandes::class)`) : `clore(int $acteurId, string $typeId, string $cleDonnee, int|string $valeur, ?int $sauf = null, ?string $commentaire = null): int` refuse, par le moteur de demandes (historique, notifications, événement `DemandeModifiee`, refus délégué), toutes les demandes `en_attente` du type dont `donnees[$cleDonnee]` vaut `$valeur` (comparaison de texte), sauf la demande `$sauf`, dans l'organisation courante, et renvoie le nombre de demandes closes. Typiquement : un shift ouvert est pourvu, les autres candidatures sont closes. **Droits** : ceux du moteur, par demande : l'acteur (utilisateur actif) doit détenir la permission d'approbation du type sur le magasin de la demande, ou être le délégué désigné par `RefusDelegue`, et n'est jamais le demandeur. Les droits sont vérifiés sur **toutes** les demandes visées avant d'en clore une : sinon rien n'est clos et `ClotureRefusee` (`nonAutorise` vrai) est levée. Même exception, `nonAutorise` faux, si le type est indisponible. Une demande décidée entre-temps est ignorée.
 
 ### Permissions et sécurité
 

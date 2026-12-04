@@ -37,7 +37,7 @@ mon-bundle/
 ```
 
 - `slug`: lowercase letters, digits and hyphens, 2 to 40 characters. It prefixes everything the bundle declares (routes, permissions, tables, events).
-- `contrat_revision`: declare it as soon as you use an addition to the contract (request types and absences: 1; API routes and webhooks: 2; clock-ins, sales, cron tasks, profile sections and store features: 3; notifications, shift writing, extra recipients and delegated refusal: 4; shift costs `CalculCout`: 5). The core rejects a bundle that requires a revision it does not know; a bundle that declares none is never affected by additions.
+- `contrat_revision`: declare it as soon as you use an addition to the contract (request types and absences: 1; API routes and webhooks: 2; clock-ins, sales, cron tasks, profile sections and store features: 3; notifications, shift writing, extra recipients and delegated refusal: 4; shift costs `CalculCout`: 5; shift swaps, per-store rights `DroitsMagasin` and request closing `ClotureDemandes`: 6). The core rejects a bundle that requires a revision it does not know; a bundle that declares none is never affected by additions.
 - `confiance` is **informational**: the actual level (official, validated, third-party) is decided by the server configuration (`KINTAI_PLUGINS_OFFICIELS`, `KINTAI_PLUGINS_VALIDES`), never by the bundle. In SaaS, only official or validated bundles are loaded; when self-hosted, every bundle present is loaded, under the administrator's responsibility.
 
 ## The bundle class
@@ -97,7 +97,7 @@ Compatible additions, all optional: a bundle that declares none of them is never
 
 ### Contract revision 5
 
-Compatible addition: a service, nothing to declare in `Bundle`. A bundle that uses it **must** set `"contrat_revision": 5`; a bundle that requires revision 6 or higher is refused at load time (the message is in French: « Révision 6 du contrat non prise en charge (maximum : 5) »).
+Compatible addition: a service, nothing to declare in `Bundle`. A bundle that uses it **must** set `"contrat_revision": 5`; a bundle that requires a revision the core does not know is refused at load time.
 
 - **Shift costs**: `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`), the only source of cost calculation (employee rates with effective-date history, per-shift-type rates, the organization's night and holiday premiums, per-shift adjustment). A payroll report bundle uses it and never recomputes the cost:
   - `devise(): string` (ISO code, "JPY");
@@ -105,6 +105,18 @@ Compatible addition: a service, nothing to declare in `Bundle`. A bundle that us
   - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array`: shifts whose local start day is between `$du` and `$au` (Y-m-d, inclusive); returns `['devise', 'total', 'par_employe' (id => amount), 'par_magasin' (id => amount), 'sans_taux' (number of shifts without a rate, excluded from totals)]`.
 
   The actor is an active user of the current organization holding `salaries.view` on the shift's store; over a period, only the stores where they hold it are counted (none: totals are 0). Any refusal throws `Kintai\Contract\Salaires\CalculRefuse` (`nonAutorise` is true when the right is missing or the actor is unknown; otherwise shift not found or invalid period).
+
+### Contract revision 6
+
+Compatible additions: services, nothing to declare in `Bundle`. A bundle that uses them **must** set `"contrat_revision": 6`; a bundle that requires revision 7 or higher is refused at load time (the message is in French: « Révision 7 du contrat non prise en charge (maximum : 6) »). None depends on `App\…`: a bundle never imports a core class.
+
+- **Shift swap**: `EcritureShifts::echanger(int $acteurId, int $shiftIdA, int $shiftIdB): void` swaps the employees of two shifts in a single transaction (all or nothing). Same checks as `reassigner`: the actor's `shifts.update` right on the store of **each** shift, active employee assigned to the destination store, blocking absences. Overlap is evaluated on the **final state**: two shifts that overlap on the same day can be swapped, whereas a two-step reassignment fails. The activity log (`shift.updated`, one per shift), the `shift.updated` webhook and the `ShiftEnregistre` event (creation false) are sent **after** the transaction commits (even when nested in the caller's) and never if the swap is refused. It is also refused (`EcritureRefusee`) if both identifiers are equal, a shift is not found, or both shifts already have the same employee.
+- **Per-store rights**: `Kintai\Contract\Droits\DroitsMagasin` (`app(DroitsMagasin::class)`), computed by the core (global or store-specific roles; keys of an inactive bundle grant nothing):
+  - `peut(int $utilisateurId, string $cle, ?int $storeId = null): bool`: without `$storeId`, only a **global** role counts;
+  - `magasinsPour(int $utilisateurId, string $cle): ?array`: `null` = the whole organization, otherwise the list of store ids (possibly empty).
+
+  Only an **active user of the current organization** has rights: unknown, inactive, from another organization, or outside any organization, `peut()` is `false` and `magasinsPour()` an empty list (never `null`). Bundles that currently read `role_assignments` / `role_permissions` from the database (notebook, messaging, time clock, open-shift claims, HR reports) should use this service; their migration happens in their own repositories.
+- **Closing requests**: `Kintai\Contract\Demandes\ClotureDemandes` (`app(ClotureDemandes::class)`): `clore(int $acteurId, string $typeId, string $cleDonnee, int|string $valeur, ?int $sauf = null, ?string $commentaire = null): int` refuses, through the request engine (history, notifications, `DemandeModifiee` event, delegated refusal), every `en_attente` request of the type whose `donnees[$cleDonnee]` equals `$valeur` (text comparison), except request `$sauf`, in the current organization, and returns the number closed. Typically: an open shift is filled, the other applications are closed. **Rights** are the engine's, per request: the actor (an active user) must hold the type's approval permission on the request's store, or be the delegate designated by `RefusDelegue`, and is never the requester. Rights are checked on **all** targeted requests before any is closed: otherwise nothing is closed and `ClotureRefusee` (`nonAutorise` true) is thrown. Same exception, `nonAutorise` false, if the type is unavailable. A request decided in the meantime is skipped.
 
 ### Permissions and security
 

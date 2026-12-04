@@ -39,6 +39,17 @@ interface EcritureShifts
      */
     public function reassigner(int $acteurId, int $shiftId, int $utilisateurId): void;
 
+    /**
+     * Échange les employés de deux shifts (révision 6), en une seule transaction. Mêmes contrôles que `reassigner` (droit de
+     * l'acteur sur le magasin de chacun des deux shifts, employé actif et affecté au magasin d'arrivée, absences bloquantes)
+     * mais le chevauchement est évalué sur l'état final : deux shifts qui se chevauchent le même jour peuvent s'échanger. Tout
+     * ou rien ; le journal, le webhook et `ShiftEnregistre` (un par shift) partent après la validation de la transaction, et
+     * jamais si l'échange est refusé. Refusé aussi si les deux shifts ont déjà le même employé.
+     *
+     * @throws EcritureRefusee
+     */
+    public function echanger(int $acteurId, int $shiftIdA, int $shiftIdB): void;
+
     /** @throws EcritureRefusee */
     public function supprimer(int $acteurId, int $shiftId): void;
 }

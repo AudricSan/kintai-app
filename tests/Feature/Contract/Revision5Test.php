@@ -15,9 +15,9 @@ final class Revision5Test extends TestCase
 {
     use ChargeBundles;
 
-    public function test_la_revision_courante_est_la_5(): void
+    public function test_la_revision_courante_est_la_6(): void
     {
-        $this->assertSame(5, ContractVersion::REVISION);
+        $this->assertSame(6, ContractVersion::REVISION);
         $this->assertSame(1, ContractVersion::COURANTE);
     }
 
@@ -29,13 +29,13 @@ final class Revision5Test extends TestCase
         $this->assertSame(Etat::Charge, $resultat->etat);
     }
 
-    public function test_un_bundle_exigeant_la_revision_6_est_refuse(): void
+    public function test_un_bundle_exigeant_la_revision_7_est_refuse(): void
     {
         $this->autoriser('futur');
-        $resultat = $this->app->make(BundleLoader::class)->chargerUn($this->creerBundle('futur', ['contrat_revision' => 6]));
+        $resultat = $this->app->make(BundleLoader::class)->chargerUn($this->creerBundle('futur', ['contrat_revision' => 7]));
 
         $this->assertSame(Etat::Invalide, $resultat->etat);
-        $this->assertStringContainsString('Révision 6', (string) $resultat->raison);
-        $this->assertStringContainsString('maximum : 5', (string) $resultat->raison);
+        $this->assertStringContainsString('Révision 7', (string) $resultat->raison);
+        $this->assertStringContainsString('maximum : 6', (string) $resultat->raison);
     }
 }

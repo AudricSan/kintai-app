@@ -61,6 +61,15 @@ final class EcritureShiftsNoyau implements EcritureShifts
         $this->modifier($acteurId, $shiftId, ['user_id' => $utilisateurId]);
     }
 
+    public function echanger(int $acteurId, int $shiftIdA, int $shiftIdB): void
+    {
+        $acteur = $this->acteur($acteurId);
+
+        $this->proteger(function () use ($acteur, $shiftIdA, $shiftIdB): void {
+            app(ShiftWriter::class)->echanger($acteur, $shiftIdA, $shiftIdB);
+        });
+    }
+
     public function supprimer(int $acteurId, int $shiftId): void
     {
         $acteur = $this->acteur($acteurId);

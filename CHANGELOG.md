@@ -4,6 +4,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ## Non publié (jalon 6b : finitions de la v1)
 
+### Ajouté (jalon 7, révision 6 du contrat des bundles)
+
+- `ContractVersion::REVISION` passe à 6 (ajouts compatibles seulement). Un bundle qui l'exige déclare `contrat_revision` 6, et un bundle qui exige la révision 7 est refusé avec un message clair.
+- `EcritureShifts::echanger($acteurId, $shiftIdA, $shiftIdB)` : échange atomique des employés de deux shifts, mêmes contrôles que `reassigner` mais chevauchement évalué sur l'état final ; journal, webhook et `ShiftEnregistre` après le commit, jamais en cas de refus.
+- `Kintai\Contract\Droits\DroitsMagasin` (`peut()`, `magasinsPour()`) : droits par magasin calculés par le noyau, utilisateur actif de l'organisation courante seulement.
+- `Kintai\Contract\Demandes\ClotureDemandes::clore()` et `ClotureRefusee` : refus en lot, par le moteur de demandes, des demandes en attente d'un type dont une donnée vaut une valeur.
+- Non fait : migration des bundles vers `DroitsMagasin`, contrat d'écriture de comptes, service e-mail/PDF, service de fichiers, `fonctionsMagasin`.
+
 ### Ajouté (jalon 7, tâche 0 ter : coût de shift complet et révision 5 du contrat)
 
 - **Coût de shift** (`CoutShift`, source unique, sans second calcul) : majorations de nuit (plage et coefficient) et de jour férié (liste de jours et coefficient) par organisation, taux par type de shift (tranches horaires, historisés par date d'effet), ajustement du taux ou des minutes par shift. Sans règle, le coût reste `taux x durée nette` à l'identique. Entiers, un seul arrondi au demi vers le haut. Détail et écarts avec l'ancien `ShiftWageCalculator` : `docs/dev.md`.

@@ -20,10 +20,13 @@ namespace Kintai\Contract;
  * `Shifts\EcritureShifts`, et les interfaces optionnelles de type de demande `Demandes\DestinatairesSupplementaires` et `Demandes\RefusDelegue`.
  * Révision 5 : le service `Salaires\CalculCout` (coût d'un shift et d'une période, avec majorations, tranches et ajustements du noyau) et son
  * exception `Salaires\CalculRefuse`.
+ * Révision 6 : `Shifts\EcritureShifts::echanger()` (échange atomique des employés de deux shifts), le service `Droits\DroitsMagasin` (droits d'un
+ * utilisateur par magasin, calculés par le noyau) et le service `Demandes\ClotureDemandes` (refus en lot de demandes en attente par le moteur) avec
+ * son exception `Demandes\ClotureRefusee`.
  */
 final class ContractVersion
 {
     public const COURANTE = 1;
 
-    public const REVISION = 5;
+    public const REVISION = 6;
 }

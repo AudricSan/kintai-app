@@ -4,9 +4,11 @@ namespace App\Providers;
 
 use App\Admin\RegistreActionsBundles;
 use App\Api\JetonsApi;
+use App\Auth\DroitsMagasinNoyau;
 use App\Auth\PermissionCatalog;
 use App\Auth\Permissions;
 use App\Auth\TenantSessionGuard;
+use App\Demandes\ClotureDemandesNoyau;
 use App\Demandes\Events\DemandeChangee;
 use App\Demandes\NotifierChangement;
 use App\Maj\Archive;
@@ -42,6 +44,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Kintai\Contract\Administration\ActionsAdminBundles;
+use Kintai\Contract\Demandes\ClotureDemandes;
+use Kintai\Contract\Droits\DroitsMagasin;
 use Kintai\Contract\Notifications\Notificateur as NotificateurContrat;
 use Kintai\Contract\Salaires\CalculCout;
 use Kintai\Contract\Shifts\EcritureShifts;
@@ -69,6 +73,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Service du contrat (révision 5) : coût des shifts, par la seule source de calcul du noyau.
         $this->app->bind(CalculCout::class, CalculCoutNoyau::class);
+
+        // Services du contrat (révision 6) : droits par magasin et clôture de demandes, par le noyau.
+        $this->app->bind(DroitsMagasin::class, DroitsMagasinNoyau::class);
+        $this->app->bind(ClotureDemandes::class, ClotureDemandesNoyau::class);
 
         // Mises à jour : exécuteur de commandes, maintenance, sauvegarde selon le pilote, vérification de signature.
         // Le code n'est remplacé que par la commande planifiée (jamais dans une requête web).

@@ -37,7 +37,7 @@ mon-bundle/
 ```
 
 - `slug`：小文字、数字、ハイフン、2〜40文字。バンドルが宣言するすべてのもの（ルート、権限、テーブル、イベント）の接頭辞になります。
-- `contrat_revision`：コントラクトの追加機能を使う場合は必ず宣言します（申請タイプと欠勤は1、API ルートと Webhook は2、打刻・売上・cron タスク・プロフィールのセクション・店舗機能は3、通知・シフト書き込み・追加の受信者・委任拒否は4、シフトのコスト `CalculCout` は5）。コアは、自分が知らないリビジョンを要求するバンドルを拒否します。リビジョンを宣言しないバンドルは、追加機能の影響を受けません。
+- `contrat_revision`：コントラクトの追加機能を使う場合は必ず宣言します（申請タイプと欠勤は1、API ルートと Webhook は2、打刻・売上・cron タスク・プロフィールのセクション・店舗機能は3、通知・シフト書き込み・追加の受信者・委任拒否は4、シフトのコスト `CalculCout` は5、シフトの交換・店舗別の権限 `DroitsMagasin`・申請の一括終了 `ClotureDemandes` は6）。コアは、自分が知らないリビジョンを要求するバンドルを拒否します。リビジョンを宣言しないバンドルは、追加機能の影響を受けません。
 - `confiance` は**参考情報**です。実際のレベル（公式、検証済み、サードパーティ）はサーバーの設定（`KINTAI_PLUGINS_OFFICIELS`、`KINTAI_PLUGINS_VALIDES`）で決まり、バンドル側では決められません。SaaS では公式または検証済みのバンドルだけが読み込まれます。セルフホストでは、置かれているバンドルがすべて読み込まれ、その責任は管理者にあります。
 
 ## バンドルのクラス
@@ -97,7 +97,7 @@ mon-bundle/
 
 ### コントラクト リビジョン5
 
-互換性のある追加です。サービスが1つ増えるだけで、`Bundle` で宣言するものはありません。これを使うバンドルは `"contrat_revision": 5` が**必須**で、リビジョン6以上を要求するバンドルは読み込み時に拒否されます（メッセージはフランス語です：« Révision 6 du contrat non prise en charge (maximum : 5) »）。
+互換性のある追加です。サービスが1つ増えるだけで、`Bundle` で宣言するものはありません。これを使うバンドルは `"contrat_revision": 5` が**必須**で、コアが知らないリビジョンを要求するバンドルは読み込み時に拒否されます。
 
 - **シフトのコスト**：`Kintai\Contract\Salaires\CalculCout`（`app(CalculCout::class)`）。コスト計算の唯一の算出元です（適用開始日で履歴管理される従業員の時給、シフトタイプ別の時給、組織の深夜・祝日の割増、シフトごとの調整）。給与レポート系のバンドルはこれを使い、計算をやり直してはいけません。
   - `devise(): string`（ISO コード、「JPY」）
@@ -105,6 +105,18 @@ mon-bundle/
   - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array`：開始日（現地日付）が `$du` から `$au`（Y-m-d、両端を含む）のシフト。`['devise', 'total', 'par_employe'（id => 金額）, 'par_magasin'（id => 金額）, 'sans_taux'（時給のないシフト数、合計に含まない）]` を返します
 
   実行者は現在の組織の有効なユーザーで、シフトの店舗で `salaries.view` を持つ必要があります。期間指定では、持っている店舗だけが集計されます（なければ合計は 0）。拒否はすべて `Kintai\Contract\Salaires\CalculRefuse` を投げます（権限なし・実行者不明なら `nonAutorise` が true、それ以外はシフトが見つからない・期間が不正）。
+
+### コントラクト リビジョン6
+
+互換性のある追加です。サービスが増えるだけで、`Bundle` で宣言するものはありません。これらを使うバンドルは `"contrat_revision": 6` が**必須**で、リビジョン7以上を要求するバンドルは読み込み時に拒否されます（メッセージはフランス語です：« Révision 7 du contrat non prise en charge (maximum : 6) »）。いずれも `App\…` に依存せず、バンドルはコアのクラスを import してはいけません。
+
+- **シフトの交換**：`EcritureShifts::echanger(int $acteurId, int $shiftIdA, int $shiftIdB): void` は、2つのシフトの従業員を1つのトランザクションで入れ替えます（全部成功か、何も変えないか）。チェックは `reassigner` と同じです：実行者が**両方**のシフトの店舗で `shifts.update` を持つこと、移動先の店舗に所属する有効な従業員であること、ブロックする欠勤がないこと。重複は**最終状態**で判定されるため、同じ日に重なる2つのシフトも交換でき、2段階の再割り当てでは失敗するケースが通ります。アクティビティログ（シフトごとに `shift.updated`）、Webhook `shift.updated`、イベント `ShiftEnregistre`（creation は false）は、トランザクションのコミット**後**（呼び出し側のトランザクション内でも同様）にのみ送られ、交換が拒否されたときは送られません。2つの ID が同じ、シフトが見つからない、両方のシフトがすでに同じ従業員、の場合も `EcritureRefusee` で拒否されます。
+- **店舗別の権限**：`Kintai\Contract\Droits\DroitsMagasin`（`app(DroitsMagasin::class)`）。コアが計算します（全体または店舗限定のロール。無効なバンドルのキーは何も許可しません）：
+  - `peut(int $utilisateurId, string $cle, ?int $storeId = null): bool`：`$storeId` がなければ**全体**ロールだけが対象
+  - `magasinsPour(int $utilisateurId, string $cle): ?array`：`null` は組織全体、それ以外は店舗 ID の一覧（空のこともあります）
+
+  権限を持つのは**現在の組織の有効なユーザー**だけです。不明・無効・他組織・組織外では、`peut()` は `false`、`magasinsPour()` は空の配列を返します（`null` は返しません）。現在データベースの `role_assignments` / `role_permissions` を直接読んでいるバンドル（ノート、メッセージ、打刻、オープンシフトの応募、人事レポート）はこのサービスを使うべきです。移行は各バンドルのリポジトリで行います。
+- **申請の一括終了**：`Kintai\Contract\Demandes\ClotureDemandes`（`app(ClotureDemandes::class)`）：`clore(int $acteurId, string $typeId, string $cleDonnee, int|string $valeur, ?int $sauf = null, ?string $commentaire = null): int` は、申請エンジン（履歴、通知、イベント `DemandeModifiee`、委任拒否）を通して、現在の組織で、そのタイプの `en_attente` の申請のうち `donnees[$cleDonnee]` が `$valeur` と等しいもの（文字列比較）を、申請 `$sauf` を除いてすべて拒否し、終了した件数を返します。典型例：オープンシフトが埋まったとき、他の応募を終了します。**権限**は申請ごとにエンジンのものが適用されます：実行者（有効なユーザー）が、申請の店舗でそのタイプの承認権限を持つか、`RefusDelegue` で指定された委任者であること、かつ申請者本人でないこと。対象の申請**すべて**で権限を確認してから終了を始めるため、1件でも不可なら何も終了せず `ClotureRefusee`（`nonAutorise` が true）を投げます。タイプが利用できない場合は同じ例外（`nonAutorise` は false）です。途中で別の人に処理された申請はスキップされます。
 
 ### 権限とセキュリティ
 
