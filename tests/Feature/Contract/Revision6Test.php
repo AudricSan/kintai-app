@@ -20,9 +20,9 @@ final class Revision6Test extends TestCase
 {
     use ChargeBundles;
 
-    public function test_la_revision_courante_est_la_6(): void
+    public function test_la_revision_courante_est_au_moins_la_6(): void
     {
-        $this->assertSame(6, ContractVersion::REVISION);
+        $this->assertGreaterThanOrEqual(6, ContractVersion::REVISION);
         $this->assertSame(1, ContractVersion::COURANTE);
     }
 
@@ -34,9 +34,9 @@ final class Revision6Test extends TestCase
 
         $this->assertSame(Etat::Charge, $loader->chargerUn($this->creerBundle('six', ['contrat_revision' => 6]))->etat);
 
-        $refuse = $loader->chargerUn($this->creerBundle('futur', ['contrat_revision' => 7]));
+        $refuse = $loader->chargerUn($this->creerBundle('futur', ['contrat_revision' => 8]));
         $this->assertSame(Etat::Invalide, $refuse->etat);
-        $this->assertStringContainsString('maximum : 6', (string) $refuse->raison);
+        $this->assertStringContainsString('maximum : 7', (string) $refuse->raison);
     }
 
     public function test_les_services_sont_lies_dans_le_conteneur(): void

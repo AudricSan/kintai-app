@@ -23,10 +23,11 @@ namespace Kintai\Contract;
  * Révision 6 : `Shifts\EcritureShifts::echanger()` (échange atomique des employés de deux shifts), le service `Droits\DroitsMagasin` (droits d'un
  * utilisateur par magasin, calculés par le noyau) et le service `Demandes\ClotureDemandes` (refus en lot de demandes en attente par le moteur) avec
  * son exception `Demandes\ClotureRefusee`.
+ * Révision 7 : le service `Droits\DetenteursMagasin` (utilisateurs actifs qui détiennent une clé sur un magasin, recherche inverse de `DroitsMagasin`).
  */
 final class ContractVersion
 {
     public const COURANTE = 1;
 
-    public const REVISION = 6;
+    public const REVISION = 7;
 }

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Admin\RegistreActionsBundles;
 use App\Api\JetonsApi;
+use App\Auth\DetenteursMagasinNoyau;
 use App\Auth\DroitsMagasinNoyau;
 use App\Auth\PermissionCatalog;
 use App\Auth\Permissions;
@@ -45,6 +46,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Kintai\Contract\Administration\ActionsAdminBundles;
 use Kintai\Contract\Demandes\ClotureDemandes;
+use Kintai\Contract\Droits\DetenteursMagasin;
 use Kintai\Contract\Droits\DroitsMagasin;
 use Kintai\Contract\Notifications\Notificateur as NotificateurContrat;
 use Kintai\Contract\Salaires\CalculCout;
@@ -77,6 +79,9 @@ class AppServiceProvider extends ServiceProvider
         // Services du contrat (révision 6) : droits par magasin et clôture de demandes, par le noyau.
         $this->app->bind(DroitsMagasin::class, DroitsMagasinNoyau::class);
         $this->app->bind(ClotureDemandes::class, ClotureDemandesNoyau::class);
+
+        // Service du contrat (révision 7) : détenteurs d'une clé par magasin (recherche inverse de DroitsMagasin).
+        $this->app->bind(DetenteursMagasin::class, DetenteursMagasinNoyau::class);
 
         // Mises à jour : exécuteur de commandes, maintenance, sauvegarde selon le pilote, vérification de signature.
         // Le code n'est remplacé que par la commande planifiée (jamais dans une requête web).
