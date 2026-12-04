@@ -33,6 +33,7 @@ final class MenuAdministration
             ['cle' => 'organization', 'entrees' => $this->retenues(
                 $this->entree($utilisateur, 'stores', 'stores.index', 'stores.view'),
                 $this->entree($utilisateur, 'shift_types', 'shift-types.index', 'shift_types.manage'),
+                $this->entree($utilisateur, 'costs', 'admin.costs', 'salaries.manage', global: true),
                 $this->entree($utilisateur, 'appearance', 'admin.appearance', 'admin.appearance', global: true),
             )],
             ['cle' => 'extensions', 'entrees' => $this->retenues(

@@ -96,4 +96,53 @@
         <button class="button" type="submit">{{ __('ui.save') }}</button>
         <a href="{{ route('users.index') }}">{{ __('ui.cancel') }}</a>
     </form>
+
+    @if ($cible !== null && $magasinsTaux !== [])
+        <section aria-labelledby="titre-taux-type">
+            <h2 id="titre-taux-type">{{ __('users.type_rate_title') }}</h2>
+            <p>{{ __('users.type_rate_help') }}</p>
+            @if (session('statut-taux-type'))
+                <p role="status">{{ session('statut-taux-type') }}</p>
+            @endif
+            <form wire:submit="enregistrerTauxType">
+                <div class="field">
+                    <label for="tt-magasin">{{ __('users.stores') }}</label>
+                    <select id="tt-magasin" wire:model.live="tt_magasin">
+                        @foreach ($gerables->whereIn('id', $magasinsTaux) as $store)
+                            <option value="{{ $store->id }}">{{ $store->nom }}</option>
+                        @endforeach
+                    </select>
+                    @error('tt_magasin') <p role="alert">{{ $message }}</p> @enderror
+                </div>
+                <div class="field">
+                    <label for="tt-type">{{ __('users.type_rate_type') }}</label>
+                    <select id="tt-type" wire:model="tt_type">
+                        <option value="">{{ __('users.type_rate_choose') }}</option>
+                        @foreach ($typesTaux as $type)
+                            <option value="{{ $type->id }}">{{ $type->nom }}</option>
+                        @endforeach
+                    </select>
+                    @error('tt_type') <p role="alert">{{ $message }}</p> @enderror
+                </div>
+                <div class="field">
+                    <label for="tt-montant">{{ __('users.hourly_rate') }}</label>
+                    <input id="tt-montant" type="number" min="0" step="1" inputmode="numeric" wire:model="tt_montant">
+                    @error('tt_montant') <p role="alert">{{ $message }}</p> @enderror
+                </div>
+                <div class="field">
+                    <label for="tt-date">{{ __('users.rate_effective_from') }}</label>
+                    <input id="tt-date" type="date" wire:model="tt_date">
+                    @error('tt_date') <p role="alert">{{ $message }}</p> @enderror
+                </div>
+                <button class="button" type="submit">{{ __('users.type_rate_save') }}</button>
+            </form>
+            @if ($historiqueTypes->isNotEmpty())
+                <ul>
+                    @foreach ($historiqueTypes as $ligne)
+                        <li wire:key="taux-type-{{ $ligne->id }}">{{ __('users.type_rate_history_line', ['type' => $typesTaux->firstWhere('id', $ligne->shift_type_id)?->nom ?? '#'.$ligne->shift_type_id, 'date' => $ligne->getRawOriginal('effectif_du'), 'montant' => $ligne->montant]) }}</li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    @endif
 </div>

@@ -13,8 +13,10 @@ use App\Livewire\Concerns\AutorisePermissions;
 use App\Livewire\Concerns\GereAvatar;
 use App\Models\Role;
 use App\Models\RoleAssignment;
+use App\Models\ShiftType;
 use App\Models\Store;
 use App\Models\TauxHoraire;
+use App\Models\TauxHoraireType;
 use App\Models\User;
 use App\Services\RoleAssigner;
 use App\Services\Shifts\CoutShift;
@@ -22,14 +24,20 @@ use App\Services\Shifts\SemaineMagasin;
 use App\Services\Shifts\TauxHoraires;
 use App\Services\UserAccess;
 use App\Services\UserDeactivator;
+use Carbon\Carbon;
+use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Kintai\Contract\Evenements\EmployeCree;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Throwable;
 
 /**
  * Création et édition d'un utilisateur : identité, magasins et rôles.
@@ -66,6 +74,15 @@ class Form extends Component
 
     /** @var array<int|string, string> Magasin => date d'effet (Y-m-d) du taux saisi. */
     public array $taux_date = [];
+
+    /** Taux par type de shift : magasin choisi (identifiant), type, montant et date d'effet (Y-m-d). */
+    public string $tt_magasin = '';
+
+    public string $tt_type = '';
+
+    public string $tt_montant = '';
+
+    public string $tt_date = '';
 
     public function mount(UserAccess $acces, ?User $user = null): void
     {
@@ -205,6 +222,13 @@ class Form extends Component
 
         if ($creation) {
             $journal->enregistrer(Actions::UTILISATEUR_CREE, $acteur, $cible);
+
+            // Événement pour les bundles (révision 3) : l'échec d'un écouteur ne défait pas la création.
+            try {
+                event(new EmployeCree($cible->id));
+            } catch (Throwable $e) {
+                Log::warning("Écouteur de EmployeCree en échec : {$e->getMessage()}");
+            }
         } elseif ($champs !== []) {
             $journal->enregistrer(Actions::UTILISATEUR_MODIFIE, $acteur, $cible, null, ['champs' => $champs]);
         }
@@ -247,6 +271,11 @@ class Form extends Component
 
             $this->taux[$store->id] = $actuel === null ? '' : (string) $actuel;
             $this->taux_date[$store->id] = $aujourdhui;
+
+            if ($this->tt_magasin === '') {
+                $this->tt_magasin = (string) $store->id;
+                $this->tt_date = $aujourdhui;
+            }
         }
     }
 
@@ -270,6 +299,72 @@ class Form extends Component
             $jour = trim((string) ($dates[$store->id] ?? ''));
             $tauxHoraires->definir($acteur, $cible, $store, (int) $montant, $jour !== '' ? $jour : app(SemaineMagasin::class)->aujourdhui($store));
         }
+    }
+
+    /**
+     * Fixe le taux d'un type de shift pour l'employé édité (action distincte de l'enregistrement du formulaire).
+     * Réautorisé ici : employé rechargé en base, magasin dans le périmètre `salaries.manage`, type actif proposé dans ce magasin.
+     */
+    public function enregistrerTauxType(UserAccess $acces, TauxHoraires $tauxHoraires): void
+    {
+        abort_if($this->userId === null, 404);
+
+        $acteur = $this->utilisateur();
+        $cible = User::query()->findOrFail($this->userId);
+        abort_unless($acces->peutGerer($acteur, $cible, 'users.update'), 403);
+
+        $permis = $this->magasinsTaux();
+        abort_if($permis === [], 403);
+
+        $this->validate([
+            'tt_magasin' => ['required', Rule::in(array_map('strval', $permis))],
+            'tt_type' => ['required', 'integer'],
+            'tt_montant' => ['required', 'integer', 'min:0', 'max:10000000'],
+            'tt_date' => ['bail', 'required', 'date_format:Y-m-d', function (string $attribut, mixed $valeur, Closure $echec): void {
+                if (Carbon::createFromFormat('Y-m-d', (string) $valeur)->format('Y-m-d') !== $valeur) {
+                    $echec(__('validation.date_format', ['attribute' => $attribut, 'format' => 'Y-m-d']));
+                }
+            }],
+        ]);
+
+        $store = Store::query()->findOrFail((int) $this->tt_magasin);
+        $type = ShiftType::query()->visiblesPour($store->id)->find((int) $this->tt_type);
+
+        if ($type === null || ! $cible->stores()->whereKey($store->id)->exists()) {
+            $this->addError('tt_type', __('users.type_rate_invalid'));
+
+            return;
+        }
+
+        try {
+            $tauxHoraires->definirPourType($acteur, $cible, $store, $type, (int) $this->tt_montant, $this->tt_date);
+        } catch (AuthorizationException) {
+            abort(403);
+        } finally {
+            Permissions::flush();
+        }
+
+        $this->tt_montant = '';
+        session()->flash('statut-taux-type', __('users.type_rate_saved'));
+    }
+
+    /**
+     * Types proposés pour le magasin choisi, et derniers taux par type (lecture seule).
+     *
+     * @return array{0: \Illuminate\Support\Collection<int, ShiftType>, 1: Collection<int, TauxHoraireType>}
+     */
+    private function tauxParType(): array
+    {
+        $magasin = (int) $this->tt_magasin;
+
+        if ($this->userId === null || ! in_array($magasin, $this->magasinsTaux(), true)) {
+            return [collect(), new Collection];
+        }
+
+        $store = Store::query()->findOrFail($magasin);
+        $types = ShiftType::query()->visiblesPour($store->id)->orderBy('ordre')->orderBy('id')->get();
+
+        return [$types, app(TauxHoraires::class)->historiqueParType(User::query()->findOrFail($this->userId), $store)];
     }
 
     /**
@@ -383,6 +478,10 @@ class Form extends Component
             'role_global' => __('users.role_global'),
             'taux.*' => __('users.hourly_rate'),
             'taux_date.*' => __('users.rate_effective_from'),
+            'tt_magasin' => __('users.stores'),
+            'tt_type' => __('users.type_rate_type'),
+            'tt_montant' => __('users.hourly_rate'),
+            'tt_date' => __('users.rate_effective_from'),
         ];
     }
 
@@ -400,6 +499,7 @@ class Form extends Component
         }
 
         $global = Permissions::storeIdsFor($acteur, $cle) === null;
+        [$typesTaux, $historiqueTypes] = $this->tauxParType();
 
         return view('livewire.users.form', [
             'cible' => $this->userId === null ? null : User::query()->find($this->userId),
@@ -409,6 +509,8 @@ class Form extends Component
             'global' => $global,
             'magasinsTaux' => $this->magasinsTaux(),
             'historiques' => $this->historiques($gerables),
+            'typesTaux' => $typesTaux,
+            'historiqueTypes' => $historiqueTypes,
         ])->layout('layouts.app', ['titre' => $this->userId === null ? __('users.create_title') : __('users.edit_title')]);
     }
 }

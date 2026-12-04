@@ -17,11 +17,11 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach ($types as $type)
-                    <tr wire:key="type-{{ $type->value }}">
-                        <th scope="row">{{ __('notifications.type.'.$type->value) }}</th>
-                        <td><input type="checkbox" wire:model="prefs.{{ $type->value }}.in_app" aria-label="{{ __('notifications.channel_app') }} : {{ __('notifications.type.'.$type->value) }}"></td>
-                        <td><input type="checkbox" wire:model="prefs.{{ $type->value }}.email" aria-label="{{ __('notifications.channel_email') }} : {{ __('notifications.type.'.$type->value) }}"></td>
+                @foreach ($types as $cle => $libelle)
+                    <tr wire:key="type-{{ $cle }}">
+                        <th scope="row">{{ __($libelle) }}</th>
+                        <td><input type="checkbox" wire:model="prefs.{{ $cle }}.in_app" aria-label="{{ __('notifications.channel_app') }} : {{ __($libelle) }}"></td>
+                        <td><input type="checkbox" wire:model="prefs.{{ $cle }}.email" aria-label="{{ __('notifications.channel_email') }} : {{ __($libelle) }}"></td>
                     </tr>
                 @endforeach
             </tbody>

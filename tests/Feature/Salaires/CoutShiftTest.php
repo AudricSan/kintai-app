@@ -18,9 +18,12 @@ use App\Models\Store;
 use App\Models\TauxHoraire;
 use App\Models\User;
 use App\Services\Shifts\CoutShift;
+use App\Services\Shifts\CoutsVisibles;
+use App\Services\Shifts\ShiftPresenter;
 use App\Services\Shifts\ShiftWriter;
 use App\Services\Shifts\TauxHoraires;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\GereRoles;
 use Tests\Feature\Tenancy\TenancyTestCase;
@@ -198,12 +201,28 @@ final class CoutShiftTest extends TenancyTestCase
         Livewire::test(Index::class)->set('magasin', (string) $this->b->id)->set('semaine', '2027-06-14')->assertDontSee('JPY');
     }
 
-    public function test_le_json_de_la_grille_et_l_api_n_exposent_aucun_cout(): void
+    /** @return array<string, mixed> JSON de la grille de planning du magasin pour la semaine du 2027-06-14. */
+    private function grille(Store $store): array
+    {
+        $json = $this->getJson('http://alpha.example.test/planning/api/donnees?magasin='.$store->id.'&debut=2027-06-13&fin=2027-06-20');
+        $json->assertOk();
+
+        return $json->json();
+    }
+
+    private function proprietaire(): User
+    {
+        $this->withoutMiddleware(ResolveOrganization::class);
+
+        return $this->donnerRole(User::factory()->create(), 'owner');
+    }
+
+    public function test_la_grille_n_expose_aucun_cout_sans_salaries_view(): void
     {
         $this->taux(1250, '2027-01-01');
         $this->shift('2027-06-14', '09:00', '17:00');
         $this->withoutMiddleware(ResolveOrganization::class);
-        $this->actingAs($this->donnerRole(User::factory()->create(), 'owner'));
+        $this->actingAs($this->donnerRole(User::factory()->create(), 'manager', $this->a));
 
         $json = $this->getJson('http://alpha.example.test/planning/api/donnees?magasin='.$this->a->id.'&debut=2027-06-13&fin=2027-06-20');
 
@@ -211,6 +230,165 @@ final class CoutShiftTest extends TenancyTestCase
         $this->assertStringContainsString('"pause_minutes"', (string) $json->getContent());
         $this->assertStringNotContainsString('cout', (string) $json->getContent());
         $this->assertStringNotContainsString('10000', (string) $json->getContent());
+    }
+
+    public function test_la_grille_expose_le_cout_avec_salaries_view(): void
+    {
+        $this->taux(1250, '2027-01-01');
+        $this->shift('2027-06-14', '09:00', '17:00');
+        $this->actingAs($this->proprietaire());
+
+        $shift = $this->grille($this->a)['shifts'][0];
+
+        $this->assertSame(10000, $shift['cout']);
+        $this->assertFalse($shift['cout_ajuste']);
+        $this->assertSame(app(CoutShift::class)->formater(10000), $shift['cout_libelle']);
+    }
+
+    public function test_la_grille_expose_les_totaux_par_jour_et_par_employe_avec_salaries_view(): void
+    {
+        $this->taux(1250, '2027-01-01');
+        $this->shift('2027-06-14', '09:00', '17:00');
+        $this->shift('2027-06-14', '18:00', '19:00');
+        $this->actingAs($this->proprietaire());
+
+        $totaux = $this->grille($this->a)['totaux_cout'];
+        $formater = fn (int $m): string => app(CoutShift::class)->formater($m);
+
+        $this->assertSame(11250, $totaux['total']);
+        $this->assertSame($formater(11250), $totaux['total_libelle']);
+        $this->assertSame(0, $totaux['sans_taux']);
+        $this->assertSame(['2027-06-14' => $formater(11250)], $totaux['par_jour']);
+    }
+
+    public function test_la_grille_n_expose_aucun_total_sans_salaries_view(): void
+    {
+        $this->taux(1250, '2027-01-01');
+        $this->shift('2027-06-14', '09:00', '17:00');
+        $this->withoutMiddleware(ResolveOrganization::class);
+        $this->actingAs($this->donnerRole(User::factory()->create(), 'manager', $this->a));
+
+        $this->assertArrayNotHasKey('totaux_cout', $this->grille($this->a));
+    }
+
+    public function test_salaries_view_sur_un_autre_magasin_seulement_ne_donne_aucun_cout_dans_la_grille(): void
+    {
+        $this->taux(1250, '2027-01-01');
+        $this->shift('2027-06-14', '09:00', '17:00');
+        $this->withoutMiddleware(ResolveOrganization::class);
+        $user = $this->donnerRole(User::factory()->create(), 'manager');
+        $this->donnerRole($user, 'manager', $this->b);
+        $role = Role::query()->create(['nom' => 'Compta B', 'slug' => 'compta-b']);
+        $role->definirPermissions(['salaries.view']);
+        RoleAssignment::query()->create(['user_id' => $user->id, 'role_id' => $role->id, 'store_id' => $this->b->id]);
+        Permissions::flush();
+        $this->actingAs($user);
+
+        $shift = $this->grille($this->a)['shifts'][0];
+
+        $this->assertArrayNotHasKey('cout', $shift);
+        $this->assertArrayNotHasKey('cout_ajuste', $shift);
+        $this->assertArrayNotHasKey('cout_libelle', $shift);
+    }
+
+    public function test_un_shift_sans_taux_a_un_cout_null_mais_present(): void
+    {
+        $this->shift('2027-06-14', '09:00', '17:00');
+        $this->actingAs($this->proprietaire());
+
+        $shift = $this->grille($this->a)['shifts'][0];
+
+        $this->assertArrayHasKey('cout', $shift);
+        $this->assertNull($shift['cout']);
+        $this->assertNull($shift['cout_libelle']);
+    }
+
+    public function test_un_shift_ajuste_est_signale_dans_la_grille(): void
+    {
+        $this->taux(1250, '2027-01-01');
+        $shift = $this->shift('2027-06-14', '09:00', '17:00');
+        $shift->forceFill(['taux_ajuste' => 2000])->save();
+        $this->actingAs($this->proprietaire());
+
+        $json = $this->grille($this->a)['shifts'][0];
+
+        $this->assertSame(16000, $json['cout']);
+        $this->assertTrue($json['cout_ajuste']);
+    }
+
+    public function test_un_shift_de_nuit_est_chiffre_au_taux_de_son_jour_dans_la_grille(): void
+    {
+        $this->taux(1000, '2027-01-01');
+        $this->taux(2000, '2027-06-15');
+        $this->shift('2027-06-14', '22:00', '06:00');
+        $this->actingAs($this->proprietaire());
+
+        $this->assertSame(8000, $this->grille($this->a)['shifts'][0]['cout']);
+    }
+
+    public function test_la_grille_vide_n_a_aucun_cout(): void
+    {
+        $this->actingAs($this->proprietaire());
+
+        $this->assertSame([], $this->grille($this->a)['shifts']);
+    }
+
+    public function test_le_nombre_de_requetes_de_la_grille_ne_depend_pas_du_nombre_de_shifts(): void
+    {
+        $this->taux(1250, '2027-01-01');
+        $this->shift('2027-06-14', '09:00', '10:00');
+        $this->actingAs($this->proprietaire());
+        $this->grille($this->a);
+
+        $compter = function (): int {
+            $n = 0;
+            // Droits relus à chaque mesure : l'aide `shift()` les invalide, la mesure resterait faussée.
+            Permissions::flush();
+            DB::listen(function () use (&$n): void {
+                $n++;
+            });
+            $this->grille($this->a);
+
+            return $n;
+        };
+
+        $avant = $compter();
+
+        foreach (['15', '16', '17', '18', '19'] as $jour) {
+            $this->shift('2027-06-'.$jour, '09:00', '10:00');
+        }
+
+        $this->assertSame($avant, $compter());
+    }
+
+    public function test_le_helper_ignore_les_magasins_non_autorises_et_les_magasins_supprimes(): void
+    {
+        $this->taux(1250, '2027-01-01');
+        $this->taux(1000, '2027-01-01', $this->b);
+        $surA = $this->shift('2027-06-14', '22:00', '06:00');
+        $surB = $this->shift('2027-06-14', '09:00', '17:00', 0, $this->b);
+        $surB->forceFill(['taux_ajuste' => 3000])->save();
+        $helper = app(CoutsVisibles::class);
+
+        $this->assertSame([], $helper->pour($this->compta($this->b), []));
+
+        $visibles = $helper->pour($this->compta($this->a), [$surA, $surB]);
+        $this->assertSame([$surA->id => ['cout' => 10000, 'ajuste' => false]], $visibles);
+
+        // Magasin supprimé : Shift::store reste lisible (withTrashed), le coût détaillé se calcule.
+        $this->b->delete();
+        $global = $this->compta(null);
+        $tous = $helper->pour($global, [$surA->fresh(), $surB->fresh()]);
+        $this->assertSame(24000, $tous[$surB->id]['cout']);
+        $this->assertTrue($tous[$surB->id]['ajuste']);
+    }
+
+    public function test_le_presentateur_n_expose_jamais_de_cout(): void
+    {
+        $this->taux(1250, '2027-01-01');
+        $shift = $this->shift('2027-06-14', '09:00', '17:00');
+
+        $this->assertStringNotContainsString('cout', json_encode((new ShiftPresenter)->toArray($shift->load(['store', 'employe']), true), JSON_THROW_ON_ERROR));
     }
 
     public function test_le_formulaire_fixe_un_taux_avec_salaries_manage(): void

@@ -15,7 +15,10 @@ use App\Models\User;
 use App\Webhooks\Webhooks;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Kintai\Contract\Evenements\ShiftEnregistre;
+use Throwable;
 
 /**
  * Unique point d'écriture des shifts : les écrans et, plus tard, l'API passent tous par ici.
@@ -54,6 +57,7 @@ final class ShiftWriter
 
         $shift = $this->enregistrer($acteur, new Shift, $donnees, $forcerDisponibilite);
         $this->emettre('shift.created', $shift, Actions::SHIFT_CREE, $acteur);
+        $this->notifierBundles($shift, true);
 
         return $shift;
     }
@@ -77,8 +81,103 @@ final class ShiftWriter
 
         $shift = $this->enregistrer($acteur, $actuel, $donnees, $forcerDisponibilite);
         $this->emettre('shift.updated', $shift, Actions::SHIFT_MODIFIE, $acteur);
+        $this->notifierBundles($shift, false);
 
         return $shift;
+    }
+
+    /**
+     * Échange les employés de deux shifts (révision 6) en une seule transaction. Mêmes contrôles qu'une réassignation (droit
+     * `shifts.update` sur le magasin de chacun des deux shifts, employé actif et affecté au magasin d'arrivée, chevauchement,
+     * absences bloquantes) mais évalués sur l'ÉTAT FINAL : chaque shift est comparé aux autres shifts de son nouvel employé,
+     * hors l'autre shift de l'échange (qui le quitte), donc deux shifts qui se chevauchent le même jour peuvent s'échanger.
+     * Le journal, le webhook et `ShiftEnregistre` partent après la validation de la transaction (`DB::afterCommit`), jamais
+     * si l'échange échoue.
+     *
+     * @return array{Shift, Shift} les deux shifts après échange
+     *
+     * @throws AuthorizationException
+     * @throws ValidationException
+     */
+    public function echanger(User $acteur, int $idA, int $idB): array
+    {
+        $this->avertissements = [];
+
+        if ($idA === $idB) {
+            throw ValidationException::withMessages(['shift' => __('shifts.error_swap_same')]);
+        }
+
+        return DB::transaction(function () use ($acteur, $idA, $idB): array {
+            // Seule la base fait foi : les deux shifts sont relus par identifiant (introuvable = ModelNotFoundException).
+            $a = Shift::query()->findOrFail($idA);
+            $b = Shift::query()->findOrFail($idB);
+
+            $this->autoriser($acteur, 'shifts.update', $a->store_id);
+            $this->autoriser($acteur, 'shifts.update', $b->store_id);
+
+            $userA = $a->user_id;
+            $userB = $b->user_id;
+
+            if ($userA === $userB) {
+                throw ValidationException::withMessages(['user_id' => __('shifts.error_swap_same_employee')]);
+            }
+
+            // Verrous des deux employés dans l'ordre des identifiants : deux échanges croisés ne s'interbloquent pas.
+            foreach (collect([$userA, $userB])->sort()->all() as $id) {
+                User::query()->whereKey($id)->lockForUpdate()->first();
+            }
+
+            // Relecture sous verrou : un écrit concurrent a pu déplacer l'un des deux shifts entre-temps.
+            $a = Shift::query()->with('store')->findOrFail($idA);
+            $b = Shift::query()->with('store')->findOrFail($idB);
+
+            if ($a->user_id !== $userA || $b->user_id !== $userB) {
+                throw ValidationException::withMessages(['shift' => __('shifts.error_swap_changed')]);
+            }
+
+            /** @var Store $storeA */
+            $storeA = $a->store;
+            /** @var Store $storeB */
+            $storeB = $b->store;
+
+            $this->verifierEmploye($storeA, $userB);
+            $this->verifierEmploye($storeB, $userA);
+
+            // État final : A chez l'employé B, B chez l'employé A (l'autre shift de l'échange est ignoré : il part).
+            if ($this->conflits->overlapping($userB, $a->debutUtc(), $a->finUtc(), $b->id)->isNotEmpty()
+                || $this->conflits->overlapping($userA, $b->debutUtc(), $b->finUtc(), $a->id)->isNotEmpty()) {
+                throw ValidationException::withMessages(['chevauchement' => __('shifts.error_overlap')]);
+            }
+
+            $this->refuserSiAbsent($userB, $storeA, $a);
+            $this->refuserSiAbsent($userA, $storeB, $b);
+
+            $a->forceFill(['user_id' => $userB])->save();
+            $b->forceFill(['user_id' => $userA])->save();
+
+            DB::afterCommit(function () use ($a, $b, $acteur): void {
+                foreach ([$a, $b] as $shift) {
+                    $shift->unsetRelation('employe');
+                    $this->emettre('shift.updated', $shift, Actions::SHIFT_MODIFIE, $acteur);
+                    $this->notifierBundles($shift, false);
+                }
+            });
+
+            return [$a, $b];
+        });
+    }
+
+    /**
+     * Événement du noyau pour les bundles (révision 3), après l'écriture : sans écouteur déclaré il ne fait rien, et
+     * l'échec d'un écouteur est journalisé sans jamais défaire ni faire échouer un shift déjà enregistré.
+     */
+    private function notifierBundles(Shift $shift, bool $creation): void
+    {
+        try {
+            event(new ShiftEnregistre($shift->id, $shift->user_id, $shift->store_id, $creation));
+        } catch (Throwable $e) {
+            Log::warning("Écouteur de ShiftEnregistre en échec : {$e->getMessage()}");
+        }
     }
 
     /** @throws AuthorizationException */

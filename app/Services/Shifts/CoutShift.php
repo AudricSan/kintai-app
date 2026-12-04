@@ -5,21 +5,39 @@ declare(strict_types=1);
 namespace App\Services\Shifts;
 
 use App\Models\Shift;
+use App\Models\ShiftType;
 use App\Models\TauxHoraire;
+use App\Models\TauxHoraireType;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 /**
- * Seule source du coût d'un shift. Coût = taux horaire x durée nette (`duree_minutes`, pause déjà déduite par
- * ShiftTimeResolver ; un shift de nuit est une durée réelle entre deux instants UTC, sans cas particulier).
+ * Seule source du coût d'un shift. Sans majoration, tranche ni ajustement, coût = taux horaire x durée nette
+ * (`duree_minutes`, pause déjà déduite par ShiftTimeResolver ; un shift de nuit est une durée réelle entre deux instants
+ * UTC, sans cas particulier).
  *
  * Taux : la ligne la plus récente de (employé, magasin) dont `effectif_du` <= `date_locale` du shift, donc un shift
  * de nuit prend le taux de son jour de début, et ajouter un taux plus récent ne change jamais le coût du passé.
  * Aucun taux applicable : le coût est null (inconnu), jamais 0. Montants entiers (yen), arrondi au demi vers le haut,
- * sans calcul flottant. Hors périmètre : majorations nuit/jour férié, taux par type de shift, ajustement par shift.
+ * sans calcul flottant.
+ *
+ * Calcul détaillé (seulement si une règle s'applique, sinon le calcul simple ci-dessus, identique à l'ancien) : chaque minute
+ * réelle du shift, en heure locale du magasin, a un taux et un coefficient.
+ *  - Taux : celui du shift s'il est ajusté (`taux_ajuste`, plat, remplace tout autre taux) ; sinon le taux de l'employé pour le
+ *    type de shift dont la tranche couvre la minute (premier par `ordre` puis id, une minute n'a qu'un type) s'il en a un à cette
+ *    date ; sinon le taux de base. Un taux de base manquant pour une minute qui en a besoin rend le coût inconnu.
+ *  - Coefficient (pourcent, 100 = aucun) : 100 + majoration de nuit (coefficient - 100) si la minute est dans la plage de
+ *    nuit + majoration férié (coefficient - 100) si le jour local de cette minute est férié. Les majorations s'additionnent ;
+ *    un shift qui chevauche minuit est donc majoré jour par jour.
+ *  - Durée : la pause (ou `minutes_ajustees`) réduit les minutes au prorata de toutes les minutes du shift. Une seule
+ *    division arrondie à la fin, jamais par tranche. L'heure locale est supposée sans changement d'heure d'été dans le shift.
  *
  * Ce service ne vérifie aucun droit : l'appelant n'y recourt qu'avec `salaries.view` sur le magasin du shift.
  */
 final class CoutShift
 {
+    public function __construct(private readonly ReglagesCout $reglages) {}
+
     /** Devise de l'instance (code ISO) ; montants dans son unité entière. */
     public function devise(): string
     {
@@ -56,14 +74,119 @@ final class CoutShift
     {
         $shifts = is_array($shifts) ? $shifts : iterator_to_array($shifts, false);
         $historiques = $this->historiques($shifts);
+        $historiquesTypes = $this->historiquesTypes($shifts);
+        $majorations = $this->reglages->lire();
+        $typesParMagasin = [];
         $couts = [];
 
+        // Fuseau des magasins chargé en une fois : le calcul détaillé en a besoin pour chaque shift.
+        if ($majorations->actives() || $historiquesTypes !== [] || array_filter($shifts, fn (Shift $s): bool => $s->taux_ajuste !== null || $s->minutes_ajustees !== null) !== []) {
+            (new EloquentCollection($shifts))->loadMissing('store');
+        }
+
         foreach ($shifts as $shift) {
-            $taux = $this->appliquer($historiques[$shift->user_id.'|'.$shift->store_id] ?? [], $shift->date_locale);
-            $couts[$shift->id] = $taux === null ? null : self::calculer($taux, $shift->duree_minutes);
+            $cle = $shift->user_id.'|'.$shift->store_id;
+            $taux = $this->appliquer($historiques[$cle] ?? [], $shift->date_locale);
+
+            // Calcul simple : aucune règle ne s'applique à ce shift (cas d'avant les majorations, résultat identique).
+            if ($shift->taux_ajuste === null && $shift->minutes_ajustees === null && ! $majorations->actives() && ! isset($historiquesTypes[$cle])) {
+                $couts[$shift->id] = $taux === null ? null : self::calculer($taux, $shift->duree_minutes);
+
+                continue;
+            }
+
+            $typesParMagasin[$shift->store_id] ??= ShiftType::query()->visiblesPour($shift->store_id)->orderBy('ordre')->orderBy('id')->get(['id', 'heure_debut', 'heure_fin']);
+            $couts[$shift->id] = $this->detaille($shift, $taux, $majorations, $typesParMagasin[$shift->store_id], $historiquesTypes[$cle] ?? []);
         }
 
         return $couts;
+    }
+
+    /**
+     * Calcul détaillé minute par minute (voir la description de la classe).
+     *
+     * @param  iterable<ShiftType>  $types  types actifs du magasin, par ordre
+     * @param  array<int, list<array{0: string, 1: int}>>  $historiquesTypes  par type : [date d'effet, montant] décroissant
+     */
+    private function detaille(Shift $shift, ?int $tauxBase, Majorations $majorations, iterable $types, array $historiquesTypes): ?int
+    {
+        $debut = $shift->debutUtc();
+        $brut = intdiv($shift->finUtc()->getTimestamp() - $debut->getTimestamp(), 60);
+        $net = $shift->minutes_ajustees ?? $shift->duree_minutes;
+
+        if ($brut <= 0) {
+            return 0;
+        }
+
+        $tauxAjuste = $shift->taux_ajuste;
+        $tranches = [];
+
+        if ($tauxAjuste === null) {
+            foreach ($types as $type) {
+                $tranches[] = [
+                    Majorations::enMinutes($type->heure_debut),
+                    Majorations::enMinutes($type->heure_fin),
+                    $this->appliquer($historiquesTypes[$type->id] ?? [], $shift->date_locale),
+                ];
+            }
+        }
+
+        $locale = $debut->setTimezone($shift->loadMissing('store')->store->fuseau);
+        $depart = (int) $locale->format('G') * 60 + (int) $locale->format('i');
+        $jourDebut = CarbonImmutable::createFromFormat('!Y-m-d', $shift->date_locale, 'UTC');
+        $feries = array_flip($majorations->feries);
+        $nuitDebut = $majorations->nuitDebutMinute();
+        $nuitFin = $majorations->nuitFinMinute();
+        $joursFeries = [];
+        $somme = 0;
+
+        for ($i = 0; $i < $brut; $i++) {
+            $minute = $depart + $i;
+            $heure = $minute % 1440;
+            $rang = intdiv($minute, 1440);
+            $taux = $tauxAjuste ?? $tauxBase;
+
+            if ($tauxAjuste === null) {
+                foreach ($tranches as [$de, $a, $tauxType]) {
+                    if (self::dans($heure, $de, $a)) {
+                        $taux = $tauxType ?? $tauxBase;
+
+                        break;
+                    }
+                }
+            }
+
+            if ($taux === null) {
+                return null;
+            }
+
+            $pourcent = 100;
+
+            if ($majorations->nuitPourcent !== 100 && self::dans($heure, $nuitDebut, $nuitFin)) {
+                $pourcent += $majorations->nuitPourcent - 100;
+            }
+
+            if ($feries !== [] && $majorations->feriePourcent !== 100) {
+                $joursFeries[$rang] ??= isset($feries[$jourDebut->addDays($rang)->format('Y-m-d')]);
+
+                if ($joursFeries[$rang]) {
+                    $pourcent += $majorations->feriePourcent - 100;
+                }
+            }
+
+            $somme += $taux * $pourcent;
+        }
+
+        // coût = somme x net / (brut x 100 x 60), arrondi au demi vers le haut : une seule division, en entiers.
+        $diviseur = $brut * 6000;
+
+        return intdiv(2 * $somme * max(0, $net) + $diviseur, 2 * $diviseur);
+    }
+
+    /** Minute du jour dans une plage [de, a[ qui passe minuit si a <= de (début = fin : toute la journée). */
+    private static function dans(int $heure, int $de, int $a): bool
+    {
+        return $de < $a ? ($heure >= $de && $heure < $a) : ($heure >= $de || $heure < $a);
     }
 
     /**
@@ -145,6 +268,33 @@ final class CoutShift
 
         foreach ($lignes as $ligne) {
             $historiques[$ligne->user_id.'|'.$ligne->store_id][] = [(string) $ligne->getRawOriginal('effectif_du'), $ligne->montant];
+        }
+
+        return $historiques;
+    }
+
+    /**
+     * Historiques de taux par type, pour les employés et magasins des shifts.
+     *
+     * @param  list<Shift>  $shifts
+     * @return array<string, array<int, list<array{0: string, 1: int}>>> « employé|magasin » => type => [date d'effet, montant] décroissant
+     */
+    private function historiquesTypes(array $shifts): array
+    {
+        if ($shifts === []) {
+            return [];
+        }
+
+        $historiques = [];
+
+        $lignes = TauxHoraireType::query()
+            ->whereIn('user_id', array_unique(array_map(fn (Shift $s): int => $s->user_id, $shifts)))
+            ->whereIn('store_id', array_unique(array_map(fn (Shift $s): int => $s->store_id, $shifts)))
+            ->orderByDesc('effectif_du')
+            ->get(['user_id', 'store_id', 'shift_type_id', 'montant', 'effectif_du']);
+
+        foreach ($lignes as $ligne) {
+            $historiques[$ligne->user_id.'|'.$ligne->store_id][$ligne->shift_type_id][] = [(string) $ligne->getRawOriginal('effectif_du'), $ligne->montant];
         }
 
         return $historiques;

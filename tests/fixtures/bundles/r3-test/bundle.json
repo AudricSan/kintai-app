@@ -1,0 +1,14 @@
+{
+    "slug": "r3-test",
+    "nom": "Revision 3 test",
+    "version": "1.0.0",
+    "noyau_min": "0.0.1",
+    "auteur": "Test",
+    "confiance": "tiers",
+    "classe": "Kintai\\Bundles\\R3Test\\R3TestBundle",
+    "autoload": {
+        "Kintai\\Bundles\\R3Test\\": "src/"
+    },
+    "contrat": 1,
+    "contrat_revision": 3
+}

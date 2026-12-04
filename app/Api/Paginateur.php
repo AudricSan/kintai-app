@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Api;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,14 +22,20 @@ final class Paginateur
      *
      * @param  Builder<TModel>  $requete  déjà filtrée et triée (un tri stable est nécessaire)
      * @param  callable(TModel): array<string, mixed>  $transformer
+     * @param  (callable(Collection<int, TModel>): void)|null  $preparer  appelé une fois avec la page lue,
+     *                                                                    avant la transformation (calculs groupés, sans N+1)
      */
-    public static function repondre(Request $request, Builder $requete, callable $transformer): JsonResponse
+    public static function repondre(Request $request, Builder $requete, callable $transformer, ?callable $preparer = null): JsonResponse
     {
         $limite = self::entier($request->query('limit'), self::DEFAUT, 1, self::MAX);
         $page = self::entier($request->query('page'), 1, 1, 1_000_000);
 
         $total = (clone $requete)->toBase()->getCountForPagination();
         $lignes = $requete->forPage($page, $limite)->get();
+
+        if ($preparer !== null) {
+            $preparer($lignes);
+        }
 
         return response()->json([
             'data' => $lignes->map(fn ($ligne): array => $transformer($ligne))->all(),
