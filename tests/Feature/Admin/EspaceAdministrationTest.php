@@ -49,7 +49,7 @@ final class EspaceAdministrationTest extends TenancyTestCase
         $groupes = $this->app->make(MenuAdministration::class)->groupes($proprietaire);
 
         $this->assertSame(['team', 'organization', 'extensions', 'system'], array_column($groupes, 'cle'));
-        $this->assertSame(['users', 'roles', 'stores', 'shift_types', 'appearance', 'bundles', 'api', 'webhooks', 'license', 'updates', 'backups', 'activity'], $this->entrees($proprietaire));
+        $this->assertSame(['users', 'roles', 'stores', 'shift_types', 'costs', 'appearance', 'bundles', 'api', 'webhooks', 'license', 'updates', 'backups', 'activity'], $this->entrees($proprietaire));
 
         $this->get(route('admin.home'))
             ->assertOk()
@@ -95,7 +95,7 @@ final class EspaceAdministrationTest extends TenancyTestCase
         config(['kintai.mode' => 'saas']);
         $proprietaire = $this->donnerRole(User::factory()->create(), 'owner');
 
-        $this->assertSame(['users', 'roles', 'stores', 'shift_types', 'appearance', 'bundles', 'api', 'webhooks', 'activity'], $this->entrees($proprietaire));
+        $this->assertSame(['users', 'roles', 'stores', 'shift_types', 'costs', 'appearance', 'bundles', 'api', 'webhooks', 'activity'], $this->entrees($proprietaire));
     }
 
     public function test_sans_serveur_de_licences_pas_d_entree_licence(): void
@@ -103,7 +103,7 @@ final class EspaceAdministrationTest extends TenancyTestCase
         config(['kintai.mode' => 'selfhosted', 'kintai.licence.url' => '']);
         $proprietaire = $this->donnerRole(User::factory()->create(), 'owner');
 
-        $this->assertSame(['users', 'roles', 'stores', 'shift_types', 'appearance', 'bundles', 'api', 'webhooks', 'updates', 'backups', 'activity'], $this->entrees($proprietaire));
+        $this->assertSame(['users', 'roles', 'stores', 'shift_types', 'costs', 'appearance', 'bundles', 'api', 'webhooks', 'updates', 'backups', 'activity'], $this->entrees($proprietaire));
     }
 
     public function test_le_menu_principal_se_reduit_a_l_usage_quotidien_et_un_lien_administration(): void

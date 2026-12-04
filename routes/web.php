@@ -17,6 +17,7 @@ use App\Livewire\Admin\JetonsApi as AdminJetonsApi;
 use App\Livewire\Admin\JournalActivite as AdminJournalActivite;
 use App\Livewire\Admin\Licence as AdminLicence;
 use App\Livewire\Admin\MisesAJour as AdminMisesAJour;
+use App\Livewire\Admin\ReglagesCout as AdminReglagesCout;
 use App\Livewire\Admin\SauvegardesEcran as AdminSauvegardes;
 use App\Livewire\Admin\Webhooks as AdminWebhooks;
 use App\Livewire\Auth\ForgotPassword;
@@ -146,6 +147,8 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/menu', [ApparenceController::class, 'enregistrerMenu'])->name('.menu');
             Route::post('/menu/reinitialiser', [ApparenceController::class, 'reinitialiserMenu'])->name('.menu.reset');
         });
+        // Réglage d'organisation : la route admet `salaries.manage` n'importe où, le composant exige le rôle global.
+        Route::livewire('/couts', AdminReglagesCout::class)->middleware('permission:salaries.manage')->name('costs');
         Route::livewire('/bundles', AdminBundles::class)->middleware('permission:admin.bundles')->name('bundles');
         Route::livewire('/sauvegardes', AdminSauvegardes::class)->middleware('permission:admin.backups')->name('backups');
         Route::get('/sauvegardes/{nom}/telecharger', SauvegardeTelechargementController::class)->middleware('permission:admin.backups')->name('backups.download');

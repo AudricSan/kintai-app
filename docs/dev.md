@@ -249,10 +249,20 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
     perdait) ; des tranches qui se chevauchent ne comptent qu'une fois ; un shift du petit matin rencontre une tranche qui passe
     minuit. L'ancien n'avait **ni** plage de nuit **ni** jours fériés (la nuit n'était qu'un type de shift à taux plus élevé) :
     ces deux majorations sont une conception nouvelle, pas un portage.
-  - Non fait (« Suite ») : écrans de saisie des réglages, des taux par type et de l'ajustement par shift (les services existent,
-    avec droits et journal ; aucun écran ne les appelle encore), coût dans la grille et l'API.
+  - Écran des réglages (fait, lot A) : Administration > Coûts (`/administration/couts`, `App\Livewire\Admin\ReglagesCout`) saisit la
+    plage de nuit, les deux majorations et les jours fériés via `ReglagesCout::definir`. La route admet `salaries.manage` dans un
+    périmètre quelconque, le composant exige le rôle **global** à chaque action (403 sinon) ; l'entrée de menu n'apparaît qu'en global.
+  - Saisie des taux par type (fait, lot B) : section « Taux par type de shift » de `Users/Form` (employé édité seulement), action
+    `enregistrerTauxType` distincte de l'enregistrement : magasin du périmètre `salaries.manage`, type actif proposé dans ce magasin
+    (`visiblesPour`), employé affecté au magasin, puis `TauxHoraires::definirPourType` ; lecture par `historiqueParType`.
+  - Saisie de l'ajustement par shift (fait, lot C) : section « Ajustement du coût » de `Shifts/Form` (shift existant seulement, visible
+    avec `salaries.manage` sur le magasin du shift), action `enregistrerAjustement` distincte de l'enregistrement : shift rechargé en
+    base, droit réexigé (403), validation entiers >= 0 (taux <= 10 000 000, minutes <= 1440), puis `AjustementsShift::definir`. Champs
+    vides = pas d'ajustement. Le coût actuel n'est montré qu'avec `salaries.view` ; `Shifts/Index` repère les shifts ajustés (même condition).
+  - Non fait (« Suite ») : coût dans la grille du planning et l'API.
 - Ajustements et modification d'un shift : `ShiftWriter::update` (changement d'horaire, réassignation par `EcritureShifts::reassigner`)
-  ne touche **pas** à `taux_ajuste` / `minutes_ajustees` : l'ajustement suit le shift. À décider (produit) : les effacer à la modification.
+  ne touche **pas** à `taux_ajuste` / `minutes_ajustees` : l'ajustement suit le shift (décision produit : conservé, il ne s'efface que par
+  une saisie explicite ; couvert par test).
   `Shift::$hidden` les masque ; `ShiftPresenter` (grille, API, webhooks) n'expose de toute façon aucun coût.
 - **Contrat de bundle (révision 5)** : `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`, lié à
   `CalculCoutNoyau`, simple délégation à `CoutShift` après vérification des droits) : `devise()`, `coutShift($acteurId,

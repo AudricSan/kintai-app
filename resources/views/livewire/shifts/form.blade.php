@@ -81,4 +81,31 @@
         @endif
         <a href="{{ route('shifts.index') }}">{{ __('ui.cancel') }}</a>
     </form>
+
+    @if ($ajustable !== null)
+        <form wire:submit="enregistrerAjustement">
+            <h2>{{ __('shifts.adjust_title') }}</h2>
+            <p>{{ __('shifts.adjust_hint') }}</p>
+            @if ($serviceCout !== null)
+                <p>{{ __('shifts.adjust_current_cost') }} {{ $coutActuel === null ? __('shifts.cost_unknown') : $serviceCout->formater($coutActuel) }}</p>
+            @endif
+            @if ($ajustementEnregistre)
+                <p role="status">{{ __('shifts.adjust_saved') }}</p>
+            @endif
+
+            <div class="field">
+                <label for="ajustement_taux">{{ __('shifts.adjust_rate') }}</label>
+                <input id="ajustement_taux" type="number" min="0" step="1" inputmode="numeric" wire:model="ajustement_taux">
+                @error('ajustement_taux') <p role="alert">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="field">
+                <label for="ajustement_minutes">{{ __('shifts.adjust_minutes') }}</label>
+                <input id="ajustement_minutes" type="number" min="0" max="1440" step="1" inputmode="numeric" wire:model="ajustement_minutes">
+                @error('ajustement_minutes') <p role="alert">{{ $message }}</p> @enderror
+            </div>
+
+            <button class="button" type="submit">{{ __('shifts.adjust_save') }}</button>
+        </form>
+    @endif
 </div>

@@ -84,7 +84,7 @@
                                 @endif
                             </td>
                             @if ($couts !== null)
-                                <td>{{ ($couts['couts'][$shift->id] ?? null) === null ? __('shifts.cost_unknown') : $couts['service']->formater($couts['couts'][$shift->id]) }}</td>
+                                <td>{{ ($couts['couts'][$shift->id] ?? null) === null ? __('shifts.cost_unknown') : $couts['service']->formater($couts['couts'][$shift->id]) }}@if ($shift->taux_ajuste !== null || $shift->minutes_ajustees !== null) <small>({{ __('shifts.adjusted') }})</small>@endif</td>
                             @endif
                             <td>
                                 @if ($peutModifier)

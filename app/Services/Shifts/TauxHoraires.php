@@ -102,4 +102,20 @@ final class TauxHoraires
             ->limit($limite)
             ->get();
     }
+
+    /**
+     * Historique des taux par type de shift, du plus récent au plus ancien (tous types confondus).
+     *
+     * @return Collection<int, TauxHoraireType>
+     */
+    public function historiqueParType(User $employe, Store $store, int $limite = 10): Collection
+    {
+        return TauxHoraireType::query()
+            ->where('user_id', $employe->id)
+            ->where('store_id', $store->id)
+            ->orderByDesc('effectif_du')
+            ->orderByDesc('id')
+            ->limit($limite)
+            ->get();
+    }
 }
