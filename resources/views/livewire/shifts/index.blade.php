@@ -43,6 +43,10 @@
         @if ($peutCreer)
             <a class="button" href="{{ route('shifts.create') }}">{{ __('shifts.create_button') }}</a>
         @endif
+
+        @if ($peutImporter)
+            <a class="button" href="{{ route('shifts.import.form') }}">{{ __('shifts_import.link') }}</a>
+        @endif
     </div>
 
     @if ($store === null)
@@ -61,6 +65,9 @@
                         <th scope="col">{{ __('shifts.hours') }}</th>
                         <th scope="col">{{ __('shifts.duration') }}</th>
                         <th scope="col">{{ __('shifts.type') }}</th>
+                        @if ($couts !== null)
+                            <th scope="col">{{ __('shifts.cost') }}</th>
+                        @endif
                         <th scope="col">{{ __('ui.actions') }}</th>
                     </tr>
                 </thead>
@@ -76,6 +83,9 @@
                                     <span class="color-chip" data-couleur="{{ $shift->type->couleur }}" aria-hidden="true"></span> {{ $shift->type->nom }}
                                 @endif
                             </td>
+                            @if ($couts !== null)
+                                <td>{{ ($couts['couts'][$shift->id] ?? null) === null ? __('shifts.cost_unknown') : $couts['service']->formater($couts['couts'][$shift->id]) }}@if ($shift->taux_ajuste !== null || $shift->minutes_ajustees !== null) <small>({{ __('shifts.adjusted') }})</small>@endif</td>
+                            @endif
                             <td>
                                 @if ($peutModifier)
                                     <a href="{{ route('shifts.edit', $shift) }}">{{ __('ui.edit') }}</a>
@@ -88,6 +98,27 @@
                     @endforeach
                 </tbody>
             </table>
+
+            @if ($couts !== null)
+                <h2>{{ __('shifts.cost_totals') }}</h2>
+                <table class="table">
+                    <tbody>
+                        @foreach ($shifts->groupBy('user_id') as $userId => $groupe)
+                            <tr>
+                                <th scope="row">{{ $groupe->first()->employe?->nom }}</th>
+                                <td>{{ $couts['service']->formater($couts['par_employe'][$userId] ?? 0) }}</td>
+                            </tr>
+                        @endforeach
+                        <tr>
+                            <th scope="row">{{ __('shifts.cost_week_total', ['magasin' => $store->nom]) }}</th>
+                            <td>{{ $couts['service']->formater($couts['total']) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                @if ($couts['sans_taux'] > 0)
+                    <p>{{ __('shifts.cost_missing_rate', ['nombre' => $couts['sans_taux']]) }}</p>
+                @endif
+            @endif
         @endif
     @endif
 </div>

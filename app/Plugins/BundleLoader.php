@@ -8,6 +8,7 @@ use App\Auth\PermissionCatalog;
 use App\Auth\Permissions;
 use App\Http\Middleware\ResolveOrganization;
 use App\Webhooks\Evenements;
+use Cron\CronExpression;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
@@ -15,11 +16,19 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Kintai\Contract\Absences\FournisseurAbsences;
 use Kintai\Contract\Bundle;
+use Kintai\Contract\Cron\TacheCron;
 use Kintai\Contract\Demandes\Champ;
+use Kintai\Contract\Demandes\DestinatairesSupplementaires;
+use Kintai\Contract\Demandes\RefusDelegue;
 use Kintai\Contract\Demandes\TypeDeDemande;
+use Kintai\Contract\Magasins\FonctionMagasin;
 use Kintai\Contract\Manifest;
 use Kintai\Contract\ManifestInvalide;
 use Kintai\Contract\Navigation;
+use Kintai\Contract\Notifications\TypeDeNotification;
+use Kintai\Contract\Pointage\FournisseurPointages;
+use Kintai\Contract\Profil\SectionProfil;
+use Kintai\Contract\Ventes\FournisseurVentes;
 use Kintai\Contract\Widget;
 use RuntimeException;
 use Throwable;
@@ -33,6 +42,9 @@ use Throwable;
  */
 final class BundleLoader
 {
+    /** Forme d'une clé locale (tâche, section, fonction) : minuscules, chiffres, `_` et `-`. */
+    private const CLE = '/^[a-z0-9][a-z0-9_-]*$/';
+
     /** @var list<LoadedBundle> */
     private array $liste = [];
 
@@ -144,7 +156,7 @@ final class BundleLoader
     /**
      * Lit et valide toutes les déclarations du bundle AVANT d'en enregistrer une : pas de demi-bundle.
      *
-     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, routesApi: ?string, webhooks: list<string>, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>}
+     * @return array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, routesApi: ?string, webhooks: list<string>, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>, pointages: list<FournisseurPointages>, ventes: list<FournisseurVentes>, taches: list<TacheCron>, profil: list<SectionProfil>, magasin: list<FonctionMagasin>, notifications: list<TypeDeNotification>}
      */
     private function collecter(Manifest $manifest, Bundle $bundle, string $racine): array
     {
@@ -225,7 +237,22 @@ final class BundleLoader
             BundleMigrator::verifierNoms($manifest->slug, $migrations);
         }
 
+        $revision3 = $this->collecterRevision3($bundle, $connues);
+
+        if (in_array(true, array_map(fn (array $liste): bool => $liste !== [], $revision3), true) && $manifest->contratRevision < 3) {
+            throw new RuntimeException('Pointages, ventes, tâches cron, sections de profil et fonctions de magasin exigent « contrat_revision »: 3 dans bundle.json.');
+        }
+
+        $notifications = $this->collecterNotifications($bundle, $manifest->slug);
+        $usageRevision4 = $notifications !== [] || array_filter($demandes, fn (TypeDeDemande $type): bool => $type instanceof DestinatairesSupplementaires || $type instanceof RefusDelegue) !== [];
+
+        if ($usageRevision4 && $manifest->contratRevision < 4) {
+            throw new RuntimeException('Types de notification, destinataires supplémentaires et refus délégué exigent « contrat_revision »: 4 dans bundle.json.');
+        }
+
         return [
+            ...$revision3,
+            'notifications' => $notifications,
             'migrations' => $migrations,
             'routesApi' => $routesApi,
             'webhooks' => $webhooks,
@@ -239,6 +266,90 @@ final class BundleLoader
             'vues' => $this->resoudre($racine, $bundle->vues(), false, 'vues'),
             'langues' => $this->resoudre($racine, $bundle->langues(), false, 'langues'),
         ];
+    }
+
+    /**
+     * Déclarations de la révision 3 : fournisseurs de pointages et de ventes, tâches cron, sections de profil et
+     * fonctions de magasin. Mêmes règles que le reste : types vérifiés, clés valides et uniques, permissions connues.
+     *
+     * @param  list<string>  $connues
+     * @return array{pointages: list<FournisseurPointages>, ventes: list<FournisseurVentes>, taches: list<TacheCron>, profil: list<SectionProfil>, magasin: list<FonctionMagasin>}
+     */
+    private function collecterRevision3(Bundle $bundle, array $connues): array
+    {
+        $pointages = [];
+        $ventes = [];
+        $taches = [];
+        $profil = [];
+        $magasin = [];
+
+        foreach ($this->elements($bundle->fournisseursPointages()) as $fournisseur) {
+            $pointages[] = $fournisseur instanceof FournisseurPointages ? $fournisseur : throw new RuntimeException('Fournisseur de pointages invalide.');
+        }
+
+        foreach ($this->elements($bundle->fournisseursVentes()) as $fournisseur) {
+            $ventes[] = $fournisseur instanceof FournisseurVentes ? $fournisseur : throw new RuntimeException('Fournisseur de ventes invalide.');
+        }
+
+        $cles = [];
+
+        foreach ($this->elements($bundle->tachesCron()) as $tache) {
+            if (! $tache instanceof TacheCron || preg_match(self::CLE, $tache->cle()) !== 1 || isset($cles[$tache->cle()]) || ! CronExpression::isValidExpression($tache->frequence())) {
+                throw new RuntimeException('Tâche cron invalide, en double ou de fréquence invalide.');
+            }
+
+            $cles[$tache->cle()] = true;
+            $taches[] = $tache;
+        }
+
+        $cles = [];
+
+        foreach ($this->elements($bundle->sectionsProfil()) as $section) {
+            if (! $section instanceof SectionProfil || preg_match(self::CLE, $section->cle()) !== 1 || isset($cles[$section->cle()]) || preg_match('/^[A-Za-z0-9_.-]+$/', $section->vue()) !== 1) {
+                throw new RuntimeException('Section de profil invalide ou en double.');
+            }
+
+            $this->verifierPermission($section->permission(), $connues, 'section de profil');
+            $cles[$section->cle()] = true;
+            $profil[] = $section;
+        }
+
+        $cles = [];
+
+        foreach ($this->elements($bundle->fonctionsMagasin()) as $fonction) {
+            if (! $fonction instanceof FonctionMagasin || preg_match(self::CLE, $fonction->cle()) !== 1 || isset($cles[$fonction->cle()]) || trim($fonction->libelle()) === '') {
+                throw new RuntimeException('Fonction de magasin invalide ou en double.');
+            }
+
+            $this->verifierPermission($fonction->permission(), $connues, 'fonction de magasin');
+            $cles[$fonction->cle()] = true;
+            $magasin[] = $fonction;
+        }
+
+        return ['pointages' => $pointages, 'ventes' => $ventes, 'taches' => $taches, 'profil' => $profil, 'magasin' => $magasin];
+    }
+
+    /**
+     * Types de notification (révision 4) : clé locale valide et unique, libellé non vide ; l'identifiant global
+     * `<slug>:<cle>` tient dans la colonne des préférences (60 caractères).
+     *
+     * @return list<TypeDeNotification>
+     */
+    private function collecterNotifications(Bundle $bundle, string $slug): array
+    {
+        $types = [];
+        $cles = [];
+
+        foreach ($this->elements($bundle->typesNotification()) as $type) {
+            if (! $type instanceof TypeDeNotification || preg_match('/^[a-z][a-z0-9_]*$/', $type->cle()) !== 1 || isset($cles[$type->cle()]) || trim($type->libelle()) === '' || strlen($slug.':'.$type->cle()) > 60) {
+                throw new RuntimeException('Type de notification invalide, en double ou trop long.');
+            }
+
+            $cles[$type->cle()] = true;
+            $types[] = $type;
+        }
+
+        return $types;
     }
 
     /**
@@ -326,7 +437,7 @@ final class BundleLoader
      * Enregistre ce que le bundle déclare. Global : l'état par organisation est vérifié à chaque usage
      * (middleware `bundle:`, BundleActivations), pas ici.
      *
-     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, routesApi: ?string, webhooks: list<string>, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>}  $declarations
+     * @param  array{routes: ?string, vues: ?string, langues: ?string, permissions: array<string, list<string>>, navigation: list<Navigation>, widgets: list<Widget>, ecouteurs: array<string, list<string>>, migrations: ?string, routesApi: ?string, webhooks: list<string>, demandes: list<TypeDeDemande>, absences: list<FournisseurAbsences>, pointages: list<FournisseurPointages>, ventes: list<FournisseurVentes>, taches: list<TacheCron>, profil: list<SectionProfil>, magasin: list<FonctionMagasin>, notifications: list<TypeDeNotification>}  $declarations
      */
     private function enregistrer(Manifest $manifest, array $declarations): void
     {

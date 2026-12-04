@@ -10,7 +10,9 @@ use App\Models\Shift;
 use App\Models\ShiftType;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Shifts\AjustementsShift;
 use App\Services\Shifts\AvailabilityChecker;
+use App\Services\Shifts\CoutShift;
 use App\Services\Shifts\ShiftWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -56,6 +58,13 @@ class Form extends Component
     /** @var list<string> Avertissements déjà traduits. */
     public array $avertissements = [];
 
+    /** Ajustement du coût (vide = aucun) : renseigné et utilisé seulement pour qui a `salaries.manage` sur le magasin du shift. */
+    public string $ajustement_taux = '';
+
+    public string $ajustement_minutes = '';
+
+    public bool $ajustementEnregistre = false;
+
     public function mount(?Shift $shift = null): void
     {
         if ($shift === null || ! $shift->exists) {
@@ -78,11 +87,24 @@ class Form extends Component
         $this->heure_fin = $shift->finLocal()->format('H:i');
         $this->pause_minutes = (string) $shift->pause_minutes;
         $this->notes = (string) $shift->notes;
+
+        if (Permissions::allows($this->utilisateur(), 'salaries.manage', $shift->store_id)) {
+            $this->prereglerAjustement($shift);
+        }
+    }
+
+    /** Les colonnes d'ajustement sont masquées (hidden) : on les lit par attribut. */
+    private function prereglerAjustement(Shift $shift): void
+    {
+        $this->ajustement_taux = $shift->taux_ajuste === null ? '' : (string) $shift->taux_ajuste;
+        $this->ajustement_minutes = $shift->minutes_ajustees === null ? '' : (string) $shift->minutes_ajustees;
     }
 
     public function updated(string $propriete): void
     {
         // Toute modification annule une confirmation en attente : elle portait sur d'autres valeurs.
+        $this->ajustementEnregistre = false;
+
         if ($propriete !== 'confirmationRequise') {
             $this->confirmationRequise = false;
             $this->avertissements = [];
@@ -158,6 +180,44 @@ class Form extends Component
     }
 
     /**
+     * Ajustement du coût du shift édité (action distincte de l'enregistrement du shift). Réautorisé sur le shift rechargé en
+     * base : `salaries.manage` sur son magasin ; le service applique la même règle et journalise.
+     */
+    public function enregistrerAjustement(AjustementsShift $ajustements): void
+    {
+        abort_if($this->shiftId === null, 404);
+
+        $shift = Shift::query()->findOrFail($this->shiftId);
+        $acteur = $this->utilisateur();
+        $this->autoriser('salaries.manage', $shift->store_id);
+
+        $this->ajustement_taux = trim($this->ajustement_taux);
+        $this->ajustement_minutes = trim($this->ajustement_minutes);
+
+        $this->validate([
+            'ajustement_taux' => ['nullable', 'integer', 'min:0', 'max:10000000'],
+            'ajustement_minutes' => ['nullable', 'integer', 'min:0', 'max:1440'],
+        ], [], [
+            'ajustement_taux' => __('shifts.adjust_rate'),
+            'ajustement_minutes' => __('shifts.adjust_minutes'),
+        ]);
+
+        try {
+            $ajustements->definir(
+                $acteur,
+                $shift,
+                $this->ajustement_taux === '' ? null : (int) $this->ajustement_taux,
+                $this->ajustement_minutes === '' ? null : (int) $this->ajustement_minutes,
+            );
+        } catch (AuthorizationException) {
+            abort(403);
+        }
+
+        $this->prereglerAjustement($shift->refresh());
+        $this->ajustementEnregistre = true;
+    }
+
+    /**
      * Magasins où l'acteur détient la permission.
      *
      * @return Collection<int, Store>
@@ -186,7 +246,27 @@ class Form extends Component
             ->get();
         $types = $store === null ? collect() : ShiftType::query()->visiblesPour($store->id)->orderBy('ordre')->orderBy('nom')->get();
 
-        return view('livewire.shifts.form', ['gerables' => $gerables, 'employes' => $employes, 'types' => $types])
+        // Section d'ajustement : shift existant seulement, `salaries.manage` sur SON magasin (en base). Coût actuel : avec `salaries.view`.
+        $ajustable = null;
+        $coutActuel = null;
+        $service = null;
+        if ($this->shiftId !== null) {
+            $enBase = Shift::query()->find($this->shiftId);
+
+            if ($enBase !== null && Permissions::allows($this->utilisateur(), 'salaries.manage', $enBase->store_id)) {
+                $ajustable = $enBase;
+
+                if (Permissions::allows($this->utilisateur(), 'salaries.view', $enBase->store_id)) {
+                    $service = app(CoutShift::class);
+                    $coutActuel = $service->pour($enBase);
+                }
+            }
+        }
+
+        return view('livewire.shifts.form', [
+            'gerables' => $gerables, 'employes' => $employes, 'types' => $types,
+            'ajustable' => $ajustable, 'coutActuel' => $coutActuel, 'serviceCout' => $service,
+        ])
             ->layout('layouts.app', ['titre' => $this->shiftId === null ? __('shifts.create_title') : __('shifts.edit_title')]);
     }
 }

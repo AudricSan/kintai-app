@@ -155,8 +155,25 @@ return [
         'conserver' => (int) env('KINTAI_SAUVEGARDES_CONSERVER', 7),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Devise des coûts de shift
+    |--------------------------------------------------------------------------
+    |
+    | Code affiché après les montants (KINTAI_DEVISE). Les montants sont des entiers, sans décimales : prévu pour
+    | le yen (défaut) et les devises sans centimes.
+    |
+    */
+
+    'devise' => (string) env('KINTAI_DEVISE', 'JPY'),
+
     'cron' => [
         'token' => (string) env('KINTAI_CRON_TOKEN', ''),
+    ],
+
+    // Journal d'activité : les lignes plus anciennes sont purgées chaque nuit (kintai:activite:purger) ; 0 conserve tout.
+    'activite' => [
+        'retention_jours' => (int) env('KINTAI_ACTIVITE_RETENTION_JOURS', 365),
     ],
 
     /*

@@ -100,8 +100,39 @@ function titreBloc(bloc) {
     return props.mode === 'semaine' ? (bloc.shift.employe ?? '') : bloc.shift.debut + ' – ' + bloc.shift.fin;
 }
 
+/** Bloc trop bas (une heure ou moins) pour une ligne de coût séparée : le coût rejoint la ligne du sous-titre. */
+function blocCourt(bloc) {
+    return bloc.fin - bloc.debut <= 60;
+}
+
+/** Coût affiché une fois, sur le bloc de départ d'une nuit (jamais sur la suite de la veille). */
+function coutAffiche(bloc) {
+    return bloc.suiteDeLaVeille ? null : coutBloc(bloc);
+}
+
 function sousTitreBloc(bloc) {
-    return props.mode === 'semaine' ? bloc.shift.debut + ' – ' + bloc.shift.fin : (props.types.find((x) => x.id === bloc.shift.type_id)?.nom ?? '');
+    const base = props.mode === 'semaine' ? bloc.shift.debut + ' – ' + bloc.shift.fin : (props.types.find((x) => x.id === bloc.shift.type_id)?.nom ?? '');
+    const cout = blocCourt(bloc) ? coutAffiche(bloc) : null;
+
+    return cout === null ? base : base === '' ? cout : base + ' · ' + cout;
+}
+
+/** Infobulle : libellé complet du shift, coût compris (le bloc peut être trop petit pour tout montrer). */
+function infobulleBloc(bloc) {
+    const cout = coutAffiche(bloc);
+
+    return cout === null ? etiquette(bloc) : etiquette(bloc) + ', ' + cout;
+}
+
+/** Coût du shift (présent seulement avec `salaries.view` sur son magasin), affiché une fois, sur le bloc de départ d'une nuit. */
+function coutBloc(bloc) {
+    if (!('cout_libelle' in bloc.shift)) {
+        return null;
+    }
+
+    const montant = bloc.shift.cout_libelle ?? t('planning.cost_unknown');
+
+    return bloc.shift.cout_ajuste ? montant + ' (' + t('planning.cost_adjusted') + ')' : montant;
 }
 
 // --- Géométrie des colonnes -------------------------------------------------
@@ -410,6 +441,7 @@ const conflit = computed(() => apercu.value !== null && apercu.value.conflit);
             >
                 <span class="grille__titre-principal">{{ colonne.titre }}</span>
                 <span v-if="colonne.sousTitre" class="grille__titre-secondaire">{{ colonne.sousTitre }}</span>
+                <span v-if="colonne.total" class="grille__titre-secondaire grille__total">{{ t('planning.cost_total') }} : {{ colonne.total }}</span>
                 <ul v-if="colonne.absences && colonne.absences.length > 0" class="grille__absences" :aria-label="t('planning.absences')">
                     <li v-for="(absence, position) in colonne.absences" :key="position" class="grille__absence">{{ absence }}</li>
                 </ul>
@@ -447,7 +479,8 @@ const conflit = computed(() => apercu.value !== null && apercu.value.conflit);
                     }"
                     role="button"
                     tabindex="0"
-                    :aria-label="etiquette(bloc)"
+                    :aria-label="infobulleBloc(bloc)"
+                    :title="infobulleBloc(bloc)"
                     :aria-describedby="'planning-aide-clavier'"
                     :style="{ ...styleBloc(bloc) }"
                     @pointerdown.stop="debuterBloc($event, bloc)"
@@ -456,6 +489,7 @@ const conflit = computed(() => apercu.value !== null && apercu.value.conflit);
                     <span class="bloc__titre">{{ titreBloc(bloc) }}</span>
                     <span class="bloc__sous-titre">{{ sousTitreBloc(bloc) }}</span>
                     <span v-if="bloc.suiteDeLaVeille" class="bloc__indice">{{ t('planning.continued') }}</span>
+                    <span v-else-if="!blocCourt(bloc) && coutBloc(bloc) !== null" class="bloc__indice bloc__cout">{{ coutBloc(bloc) }}</span>
                     <span
                         v-if="peutModifier && !bloc.continueLeLendemain"
                         class="bloc__poignee"

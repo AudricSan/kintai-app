@@ -22,11 +22,13 @@ final class PermissionCatalog
     public const CATEGORIES = [
         'stores' => ['view', 'create', 'update', 'delete'],
         'users' => ['view', 'create', 'update', 'delete'],
-        'shifts' => ['view', 'create', 'update', 'delete'],
+        'shifts' => ['view', 'create', 'update', 'delete', 'import'],
         'shift_types' => ['view', 'manage'],
         'roles' => ['manage'],
+        // Taux horaires et coût des shifts : voir les coûts, fixer les taux (par magasin, jamais aux employés par défaut).
+        'salaries' => ['view', 'manage'],
         // Administration de l'installation : écran des bundles, licence, mises à jour et jetons d'API, réglages (rôle global).
-        'admin' => ['bundles', 'license', 'updates', 'api', 'webhooks', 'backups', 'settings'],
+        'admin' => ['bundles', 'license', 'updates', 'api', 'webhooks', 'backups', 'appearance', 'activity', 'settings'],
     ];
 
     /** @var array<string, array<string, list<string>>> catégories par slug de bundle */

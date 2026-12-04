@@ -10,6 +10,7 @@ use App\Models\Shift;
 use App\Models\ShiftType;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Shifts\CoutShift;
 use App\Services\Shifts\SemaineMagasin;
 use App\Services\Shifts\ShiftWriter;
 use Carbon\CarbonImmutable;
@@ -98,7 +99,15 @@ class Index extends Component
                 ->get();
         }
 
+        // Coûts : seulement avec `salaries.view` sur CE magasin ; sinon rien n'est calculé ni envoyé à la vue.
+        $couts = null;
+        if ($store !== null && Permissions::allows($acteur, 'salaries.view', $store->id)) {
+            $service = app(CoutShift::class);
+            $couts = $service->resume($shifts) + ['service' => $service];
+        }
+
         return view('livewire.shifts.index', [
+            'couts' => $couts,
             'magasins' => $magasins,
             'store' => $store,
             'employes' => $employes,
@@ -107,6 +116,7 @@ class Index extends Component
             'debut' => $debut,
             'fin' => $fin,
             'peutCreer' => Permissions::allowsAnywhere($acteur, 'shifts.create'),
+            'peutImporter' => Permissions::allowsAnywhere($acteur, 'shifts.import'),
             'peutModifier' => $store !== null && Permissions::allows($acteur, 'shifts.update', $store->id),
             'peutSupprimer' => $store !== null && Permissions::allows($acteur, 'shifts.delete', $store->id),
         ])->layout('layouts.app', ['titre' => __('shifts.title')]);

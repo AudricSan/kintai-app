@@ -42,6 +42,7 @@ Lists accept `?page=` (default 1) and `?limit=` (default 20, maximum 200) and re
 | `GET /disponibilites` | none | your own; `?user_id=` for another employee, depending on `shifts.view` |
 | `GET /demandes`, `GET /demandes/{id}` | depends on the type | your own; `?a_traiter=1` for those you can decide on |
 | `POST /demandes/{id}/approuver`, `.../refuser` | depends on the type | optional `commentaire` |
+| `GET /activity` | `admin.activity` (global role) | activity log, newest first; filters `du`, `au` (`Y-m-d` days, application time zone), `user_id`, `store_id`, `action` (e.g. `shift.created`); each row: `id`, `date`, `user_id`, `action`, `sujet` (`type`, `id`), `store_id`, `meta` |
 
 Scopes are those of the application: a store manager only sees and writes within their stores. Shift writes go through the same service as the interface (per-store authorization, overlaps, absences); the response carries `avertissements` (declared availabilities, never blocking). Times are **local to the store** (never UTC in the API).
 

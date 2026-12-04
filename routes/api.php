@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ActiviteController;
 use App\Http\Controllers\Api\V1\DemandesController;
 use App\Http\Controllers\Api\V1\DisponibilitesController;
 use App\Http\Controllers\Api\V1\MagasinsController;
@@ -16,6 +17,9 @@ use Illuminate\Support\Facades\Route;
 // Doc : docs/api-v1.md. Les bundles ajoutent leurs routes sous /api/v1/extensions/<slug> (contrat, révision 2).
 Route::prefix('v1')->name('api.v1.')->middleware([ResolveOrganization::class, 'auth:api', 'maintenance:api', 'throttle:api', 'jeton.ecriture'])->group(function (): void {
     Route::get('/moi', [MoiController::class, 'show'])->name('moi');
+
+    // Journal d'activité : lecture seule, rôle global `admin.activity` (revérifié par le contrôleur).
+    Route::get('/activity', [ActiviteController::class, 'index'])->middleware('permission:admin.activity')->name('activity.index');
 
     Route::get('/magasins', [MagasinsController::class, 'index'])->middleware('permission:stores.view')->name('stores.index');
     Route::get('/magasins/{id}', [MagasinsController::class, 'show'])->middleware('permission:stores.view')->whereNumber('id')->name('stores.show');

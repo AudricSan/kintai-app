@@ -260,6 +260,8 @@ final class AvatarTest extends TenancyTestCase
         $reponse->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->assertStringContainsString('private', (string) $reponse->headers->get('Cache-Control'));
         $this->assertNotNull($reponse->headers->get('ETag'));
+        // La politique stricte du contrôleur n'est pas écrasée par celle des pages (le middleware global ne la remplace pas).
+        $reponse->assertHeader('Content-Security-Policy', "default-src 'none'; sandbox");
         $this->assertSame([256, 256], array_slice(getimagesizefromstring((string) $reponse->getContent()), 0, 2));
 
         $this->get('/utilisateurs/'.$this->ana->id.'/avatar/64')->assertOk();

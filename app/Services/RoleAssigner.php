@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Activite\Actions;
+use App\Activite\Journal;
 use App\Auth\Permissions;
 use App\Exceptions\ActionRefusee;
 use App\Models\Role;
@@ -23,13 +25,18 @@ final class RoleAssigner
     {
         $this->verifierPerimetre($acteur, $role, $storeId);
 
-        RoleAssignment::query()->firstOrCreate([
+        $attribution = RoleAssignment::query()->firstOrCreate([
             'user_id' => $cible->id,
             'role_id' => $role->id,
             'store_id' => $storeId,
         ]);
 
         Permissions::flush();
+
+        // Seulement un vrai changement : enregistrer un utilisateur réconcilie ses rôles à chaque fois.
+        if ($attribution->wasRecentlyCreated) {
+            app(Journal::class)->enregistrer(Actions::ROLE_ATTRIBUE, $acteur, $cible, $storeId, ['role' => $role->slug]);
+        }
     }
 
     public function retirer(User $acteur, User $cible, Role $role, ?int $storeId = null): void
@@ -40,13 +47,17 @@ final class RoleAssigner
             throw new ActionRefusee(__('roles.error_last_owner'));
         }
 
-        RoleAssignment::query()
+        $retirees = RoleAssignment::query()
             ->where('user_id', $cible->id)
             ->where('role_id', $role->id)
             ->when($storeId === null, fn ($q) => $q->whereNull('store_id'), fn ($q) => $q->where('store_id', $storeId))
             ->delete();
 
         Permissions::flush();
+
+        if ($retirees > 0) {
+            app(Journal::class)->enregistrer(Actions::ROLE_RETIRE, $acteur, $cible, $storeId, ['role' => $role->slug]);
+        }
     }
 
     private function verifierPerimetre(User $acteur, Role $role, ?int $storeId): void

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Livewire\Stores;
 
+use App\Activite\Actions;
+use App\Activite\Journal;
 use App\Licence\QuotaDepasse;
 use App\Livewire\Concerns\AutorisePermissions;
 use App\Models\Store;
@@ -75,12 +77,22 @@ class Form extends Component
         ]);
 
         $donnees['devise'] = strtoupper($donnees['devise']);
+        $creation = ! $store->exists;
+
         try {
             $store->fill($donnees)->save();
         } catch (QuotaDepasse $e) {
             $this->addError('quota', $e->getMessage());
 
             return;
+        }
+
+        $champs = array_values(array_diff(array_keys($store->getChanges()), ['updated_at']));
+
+        if ($creation) {
+            app(Journal::class)->enregistrer(Actions::MAGASIN_CREE, $this->utilisateur(), $store, $store->id);
+        } elseif ($champs !== []) {
+            app(Journal::class)->enregistrer(Actions::MAGASIN_MODIFIE, $this->utilisateur(), $store, $store->id, ['champs' => $champs]);
         }
 
         $this->redirectRoute('stores.index', navigate: false);

@@ -1,4 +1,7 @@
+import { installerConfirmation } from './confirm.js';
 import { enregistrerServiceWorker } from './pwa.js';
+
+installerConfirmation(document);
 
 // PWA : le service worker (cache de l'app shell, page hors ligne) est enregistré une fois la page chargée.
 window.addEventListener('load', () => enregistrerServiceWorker(document, navigator));

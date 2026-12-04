@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Livewire\Auth;
 
+use App\Activite\Actions;
+use App\Activite\Journal;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -61,6 +64,9 @@ class Login extends Component
             RateLimiter::hit($cle, self::DUREE_BLOCAGE);
             RateLimiter::hit($cleIp, (int) config('kintai.auth.ip_fenetre'));
 
+            // Jamais l'identifiant saisi (il peut contenir un mot de passe) : le compte visé, s'il existe, suffit.
+            app(Journal::class)->enregistrer(Actions::CONNEXION_ECHEC, null, User::query()->where($credentials)->first());
+
             throw ValidationException::withMessages([
                 'identifiant' => __('auth.failed'),
             ]);
@@ -68,6 +74,8 @@ class Login extends Component
 
         RateLimiter::clear($cle);
         session()->regenerate();
+        $utilisateur = Auth::user();
+        app(Journal::class)->enregistrer(Actions::CONNEXION, $utilisateur instanceof User ? $utilisateur : null);
 
         $this->redirectIntended('/', navigate: false);
     }

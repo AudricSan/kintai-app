@@ -5,7 +5,13 @@ declare(strict_types=1);
 namespace Kintai\Contract;
 
 use Kintai\Contract\Absences\FournisseurAbsences;
+use Kintai\Contract\Cron\TacheCron;
 use Kintai\Contract\Demandes\TypeDeDemande;
+use Kintai\Contract\Magasins\FonctionMagasin;
+use Kintai\Contract\Notifications\TypeDeNotification;
+use Kintai\Contract\Pointage\FournisseurPointages;
+use Kintai\Contract\Profil\SectionProfil;
+use Kintai\Contract\Ventes\FournisseurVentes;
 use LogicException;
 
 /**
@@ -127,6 +133,67 @@ abstract class Bundle
      * @return list<FournisseurAbsences>
      */
     public function fournisseursAbsences(): array
+    {
+        return [];
+    }
+
+    /**
+     * Fournisseurs de pointages (révision 3), lus par le noyau. Seuls ceux des bundles actifs sur l'organisation sont interrogés.
+     *
+     * @return list<FournisseurPointages>
+     */
+    public function fournisseursPointages(): array
+    {
+        return [];
+    }
+
+    /**
+     * Fournisseurs de ventes (révision 3), lus par le noyau. Seuls ceux des bundles actifs sur l'organisation sont interrogés.
+     *
+     * @return list<FournisseurVentes>
+     */
+    public function fournisseursVentes(): array
+    {
+        return [];
+    }
+
+    /**
+     * Tâches périodiques (révision 3) : exécutées pour chaque organisation active où le bundle est activé.
+     *
+     * @return list<TacheCron>
+     */
+    public function tachesCron(): array
+    {
+        return [];
+    }
+
+    /**
+     * Sections ajoutées à la fiche d'un employé (révision 3), filtrées par activation et par permission.
+     *
+     * @return list<SectionProfil>
+     */
+    public function sectionsProfil(): array
+    {
+        return [];
+    }
+
+    /**
+     * Fonctions ajoutées aux magasins (révision 3), filtrées par activation et par permission.
+     *
+     * @return list<FonctionMagasin>
+     */
+    public function fonctionsMagasin(): array
+    {
+        return [];
+    }
+
+    /**
+     * Types de notification (révision 4) : réglables par l'utilisateur dans ses préférences (canaux in-app et e-mail),
+     * utilisables avec `Notifications\Notificateur`. Seuls ceux des bundles actifs sur l'organisation existent.
+     *
+     * @return list<TypeDeNotification>
+     */
+    public function typesNotification(): array
     {
         return [];
     }

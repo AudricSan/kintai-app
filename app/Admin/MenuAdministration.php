@@ -34,6 +34,8 @@ final class MenuAdministration
                 $this->entree($utilisateur, 'settings', 'admin.settings', 'admin.settings', global: true),
                 $this->entree($utilisateur, 'stores', 'stores.index', 'stores.view'),
                 $this->entree($utilisateur, 'shift_types', 'shift-types.index', 'shift_types.manage'),
+                $this->entree($utilisateur, 'costs', 'admin.costs', 'salaries.manage', global: true),
+                $this->entree($utilisateur, 'appearance', 'admin.appearance', 'admin.appearance', global: true),
             )],
             ['cle' => 'extensions', 'entrees' => $this->retenues(
                 $this->entree($utilisateur, 'bundles', 'admin.bundles', 'admin.bundles', global: true),
@@ -44,6 +46,7 @@ final class MenuAdministration
                 $this->licence->active() ? $this->entree($utilisateur, 'license', 'admin.license', 'admin.license', global: true) : null,
                 config('kintai.mode') === 'selfhosted' ? $this->entree($utilisateur, 'updates', 'admin.updates', 'admin.updates', global: true) : null,
                 config('kintai.mode') === 'selfhosted' ? $this->entree($utilisateur, 'backups', 'admin.backups', 'admin.backups', global: true) : null,
+                $this->entree($utilisateur, 'activity', 'admin.activity', 'admin.activity', global: true),
             )],
         ];
 

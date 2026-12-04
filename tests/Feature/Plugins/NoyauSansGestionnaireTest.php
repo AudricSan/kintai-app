@@ -33,6 +33,16 @@ final class NoyauSansGestionnaireTest extends TestCase
         }
     }
 
+    public function test_les_bundles_d_exemple_et_de_test_r4_ne_referencent_jamais_l_application(): void
+    {
+        // Aucun `use App\`, ni nom complet `\App\...` ou `App\...` : ils passent par le contrat (révision 4 comprise).
+        $dossiers = [base_path('bundles-exemple'), base_path('tests/fixtures/bundles/r4-test')];
+
+        foreach (Finder::create()->files()->name('*.php')->in($dossiers) as $fichier) {
+            $this->assertDoesNotMatchRegularExpression('/(?<![A-Za-z0-9_])App\\\\/', $fichier->getContents(), $fichier->getPathname());
+        }
+    }
+
     public function test_composer_json_ne_requiert_pas_le_gestionnaire_en_dur(): void
     {
         $composer = (array) json_decode((string) file_get_contents(base_path('composer.json')), true);
