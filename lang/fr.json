@@ -213,6 +213,8 @@
     "planning.column_label": "Créer un shift : :colonne",
     "planning.shift_label": ":employe, de :debut à :fin, :date, :type",
     "planning.continued": "suite",
+    "planning.cost_unknown": "Aucun taux",
+    "planning.cost_adjusted": "ajusté",
     "planning.keyboard_help": "Entrée : ouvrir le shift. Flèches haut et bas : déplacer de 15 minutes. Flèches gauche et droite : changer de jour ou d'employé. Maj + flèches haut et bas : changer l'heure de fin. Suppr : supprimer.",
     "planning.dialog_create": "Nouveau shift",
     "planning.dialog_edit": "Modifier le shift",

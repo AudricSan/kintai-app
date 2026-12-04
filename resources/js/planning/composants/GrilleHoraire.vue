@@ -104,6 +104,17 @@ function sousTitreBloc(bloc) {
     return props.mode === 'semaine' ? bloc.shift.debut + ' – ' + bloc.shift.fin : (props.types.find((x) => x.id === bloc.shift.type_id)?.nom ?? '');
 }
 
+/** Coût du shift (présent seulement avec `salaries.view` sur son magasin), affiché une fois, sur le bloc de départ d'une nuit. */
+function coutBloc(bloc) {
+    if (!('cout_libelle' in bloc.shift)) {
+        return null;
+    }
+
+    const montant = bloc.shift.cout_libelle ?? t('planning.cost_unknown');
+
+    return bloc.shift.cout_ajuste ? montant + ' (' + t('planning.cost_adjusted') + ')' : montant;
+}
+
 // --- Géométrie des colonnes -------------------------------------------------
 
 function indexColonne(x, rectangles) {
@@ -456,6 +467,7 @@ const conflit = computed(() => apercu.value !== null && apercu.value.conflit);
                     <span class="bloc__titre">{{ titreBloc(bloc) }}</span>
                     <span class="bloc__sous-titre">{{ sousTitreBloc(bloc) }}</span>
                     <span v-if="bloc.suiteDeLaVeille" class="bloc__indice">{{ t('planning.continued') }}</span>
+                    <span v-else-if="coutBloc(bloc) !== null" class="bloc__indice bloc__cout">{{ coutBloc(bloc) }}</span>
                     <span
                         v-if="peutModifier && !bloc.continueLeLendemain"
                         class="bloc__poignee"

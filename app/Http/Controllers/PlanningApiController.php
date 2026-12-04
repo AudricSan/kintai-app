@@ -11,6 +11,8 @@ use App\Models\ShiftType;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Shifts\AvailabilityChecker;
+use App\Services\Shifts\CoutShift;
+use App\Services\Shifts\CoutsVisibles;
 use App\Services\Shifts\SemaineMagasin;
 use App\Services\Shifts\ShiftPresenter;
 use App\Services\Shifts\ShiftWriter;
@@ -35,6 +37,8 @@ final class PlanningApiController extends Controller
         private readonly ShiftPresenter $presentateur,
         private readonly SemaineMagasin $semaines,
         private readonly Absences $absences,
+        private readonly CoutsVisibles $couts,
+        private readonly CoutShift $coutShift,
     ) {}
 
     /** Magasins, employés, types et shifts d'une fenêtre de dates locales du magasin. */
@@ -81,6 +85,9 @@ final class PlanningApiController extends Controller
 
         $peutModifier = Permissions::allows($acteur, 'shifts.update', $store->id);
 
+        // Coût visible seulement avec `salaries.view` sur le magasin du shift ; calculé en une passe, hors ShiftPresenter.
+        $couts = $this->couts->pour($acteur, $shifts);
+
         // Absences fournies par les bundles actifs (congés...) des employés du magasin sur la fenêtre, en jours locaux.
         $absences = $this->absences->pour($employes->modelKeys(), $donnees['debut'], $donnees['fin']);
 
@@ -102,7 +109,16 @@ final class PlanningApiController extends Controller
                 'heure_fin' => $t->heure_fin,
                 'pause_minutes' => $t->pause_minutes,
             ])->values(),
-            'shifts' => $shifts->map(fn (Shift $s): array => $this->presentateur->toArray($s, $peutModifier))->values(),
+            'shifts' => $shifts->map(function (Shift $s) use ($peutModifier, $couts): array {
+                $forme = CoutsVisibles::ajouter($this->presentateur->toArray($s, $peutModifier), $s, $couts);
+
+                // Libellé prêt à afficher (devise et séparateurs selon la langue) : la grille ne formate aucun montant.
+                if (isset($couts[$s->id])) {
+                    $forme['cout_libelle'] = $couts[$s->id]['cout'] === null ? null : $this->coutShift->formater($couts[$s->id]['cout']);
+                }
+
+                return $forme;
+            })->values(),
             'absences' => array_map(fn (Absence $a): array => [
                 'user_id' => $a->utilisateurId,
                 'debut' => $a->debut,

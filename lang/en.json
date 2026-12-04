@@ -213,6 +213,8 @@
     "planning.column_label": "Create a shift: :colonne",
     "planning.shift_label": ":employe, from :debut to :fin, :date, :type",
     "planning.continued": "continued",
+    "planning.cost_unknown": "No rate",
+    "planning.cost_adjusted": "adjusted",
     "planning.keyboard_help": "Enter: open the shift. Up and down arrows: move by 15 minutes. Left and right arrows: change day or employee. Shift + up and down arrows: change the end time. Delete: remove.",
     "planning.dialog_create": "New shift",
     "planning.dialog_edit": "Edit shift",

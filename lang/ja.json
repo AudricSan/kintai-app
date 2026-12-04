@@ -213,6 +213,8 @@
     "planning.column_label": "シフトを作成：:colonne",
     "planning.shift_label": ":employe、:debut から :fin、:date、:type",
     "planning.continued": "続き",
+    "planning.cost_unknown": "時給未設定",
+    "planning.cost_adjusted": "調整済み",
     "planning.keyboard_help": "Enter：シフトを開く。上下矢印：15分単位で移動。左右矢印：日または従業員を変更。Shift＋上下矢印：終了時刻を変更。Delete：削除。",
     "planning.dialog_create": "新しいシフト",
     "planning.dialog_edit": "シフトを編集",

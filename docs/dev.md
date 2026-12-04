@@ -224,7 +224,11 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
 - Devise : `config('kintai.devise')` (`KINTAI_DEVISE`, JPY), montants entiers sans décimales ; à terme à passer dans les réglages.
 - Permissions `salaries.view` (voir les coûts) et `salaries.manage` (fixer les taux), par magasin, accordées au seul
   propriétaire par migration. Le coût n'est calculé et rendu que si `salaries.view` est détenue sur le magasin affiché
-  (liste des shifts) ; `ShiftPresenter` (JSON de la grille, API REST v1) n'expose volontairement **aucun** coût.
+  (liste des shifts, JSON de la grille `PlanningApiController::donnees`, API REST v1 `Api\V1\ShiftsController`). `CoutsVisibles`
+  (`Services/Shifts`) est le helper partagé : droit vérifié par magasin du shift, coût calculé en une passe (`CoutShift::parShift`) ;
+  il ajoute `cout` (null sans taux, jamais 0) et `cout_ajuste` aux seuls shifts autorisés (clés absentes sinon) ; la grille ajoute
+  aussi `cout_libelle` (montant formaté). `ShiftPresenter` (partagé avec les webhooks) n'expose volontairement **aucun** coût.
+  Les totaux de coût dans la grille/API ne sont pas faits.
   Le formulaire utilisateur n'affiche et n'écrit que les magasins où l'acteur a `salaries.manage` (revérifié à l'enregistrement).
 - **Majorations, tranches, ajustements** (même service, aucun second calcul). Sans règle applicable le coût est exactement
   `taux × durée nette` (calcul simple, ancien comportement). Dès qu'une règle s'applique, `CoutShift::detaille` compte chaque
@@ -259,11 +263,11 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
     avec `salaries.manage` sur le magasin du shift), action `enregistrerAjustement` distincte de l'enregistrement : shift rechargé en
     base, droit réexigé (403), validation entiers >= 0 (taux <= 10 000 000, minutes <= 1440), puis `AjustementsShift::definir`. Champs
     vides = pas d'ajustement. Le coût actuel n'est montré qu'avec `salaries.view` ; `Shifts/Index` repère les shifts ajustés (même condition).
-  - Non fait (« Suite ») : coût dans la grille du planning et l'API.
+  - Fait : coût dans la grille du planning et l'API v1 (voir ci-dessus), jamais dans le Presenter ni les webhooks.
 - Ajustements et modification d'un shift : `ShiftWriter::update` (changement d'horaire, réassignation par `EcritureShifts::reassigner`)
   ne touche **pas** à `taux_ajuste` / `minutes_ajustees` : l'ajustement suit le shift (décision produit : conservé, il ne s'efface que par
   une saisie explicite ; couvert par test).
-  `Shift::$hidden` les masque ; `ShiftPresenter` (grille, API, webhooks) n'expose de toute façon aucun coût.
+  `Shift::$hidden` les masque ; `ShiftPresenter` (base de la grille, de l'API et des webhooks) n'expose aucun coût : grille et API l'ajoutent après coup via `CoutsVisibles`, les webhooks jamais.
 - **Contrat de bundle (révision 5)** : `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`, lié à
   `CalculCoutNoyau`, simple délégation à `CoutShift` après vérification des droits) : `devise()`, `coutShift($acteurId,
   $shiftId): ?int`, `coutPeriode($acteurId, $du, $au, $employeId = null, $magasinId = null)` (totaux, par employé, par magasin,
