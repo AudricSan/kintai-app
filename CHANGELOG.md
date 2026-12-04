@@ -12,6 +12,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 - `Kintai\Contract\Demandes\ClotureDemandes::clore()` et `ClotureRefusee` : refus en lot, par le moteur de demandes, des demandes en attente d'un type dont une donnée vaut une valeur.
 - Non fait : migration des bundles vers `DroitsMagasin`, contrat d'écriture de comptes, service e-mail/PDF, service de fichiers, `fonctionsMagasin`.
 
+### Ajouté (jalon 7, saisie et affichage du coût de shift)
+
+- **Écrans de saisie** : Administration > Coûts (`/administration/couts` : plage de nuit, majorations de nuit et de jour férié, jours fériés ; `salaries.manage` global), taux par type de shift dans le formulaire utilisateur (par employé et par magasin) et ajustement du taux ou des minutes dans le formulaire de shift (`salaries.manage` sur le magasin ; l'ajustement est conservé quand le shift est modifié ; repère « ajusté » dans la liste des shifts).
+- **Coût dans la grille du planning** : par shift (une seule fois pour une nuit, « Aucun taux » sans taux, « ajusté », y compris dans les blocs d'une heure ou moins) et totaux par jour (vue semaine) ou par employé (vue jour), calculés depuis les coûts visibles. Clés `cout`, `cout_libelle` et `totaux_cout` absentes sans `salaries.view` sur le magasin du shift.
+- **Coût dans l'API REST v1** : `cout` (entier, `null` sans taux) et `cout_ajuste` par shift, avec le même droit par magasin, calculés en une passe (pas de N+1). Jamais dans `ShiftPresenter` ni dans les webhooks. Détail : `docs/dev.md`.
+- Non fait : totaux de coût dans l'API REST.
+
 ### Ajouté (jalon 7, tâche 0 ter : coût de shift complet et révision 5 du contrat)
 
 - **Coût de shift** (`CoutShift`, source unique, sans second calcul) : majorations de nuit (plage et coefficient) et de jour férié (liste de jours et coefficient) par organisation, taux par type de shift (tranches horaires, historisés par date d'effet), ajustement du taux ou des minutes par shift. Sans règle, le coût reste `taux x durée nette` à l'identique. Entiers, un seul arrondi au demi vers le haut. Détail et écarts avec l'ancien `ShiftWageCalculator` : `docs/dev.md`.
