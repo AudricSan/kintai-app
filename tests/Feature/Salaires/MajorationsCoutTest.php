@@ -409,7 +409,7 @@ final class MajorationsCoutTest extends TenancyTestCase
     {
         $this->taux(1234);
         // Un taux de type hors des heures du shift force le calcul détaillé sans qu'aucune règle ne change le résultat.
-        $this->type('02:00', '03:00', 0, 9999);
+        $this->type('18:00', '20:00', 0, 9999);
 
         foreach ([['09:00', '17:00', 45], ['22:00', '06:00', 30], ['10:00', '10:07', 0]] as $i => [$debut, $fin, $pause]) {
             $shift = $this->shift('2027-06-'.(10 + 2 * $i), $debut, $fin, $pause);
