@@ -245,6 +245,32 @@ final class CoutShiftTest extends TenancyTestCase
         $this->assertSame(app(CoutShift::class)->formater(10000), $shift['cout_libelle']);
     }
 
+    public function test_la_grille_expose_les_totaux_par_jour_et_par_employe_avec_salaries_view(): void
+    {
+        $this->taux(1250, '2027-01-01');
+        $this->shift('2027-06-14', '09:00', '17:00');
+        $this->shift('2027-06-14', '18:00', '19:00');
+        $this->actingAs($this->proprietaire());
+
+        $totaux = $this->grille($this->a)['totaux_cout'];
+        $formater = fn (int $m): string => app(CoutShift::class)->formater($m);
+
+        $this->assertSame(11250, $totaux['total']);
+        $this->assertSame($formater(11250), $totaux['total_libelle']);
+        $this->assertSame(0, $totaux['sans_taux']);
+        $this->assertSame(['2027-06-14' => $formater(11250)], $totaux['par_jour']);
+    }
+
+    public function test_la_grille_n_expose_aucun_total_sans_salaries_view(): void
+    {
+        $this->taux(1250, '2027-01-01');
+        $this->shift('2027-06-14', '09:00', '17:00');
+        $this->withoutMiddleware(ResolveOrganization::class);
+        $this->actingAs($this->donnerRole(User::factory()->create(), 'manager', $this->a));
+
+        $this->assertArrayNotHasKey('totaux_cout', $this->grille($this->a));
+    }
+
     public function test_salaries_view_sur_un_autre_magasin_seulement_ne_donne_aucun_cout_dans_la_grille(): void
     {
         $this->taux(1250, '2027-01-01');

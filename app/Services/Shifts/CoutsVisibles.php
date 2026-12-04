@@ -54,6 +54,43 @@ final class CoutsVisibles
     }
 
     /**
+     * Totaux de la fenêtre [$debut, $fin] (Y-m-d, bornes incluses), calculés à partir des coûts déjà visibles : aucun nouveau
+     * calcul. Un shift est compté au jour de son `date_locale` (une nuit appartient à son jour de début) ; un shift sans taux
+     * n'ajoute rien et est compté dans `sans_taux`, jamais comme 0. Les shifts dont le coût n'est pas visible sont ignorés.
+     *
+     * @param  iterable<Shift>  $shifts
+     * @param  array<int, array{cout: int|null, ajuste: bool}>  $visibles  résultat de `pour()`
+     * @return array{total: int, par_jour: array<string, int>, par_employe: array<int, int>, sans_taux: int}
+     */
+    public static function totaux(iterable $shifts, array $visibles, string $debut, string $fin): array
+    {
+        $total = 0;
+        $parJour = [];
+        $parEmploye = [];
+        $sansTaux = 0;
+
+        foreach ($shifts as $shift) {
+            if (! isset($visibles[$shift->id]) || $shift->date_locale < $debut || $shift->date_locale > $fin) {
+                continue;
+            }
+
+            $cout = $visibles[$shift->id]['cout'];
+
+            if ($cout === null) {
+                $sansTaux++;
+
+                continue;
+            }
+
+            $total += $cout;
+            $parJour[$shift->date_locale] = ($parJour[$shift->date_locale] ?? 0) + $cout;
+            $parEmploye[$shift->user_id] = ($parEmploye[$shift->user_id] ?? 0) + $cout;
+        }
+
+        return ['total' => $total, 'par_jour' => $parJour, 'par_employe' => $parEmploye, 'sans_taux' => $sansTaux];
+    }
+
+    /**
      * Ajoute `cout` et `cout_ajuste` à la forme d'un shift si son coût est visible ; sinon la renvoie telle quelle.
      *
      * @param  array<string, mixed>  $forme

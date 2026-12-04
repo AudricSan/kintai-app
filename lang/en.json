@@ -215,6 +215,7 @@
     "planning.continued": "continued",
     "planning.cost_unknown": "No rate",
     "planning.cost_adjusted": "adjusted",
+    "planning.cost_total": "Cost",
     "planning.keyboard_help": "Enter: open the shift. Up and down arrows: move by 15 minutes. Left and right arrows: change day or employee. Shift + up and down arrows: change the end time. Delete: remove.",
     "planning.dialog_create": "New shift",
     "planning.dialog_edit": "Edit shift",

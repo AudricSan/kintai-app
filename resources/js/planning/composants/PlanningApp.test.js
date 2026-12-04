@@ -113,6 +113,20 @@ describe('grille de planning (composant)', () => {
         expect(conteneur.querySelectorAll('.bloc__cout')).toHaveLength(0);
     });
 
+    it('affiche le total de coût de chaque jour sous son en-tête, seulement si le serveur le fournit', async () => {
+        definirLangue('fr', { 'planning.shift_label': ':employe', 'planning.cost_total': 'Coût' });
+        const avecTotaux = { ...donnees(), totaux_cout: { total: 10000, total_libelle: '10 000 JPY', sans_taux: 0, par_jour: { '2027-03-29': '10 000 JPY' }, par_employe: {} } };
+        await monter((url, options) => (options.method === 'GET' ? reponse(200, avecTotaux) : null));
+
+        expect([...conteneur.querySelectorAll('.grille__total')].map((element) => element.textContent.trim())).toEqual(['Coût : 10 000 JPY']);
+    });
+
+    it('sans totaux dans la réponse, aucun total n est dessiné', async () => {
+        await monter(() => null);
+
+        expect(conteneur.querySelectorAll('.grille__total')).toHaveLength(0);
+    });
+
     it('affiche les absences fournies par le serveur sous le jour concerné, avec le nom de l employé', async () => {
         const absences = [{ user_id: 10, debut: '2027-03-30', fin: '2027-03-31', libelle: 'Congé', bloquante: true }];
         await monter((url, options) => (options.method === 'GET' ? reponse(200, { ...donnees(), absences }) : null));

@@ -88,10 +88,25 @@ final class PlanningApiController extends Controller
         // Coût visible seulement avec `salaries.view` sur le magasin du shift ; calculé en une passe, hors ShiftPresenter.
         $couts = $this->couts->pour($acteur, $shifts);
 
+        // Totaux (jour, employé, fenêtre) déduits des mêmes coûts, sans nouveau calcul ; absents si le coût n'est pas visible.
+        $totauxCout = null;
+
+        if ($couts !== []) {
+            $totaux = CoutsVisibles::totaux($shifts, $couts, $debut->format('Y-m-d'), $fin->format('Y-m-d'));
+            $formater = fn (int $montant): string => $this->coutShift->formater($montant);
+            $totauxCout = [
+                'total' => $totaux['total'],
+                'total_libelle' => $formater($totaux['total']),
+                'sans_taux' => $totaux['sans_taux'],
+                'par_jour' => array_map($formater, $totaux['par_jour']),
+                'par_employe' => array_map($formater, $totaux['par_employe']),
+            ];
+        }
+
         // Absences fournies par les bundles actifs (congés...) des employés du magasin sur la fenêtre, en jours locaux.
         $absences = $this->absences->pour($employes->modelKeys(), $donnees['debut'], $donnees['fin']);
 
-        return response()->json([
+        return response()->json(($totauxCout === null ? [] : ['totaux_cout' => $totauxCout]) + [
             'magasin' => [
                 'id' => $store->id,
                 'nom' => $store->nom,
