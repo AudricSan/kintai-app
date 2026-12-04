@@ -24,6 +24,7 @@ use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
 use App\Notifications\NotificateurBundles;
+use App\Services\Shifts\CalculCoutNoyau;
 use App\Services\Shifts\DatabaseUserHasUpcomingShifts;
 use App\Services\Shifts\EcritureShiftsNoyau;
 use App\Services\UserHasUpcomingShifts;
@@ -42,6 +43,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Kintai\Contract\Administration\ActionsAdminBundles;
 use Kintai\Contract\Notifications\Notificateur as NotificateurContrat;
+use Kintai\Contract\Salaires\CalculCout;
 use Kintai\Contract\Shifts\EcritureShifts;
 
 class AppServiceProvider extends ServiceProvider
@@ -64,6 +66,9 @@ class AppServiceProvider extends ServiceProvider
         // Services du contrat des bundles (révision 4) : un bundle les résout par le conteneur, sans importer le noyau.
         $this->app->bind(NotificateurContrat::class, NotificateurBundles::class);
         $this->app->bind(EcritureShifts::class, EcritureShiftsNoyau::class);
+
+        // Service du contrat (révision 5) : coût des shifts, par la seule source de calcul du noyau.
+        $this->app->bind(CalculCout::class, CalculCoutNoyau::class);
 
         // Mises à jour : exécuteur de commandes, maintenance, sauvegarde selon le pilote, vérification de signature.
         // Le code n'est remplacé que par la commande planifiée (jamais dans une requête web).

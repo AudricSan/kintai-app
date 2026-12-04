@@ -6,7 +6,6 @@ namespace Tests\Feature\Contract;
 
 use App\Plugins\BundleLoader;
 use App\Plugins\Etat;
-use Kintai\Contract\ContractVersion;
 use Tests\Concerns\ChargeBundleR4;
 use Tests\Concerns\ChargeBundles;
 use Tests\TestCase;
@@ -16,12 +15,6 @@ final class Revision4Test extends TestCase
 {
     use ChargeBundleR4;
     use ChargeBundles;
-
-    public function test_la_revision_courante_est_la_4(): void
-    {
-        $this->assertSame(4, ContractVersion::REVISION);
-        $this->assertSame(1, ContractVersion::COURANTE);
-    }
 
     public function test_un_bundle_sans_declaration_r4_n_est_pas_affecte(): void
     {
@@ -33,14 +26,12 @@ final class Revision4Test extends TestCase
         $this->assertSame([], $charge->declarations['notifications']);
     }
 
-    public function test_un_bundle_exigeant_la_revision_5_est_refuse(): void
+    public function test_un_bundle_exigeant_la_revision_4_est_charge(): void
     {
-        $this->autoriser('futur');
-        $resultat = $this->app->make(BundleLoader::class)->chargerUn($this->creerBundle('futur', ['contrat_revision' => 5]));
+        $this->autoriser('quatre');
+        $resultat = $this->app->make(BundleLoader::class)->chargerUn($this->creerBundle('quatre', ['contrat_revision' => 4]));
 
-        $this->assertSame(Etat::Invalide, $resultat->etat);
-        $this->assertStringContainsString('Révision 5', (string) $resultat->raison);
-        $this->assertStringContainsString('maximum : 4', (string) $resultat->raison);
+        $this->assertSame(Etat::Charge, $resultat->etat);
     }
 
     public function test_le_bundle_de_la_revision_4_se_charge(): void

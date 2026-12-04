@@ -18,10 +18,12 @@ namespace Kintai\Contract;
  * du noyau `Evenements\EmployeCree`, `Evenements\ShiftEnregistre` et `Evenements\ShiftOuvertClos` (écoutables via `Bundle::ecouteurs()`).
  * Révision 4 : `Bundle::typesNotification()` et la façade `Notifications\Notificateur`, l'événement `Evenements\DemandeModifiee`, le service
  * `Shifts\EcritureShifts`, et les interfaces optionnelles de type de demande `Demandes\DestinatairesSupplementaires` et `Demandes\RefusDelegue`.
+ * Révision 5 : le service `Salaires\CalculCout` (coût d'un shift et d'une période, avec majorations, tranches et ajustements du noyau) et son
+ * exception `Salaires\CalculRefuse`.
  */
 final class ContractVersion
 {
     public const COURANTE = 1;
 
-    public const REVISION = 4;
+    public const REVISION = 5;
 }
