@@ -1,1 +1,1 @@
-<p>section r3</p>
+<p>section r3 pour {{ $user->nom }}</p>
