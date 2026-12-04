@@ -93,14 +93,7 @@ final class PlanningApiController extends Controller
 
         if ($couts !== []) {
             $totaux = CoutsVisibles::totaux($shifts, $couts, $debut->format('Y-m-d'), $fin->format('Y-m-d'));
-            $formater = fn (int $montant): string => $this->coutShift->formater($montant);
-            $totauxCout = [
-                'total' => $totaux['total'],
-                'total_libelle' => $formater($totaux['total']),
-                'sans_taux' => $totaux['sans_taux'],
-                'par_jour' => array_map($formater, $totaux['par_jour']),
-                'par_employe' => array_map($formater, $totaux['par_employe']),
-            ];
+            $totauxCout = $this->totauxCout($totaux['par_devise'], $store->devise, $totaux['sans_taux']);
         }
 
         // Absences fournies par les bundles actifs (congés...) des employés du magasin sur la fenêtre, en jours locaux.
@@ -127,9 +120,9 @@ final class PlanningApiController extends Controller
             'shifts' => $shifts->map(function (Shift $s) use ($peutModifier, $couts): array {
                 $forme = CoutsVisibles::ajouter($this->presentateur->toArray($s, $peutModifier), $s, $couts);
 
-                // Libellé prêt à afficher (devise et séparateurs selon la langue) : la grille ne formate aucun montant.
+                // Libellé prêt à afficher (devise du magasin du shift, séparateurs selon la langue) : la grille ne formate aucun montant.
                 if (isset($couts[$s->id])) {
-                    $forme['cout_libelle'] = $couts[$s->id]['cout'] === null ? null : $this->coutShift->formater($couts[$s->id]['cout']);
+                    $forme['cout_libelle'] = $couts[$s->id]['cout'] === null ? null : $this->coutShift->formater($couts[$s->id]['cout'], $couts[$s->id]['devise']);
                 }
 
                 return $forme;
@@ -147,6 +140,43 @@ final class PlanningApiController extends Controller
                 'supprimer' => Permissions::allows($acteur, 'shifts.delete', $store->id),
             ],
         ]);
+    }
+
+    /**
+     * Totaux de coût de la grille, calculés par devise puis mis en libellés : le libellé d'un jour, d'un employé ou de la
+     * fenêtre concatène ses montants par devise, triés par code (« 10 000 JPY + 50 EUR »). Une seule devise donne « 10 000 JPY ».
+     * `total` (entier) n'a de sens que pour une devise : null s'il y en a plusieurs, lire alors `par_devise`.
+     *
+     * @param  array<string, array{total: int, par_jour: array<string, int>, par_employe: array<int, int>}>  $parDevise
+     * @return array{total: int|null, total_libelle: string, sans_taux: int, par_devise: array<string, int>, par_jour: array<string, string>, par_employe: array<int, string>}
+     */
+    private function totauxCout(array $parDevise, string $deviseVide, int $sansTaux): array
+    {
+        $libelles = [];
+        $jours = [];
+        $employes = [];
+
+        foreach ($parDevise as $devise => $totaux) {
+            $libelles[] = $this->coutShift->formater($totaux['total'], $devise);
+
+            foreach ($totaux['par_jour'] as $jour => $montant) {
+                $jours[$jour][] = $this->coutShift->formater($montant, $devise);
+            }
+
+            foreach ($totaux['par_employe'] as $id => $montant) {
+                $employes[$id][] = $this->coutShift->formater($montant, $devise);
+            }
+        }
+
+        return [
+            'total' => count($parDevise) > 1 ? null : (int) (array_values($parDevise)[0]['total'] ?? 0),
+            // Aucun coût connu : « 0 » dans la devise du magasin affiché.
+            'total_libelle' => $libelles === [] ? $this->coutShift->formater(0, $deviseVide) : implode(' + ', $libelles),
+            'sans_taux' => $sansTaux,
+            'par_devise' => array_map(fn (array $t): int => $t['total'], $parDevise),
+            'par_jour' => array_map(fn (array $l): string => implode(' + ', $l), $jours),
+            'par_employe' => array_map(fn (array $l): string => implode(' + ', $l), $employes),
+        ];
     }
 
     public function creer(Request $request, ShiftWriter $ecrivain, AvailabilityChecker $disponibilites): JsonResponse

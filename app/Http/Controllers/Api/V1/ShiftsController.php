@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Api\V1;
 use App\Api\Paginateur;
 use App\Auth\Permissions;
 use App\Models\Shift;
-use App\Services\Shifts\CoutShift;
 use App\Services\Shifts\CoutsVisibles;
 use App\Services\Shifts\ShiftPresenter;
 use App\Services\Shifts\ShiftWriter;
@@ -59,11 +58,12 @@ final class ShiftsController extends ApiController
     }
 
     /**
-     * Totaux de coût d'une fenêtre (`du` et `au` obligatoires, bornes incluses) : total, par jour, par employé, `sans_taux`.
+     * Totaux de coût d'une fenêtre (`du` et `au` obligatoires, bornes incluses) : `par_devise` (devise du magasin du shift, code => total,
+     * par jour, par employé ; jamais d'addition entre devises) et `sans_taux` global.
      * Mêmes filtres que l'index, mais seuls les shifts des magasins où le jeton détient `salaries.view` sont comptés
      * (jamais d'erreur 403 : sans ce droit nulle part, les totaux sont vides). Calcul en une passe, sans pagination.
      */
-    public function couts(Request $request, CoutShift $coutShift): JsonResponse
+    public function couts(Request $request): JsonResponse
     {
         $acteur = $this->acteur($request);
         $filtres = $request->validate([
@@ -85,7 +85,8 @@ final class ShiftsController extends ApiController
 
         $totaux = CoutsVisibles::totaux($shifts, $this->couts->pour($acteur, $shifts), $filtres['du'], $filtres['au']);
 
-        return response()->json(['data' => ['devise' => $coutShift->devise(), ...$totaux]]);
+        // Objet JSON même vide (aucun coût visible) : `{}` et non `[]`.
+        return response()->json(['data' => ['par_devise' => $totaux['par_devise'] === [] ? (object) [] : $totaux['par_devise'], 'sans_taux' => $totaux['sans_taux']]]);
     }
 
     public function show(Request $request, int $id): JsonResponse

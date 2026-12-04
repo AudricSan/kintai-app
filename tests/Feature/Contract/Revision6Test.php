@@ -34,9 +34,9 @@ final class Revision6Test extends TestCase
 
         $this->assertSame(Etat::Charge, $loader->chargerUn($this->creerBundle('six', ['contrat_revision' => 6]))->etat);
 
-        $refuse = $loader->chargerUn($this->creerBundle('futur', ['contrat_revision' => 8]));
+        $refuse = $loader->chargerUn($this->creerBundle('futur', ['contrat_revision' => 9]));
         $this->assertSame(Etat::Invalide, $refuse->etat);
-        $this->assertStringContainsString('maximum : 7', (string) $refuse->raison);
+        $this->assertStringContainsString('maximum : 8', (string) $refuse->raison);
     }
 
     public function test_les_services_sont_lies_dans_le_conteneur(): void

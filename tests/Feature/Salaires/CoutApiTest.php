@@ -103,13 +103,32 @@ final class CoutApiTest extends TenancyTestCase
         $url = '/api/v1/shifts/couts?du=2027-06-14&au=2027-06-14';
 
         $this->getJson($url, $this->entete($owner))->assertOk()
-            ->assertJsonPath('data.total', 2500)->assertJsonPath('data.sans_taux', 1)
-            ->assertJsonPath('data.par_jour.2027-06-14', 2500)->assertJsonPath('data.devise', 'JPY');
+            ->assertJsonPath('data.par_devise.JPY.total', 2500)->assertJsonPath('data.sans_taux', 1)
+            ->assertJsonPath('data.par_devise.JPY.par_jour.2027-06-14', 2500)
+            ->assertJsonPath('data.par_devise.JPY.par_employe.'.$this->employe->id, 2500)
+            ->assertJsonMissingPath('data.devise')->assertJsonMissingPath('data.total');
         // Seul B (sans taux) est visible : rien n'est compté de A.
         $this->getJson($url, $this->entete($this->jetonCoutSurB()))->assertOk()
-            ->assertJsonPath('data.total', 0)->assertJsonPath('data.sans_taux', 1);
+            ->assertExactJson(['data' => ['par_devise' => [], 'sans_taux' => 1]]);
         $this->getJson($url, $this->entete($this->jetonSansCout()))->assertOk()
-            ->assertJsonPath('data.total', 0)->assertJsonPath('data.sans_taux', 0);
+            ->assertExactJson(['data' => ['par_devise' => [], 'sans_taux' => 0]]);
+    }
+
+    public function test_totaux_de_cout_separes_par_devise_de_magasin(): void
+    {
+        $this->dans(function (): void {
+            $this->b->forceFill(['devise' => 'EUR'])->save();
+            TauxHoraire::query()->create(['user_id' => $this->employe->id, 'store_id' => $this->b->id, 'montant' => 50, 'effectif_du' => '2027-01-01']);
+        });
+        $this->shift('00:00', $this->a);
+        $this->shift('04:00', $this->b);
+        $owner = $this->jetonPour($this->dans(fn () => $this->donnerRole(User::factory()->create(), 'owner')));
+
+        $reponse = $this->getJson('/api/v1/shifts/couts?du=2027-06-14&au=2027-06-14', $this->entete($owner))->assertOk();
+
+        $this->assertSame(['EUR', 'JPY'], array_keys($reponse->json('data.par_devise')));
+        $reponse->assertJsonPath('data.par_devise.JPY.total', 1250)->assertJsonPath('data.par_devise.EUR.total', 50)
+            ->assertJsonPath('data.par_devise.EUR.par_jour.2027-06-14', 50)->assertJsonPath('data.sans_taux', 0);
     }
 
     public function test_totaux_de_cout_exigent_une_fenetre_valide(): void

@@ -98,9 +98,9 @@ Ajouts compatibles, tous optionnels : un bundle qui n'en déclare aucun n'est ja
 Ajout compatible : un service, rien à déclarer dans `Bundle`. Un bundle qui l'utilise **doit** avoir `"contrat_revision": 5` ; un bundle qui exige une révision que le noyau ne connaît pas est refusé au chargement.
 
 - **Coût des shifts** : `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`), la seule source de calcul du coût (taux de l'employé historisés par date d'effet, taux par type de shift, majorations de nuit et de jour férié de l'organisation, ajustement par shift). Un bundle de rapport de salaires s'en sert et ne refait jamais ce calcul :
-  - `devise(): string` (code ISO, « JPY ») ;
+  - `devise(): string` (code ISO de la devise globale de l'instance, « JPY » ; chaque magasin a sa propre devise, voir `par_devise`) ;
   - `coutShift(int $acteurId, int $shiftId): ?int` : montant entier (arrondi au demi vers le haut), ou `null` si le shift n'a aucun taux applicable ;
-  - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array` : shifts dont le jour local de début est entre `$du` et `$au` (Y-m-d, inclus) ; renvoie `['devise', 'total', 'par_employe' (id => montant), 'par_magasin' (id => montant), 'sans_taux' (nombre de shifts sans taux, hors totaux)]`.
+  - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array` : shifts dont le jour local de début est entre `$du` et `$au` (Y-m-d, inclus) ; renvoie `['devise', 'total', 'par_employe' (id => montant), 'par_magasin' (id => montant), 'sans_taux' (nombre de shifts sans taux, hors totaux), 'par_devise' ({ code ISO => `['total', 'par_employe', 'par_magasin']` }, triée par code)]`. `devise` est la devise des montants quand elle est unique dans le résultat, sinon la devise globale : avec plusieurs devises, `total` et `par_employe` additionnent des devises différentes, lire `par_devise`.
 
   L'acteur est un utilisateur actif de l'organisation courante qui détient `salaries.view` sur le magasin du shift ; sur une période, seuls les magasins où il la détient sont comptés (liste vide : totaux à 0). Tout refus lève `Kintai\Contract\Salaires\CalculRefuse` (`nonAutorise` vrai si le droit manque ou si l'acteur est inconnu ; sinon shift introuvable ou période invalide).
 

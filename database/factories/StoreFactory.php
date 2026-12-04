@@ -17,7 +17,7 @@ class StoreFactory extends Factory
             'nom' => fake()->company(),
             'code' => strtoupper(fake()->unique()->bothify('??###')),
             'fuseau' => 'Europe/Paris',
-            'devise' => 'EUR',
+            'devise' => 'JPY',
             'semaine_debut' => 1,
             'actif' => true,
         ];

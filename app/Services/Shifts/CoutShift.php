@@ -32,24 +32,38 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
  *  - Durée : la pause (ou `minutes_ajustees`) réduit les minutes au prorata de toutes les minutes du shift. Une seule
  *    division arrondie à la fin, jamais par tranche. L'heure locale est supposée sans changement d'heure d'été dans le shift.
  *
+ * Devise : celle du magasin du shift (`devisePour`) ; la config globale ne sert que de repli. Les montants de deux
+ * devises ne s'additionnent jamais.
+ *
  * Ce service ne vérifie aucun droit : l'appelant n'y recourt qu'avec `salaries.view` sur le magasin du shift.
  */
 final class CoutShift
 {
     public function __construct(private readonly ReglagesCout $reglages) {}
 
-    /** Devise de l'instance (code ISO) ; montants dans son unité entière. */
+    /** Devise globale de l'instance (code ISO), repli quand le magasin n'est pas connu ; montants dans son unité entière. */
     public function devise(): string
     {
         return (string) config('kintai.devise', 'JPY');
     }
 
+    /**
+     * Devise du magasin du shift (`stores.devise`), repli sur la devise globale si le magasin est introuvable.
+     * Le magasin est chargé à la demande : l'appelant qui traite plusieurs shifts le charge avant (`loadMissing('store')`).
+     */
+    public function devisePour(Shift $shift): string
+    {
+        $devise = $shift->loadMissing('store')->store?->devise;
+
+        return is_string($devise) && $devise !== '' ? $devise : $this->devise();
+    }
+
     /** « 12 000 JPY » en français, « 12,000 JPY » sinon : entier, séparateur de milliers selon la langue courante. */
-    public function formater(int $montant): string
+    public function formater(int $montant, ?string $devise = null): string
     {
         $separateur = app()->getLocale() === 'fr' ? "\u{202F}" : ',';
 
-        return number_format($montant, 0, '', $separateur).' '.$this->devise();
+        return number_format($montant, 0, '', $separateur).' '.($devise ?? $this->devise());
     }
 
     /** Montant entier = taux x minutes / 60, arrondi au demi vers le haut. */

@@ -84,7 +84,7 @@
                                 @endif
                             </td>
                             @if ($couts !== null)
-                                <td>{{ ($couts['couts'][$shift->id] ?? null) === null ? __('shifts.cost_unknown') : $couts['service']->formater($couts['couts'][$shift->id]) }}@if ($shift->taux_ajuste !== null || $shift->minutes_ajustees !== null) <small>({{ __('shifts.adjusted') }})</small>@endif</td>
+                                <td>{{ ($couts['couts'][$shift->id] ?? null) === null ? __('shifts.cost_unknown') : $couts['service']->formater($couts['couts'][$shift->id], $store->devise) }}@if ($shift->taux_ajuste !== null || $shift->minutes_ajustees !== null) <small>({{ __('shifts.adjusted') }})</small>@endif</td>
                             @endif
                             <td>
                                 @if ($peutModifier)
@@ -106,12 +106,12 @@
                         @foreach ($shifts->groupBy('user_id') as $userId => $groupe)
                             <tr>
                                 <th scope="row">{{ $groupe->first()->employe?->nom }}</th>
-                                <td>{{ $couts['service']->formater($couts['par_employe'][$userId] ?? 0) }}</td>
+                                <td>{{ $couts['service']->formater($couts['par_employe'][$userId] ?? 0, $store->devise) }}</td>
                             </tr>
                         @endforeach
                         <tr>
                             <th scope="row">{{ __('shifts.cost_week_total', ['magasin' => $store->nom]) }}</th>
-                            <td>{{ $couts['service']->formater($couts['total']) }}</td>
+                            <td>{{ $couts['service']->formater($couts['total'], $store->devise) }}</td>
                         </tr>
                     </tbody>
                 </table>

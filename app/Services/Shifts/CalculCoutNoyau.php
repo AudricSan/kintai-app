@@ -6,6 +6,7 @@ namespace App\Services\Shifts;
 
 use App\Auth\Permissions;
 use App\Models\Shift;
+use App\Models\Store;
 use App\Models\User;
 use Kintai\Contract\Salaires\CalculCout;
 use Kintai\Contract\Salaires\CalculRefuse;
@@ -53,7 +54,7 @@ final class CalculCoutNoyau implements CalculCout
             throw new CalculRefuse('Coût non autorisé.', true);
         }
 
-        $resultat = ['devise' => $this->cout->devise(), 'total' => 0, 'par_employe' => [], 'par_magasin' => [], 'sans_taux' => 0];
+        $resultat = ['devise' => $this->cout->devise(), 'total' => 0, 'par_employe' => [], 'par_magasin' => [], 'sans_taux' => 0, 'par_devise' => []];
 
         if ($visibles === []) {
             return $resultat;
@@ -78,7 +79,12 @@ final class CalculCoutNoyau implements CalculCout
                 $montant = $resume['couts'][$shift->id];
 
                 if ($montant !== null) {
+                    $devise = $this->cout->devisePour($shift);
                     $resultat['par_magasin'][$shift->store_id] = ($resultat['par_magasin'][$shift->store_id] ?? 0) + $montant;
+                    $resultat['par_devise'][$devise] ??= ['total' => 0, 'par_employe' => [], 'par_magasin' => []];
+                    $resultat['par_devise'][$devise]['total'] += $montant;
+                    $resultat['par_devise'][$devise]['par_employe'][$shift->user_id] = ($resultat['par_devise'][$devise]['par_employe'][$shift->user_id] ?? 0) + $montant;
+                    $resultat['par_devise'][$devise]['par_magasin'][$shift->store_id] = ($resultat['par_devise'][$devise]['par_magasin'][$shift->store_id] ?? 0) + $montant;
                 }
             }
 
@@ -89,6 +95,16 @@ final class CalculCoutNoyau implements CalculCout
                 $resultat['par_employe'][$id] = ($resultat['par_employe'][$id] ?? 0) + $montant;
             }
         });
+
+        ksort($resultat['par_devise']);
+
+        // `devise` : celle des montants quand elle est unique (un seul magasin, ou plusieurs de même devise) ; sinon la devise
+        // globale de l'instance, et `total` additionne alors des devises différentes : lire `par_devise`.
+        if (count($resultat['par_devise']) === 1) {
+            $resultat['devise'] = (string) array_key_first($resultat['par_devise']);
+        } elseif ($resultat['par_devise'] === [] && $magasinId !== null) {
+            $resultat['devise'] = Store::query()->whereKey($magasinId)->value('devise') ?? $resultat['devise'];
+        }
 
         return $resultat;
     }
