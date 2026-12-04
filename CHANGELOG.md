@@ -4,6 +4,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ## Non publié (jalon 6b : finitions de la v1)
 
+### Ajouté (jalon 7, tâche 0 ter : coût de shift complet et révision 5 du contrat)
+
+- **Coût de shift** (`CoutShift`, source unique, sans second calcul) : majorations de nuit (plage et coefficient) et de jour férié (liste de jours et coefficient) par organisation, taux par type de shift (tranches horaires, historisés par date d'effet), ajustement du taux ou des minutes par shift. Sans règle, le coût reste `taux x durée nette` à l'identique. Entiers, un seul arrondi au demi vers le haut. Détail et écarts avec l'ancien `ShiftWageCalculator` : `docs/dev.md`.
+- Migrations tenant : table `taux_horaires_types`, colonnes `shifts.taux_ajuste` et `shifts.minutes_ajustees`. Services avec droit `salaries.manage` et journal : `ReglagesCout`, `TauxHoraires::definirPourType`, `AjustementsShift` ; nouvelles actions de journal `salaries.type_rate_set` et `salaries.shift_adjusted`.
+- `ContractVersion::REVISION` passe à 5 : `Kintai\Contract\Salaires\CalculCout` (`devise()`, `coutShift()`, `coutPeriode()`) et `CalculRefuse`, `salaries.view` vérifiée par magasin. Un bundle qui l'exige déclare `contrat_revision` 5, et un bundle qui exige la révision 6 est refusé avec un message clair.
+- Non fait : écrans de saisie des réglages, des taux par type et de l'ajustement par shift ; coût dans la grille et l'API.
+
 ### Ajouté (jalon 7, tâche 0 bis : révision 4 du contrat des bundles)
 
 - `ContractVersion::REVISION` passe à 4 (`COURANTE` reste 1). Tout est optionnel, un bundle qui n'en déclare rien n'est jamais affecté ; un bundle qui en déclare exige `contrat_revision` 4, et un bundle qui exige la révision 5 est refusé avec un message clair.

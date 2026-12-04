@@ -74,7 +74,7 @@ mon-bundle/
 
 ### コントラクト リビジョン4
 
-互換性のある追加で、すべて任意です。これらを一切宣言しないバンドルは影響を受けません。いずれかを宣言する場合（通知タイプ、または `DestinatairesSupplementaires` か `RefusDelegue` を実装する申請タイプ）は `"contrat_revision": 4` が**必須**で、リビジョン5以上を要求するバンドルは読み込み時に拒否されます（メッセージはフランス語です：« Révision 5 du contrat non prise en charge (maximum : 4) »）。以下のサービスはコンテナから取得します（`app(Interface::class)`）。バンドルが `App\` のクラスをインポートすることはありません。
+互換性のある追加で、すべて任意です。これらを一切宣言しないバンドルは影響を受けません。いずれかを宣言する場合（通知タイプ、または `DestinatairesSupplementaires` か `RefusDelegue` を実装する申請タイプ）は `"contrat_revision": 4` が**必須**で、コアより新しいリビジョンを要求するバンドルは読み込み時に拒否されます（メッセージはフランス語です。例：« Révision 6 du contrat non prise en charge (maximum : 5) »）。以下のサービスはコンテナから取得します（`app(Interface::class)`）。バンドルが `App\` のクラスをインポートすることはありません。
 
 - **通知タイプ**：`Bundle::typesNotification()` は `Kintai\Contract\Notifications\TypeDeNotification` を返します（`cle()`：`^[a-z][a-z0-9_]*$`、`libelle()`：言語キー）。バンドルが有効な間、このタイプはユーザーの設定（アプリ内と e メールのチャネル）に表示されます。グローバル識別子は `<slug>:<cle>` です。
 - **特定の宛先への通知**：`Kintai\Contract\Notifications\Notificateur`：
@@ -94,6 +94,17 @@ mon-bundle/
   `$donnees`：`store_id`、`user_id`、`date`（Y-m-d、開始のローカル日付）、`heure_debut`、`heure_fin`（H:i、店舗の時刻）、任意で `shift_type_id`、`pause_minutes`、`notes`。拒否はすべて `EcritureRefusee` を投げます（操作者に権限が無い、または存在しない場合は `nonAutorise` が true、それ以外は `erreurs`：フィールド => メッセージ）。操作者は現在の組織の有効なユーザーである必要があります。
 - **追加の宛先**（申請タイプの任意機能）：タイプが `Demandes\DestinatairesSupplementaires`（ID の配列を返す `destinatairesSupplementaires(DemandeVue $demande, Statut $nouveau): array`）も実装します。コアは下書き以外の変更ごとにそれらのユーザーへ通知します（コアのタイプ「自分に関係するリクエスト」）。申請者、操作者、通知済みの承認者、無効なアカウントは除外されます。典型例：シフト交換の相手の同僚。
 - **委任された却下**（任意）：タイプが `Demandes\RefusDelegue`（`peutRefuser(DemandeVue $demande, int $acteurId): bool`）も実装します。こうして指名され、承認権限を持たないユーザーは、下書き以外の申請を閲覧でき、保留中は**却下**できます。承認や取消はできず、申請者自身が自分の代理人になることはできません。制限：申請はそのユーザーの「処理待ち」一覧には表示されません（通知のリンクから開きます）。
+
+### コントラクト リビジョン5
+
+互換性のある追加です。サービスが1つ増えるだけで、`Bundle` で宣言するものはありません。これを使うバンドルは `"contrat_revision": 5` が**必須**で、リビジョン6以上を要求するバンドルは読み込み時に拒否されます（メッセージはフランス語です：« Révision 6 du contrat non prise en charge (maximum : 5) »）。
+
+- **シフトのコスト**：`Kintai\Contract\Salaires\CalculCout`（`app(CalculCout::class)`）。コスト計算の唯一の算出元です（適用開始日で履歴管理される従業員の時給、シフトタイプ別の時給、組織の深夜・祝日の割増、シフトごとの調整）。給与レポート系のバンドルはこれを使い、計算をやり直してはいけません。
+  - `devise(): string`（ISO コード、「JPY」）
+  - `coutShift(int $acteurId, int $shiftId): ?int`：整数の金額（四捨五入）。適用できる時給がなければ `null`
+  - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array`：開始日（現地日付）が `$du` から `$au`（Y-m-d、両端を含む）のシフト。`['devise', 'total', 'par_employe'（id => 金額）, 'par_magasin'（id => 金額）, 'sans_taux'（時給のないシフト数、合計に含まない）]` を返します
+
+  実行者は現在の組織の有効なユーザーで、シフトの店舗で `salaries.view` を持つ必要があります。期間指定では、持っている店舗だけが集計されます（なければ合計は 0）。拒否はすべて `Kintai\Contract\Salaires\CalculRefuse` を投げます（権限なし・実行者不明なら `nonAutorise` が true、それ以外はシフトが見つからない・期間が不正）。
 
 ### 権限とセキュリティ
 

@@ -74,7 +74,7 @@ Compatible additions, all optional (default `[]`): a bundle that declares none o
 
 ### Contract revision 4
 
-Compatible additions, all optional: a bundle that declares none of them is never affected. A bundle that declares any (notification types, or a request type implementing `DestinatairesSupplementaires` or `RefusDelegue`) **must** set `"contrat_revision": 4`; a bundle that requires revision 5 or higher is refused at load time (the message is in French: « Révision 5 du contrat non prise en charge (maximum : 4) »). The services below are resolved from the container (`app(Interface::class)`): a bundle never imports an `App\` class.
+Compatible additions, all optional: a bundle that declares none of them is never affected. A bundle that declares any (notification types, or a request type implementing `DestinatairesSupplementaires` or `RefusDelegue`) **must** set `"contrat_revision": 4`; a bundle that requires a revision higher than the core's is refused at load time (the message is in French, e.g. « Révision 6 du contrat non prise en charge (maximum : 5) »). The services below are resolved from the container (`app(Interface::class)`): a bundle never imports an `App\` class.
 
 - **Notification types**: `Bundle::typesNotification()` returns `Kintai\Contract\Notifications\TypeDeNotification` objects (`cle()`: `^[a-z][a-z0-9_]*$`, `libelle()`: language key). The type shows up in the user's preferences (in-app and e-mail channels) while the bundle is active; its global identifier is `<slug>:<cle>`.
 - **Notifying specific recipients**: `Kintai\Contract\Notifications\Notificateur`:
@@ -94,6 +94,17 @@ Compatible additions, all optional: a bundle that declares none of them is never
   `$donnees`: `store_id`, `user_id`, `date` (Y-m-d, local day of the start), `heure_debut`, `heure_fin` (H:i, store time), and optional `shift_type_id`, `pause_minutes`, `notes`. Any refusal throws `EcritureRefusee` (`nonAutorise` true when the actor lacks the right or does not exist, otherwise `erreurs`: field => message). The actor must be an active user of the current organization.
 - **Extra recipients** (optional for a request type): the type also implements `Demandes\DestinatairesSupplementaires` (`destinatairesSupplementaires(DemandeVue $demande, Statut $nouveau): array` of ids). The core notifies those users (core type "Request that concerns me") on every non-draft change, skipping the requester, the actor, approvers already notified and inactive accounts. Typically: the colleague in a shift swap.
 - **Delegated refusal** (optional): the type also implements `Demandes\RefusDelegue` (`peutRefuser(DemandeVue $demande, int $acteurId): bool`). A user designated this way, without approval permission, can see the request (unless it is a draft) and **refuse** it while it is pending; they can neither approve nor cancel it, and the requester cannot be their own delegate. Limitation: the request does not appear in their "To handle" list (they reach it through the notification link).
+
+### Contract revision 5
+
+Compatible addition: a service, nothing to declare in `Bundle`. A bundle that uses it **must** set `"contrat_revision": 5`; a bundle that requires revision 6 or higher is refused at load time (the message is in French: « Révision 6 du contrat non prise en charge (maximum : 5) »).
+
+- **Shift costs**: `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`), the only source of cost calculation (employee rates with effective-date history, per-shift-type rates, the organization's night and holiday premiums, per-shift adjustment). A payroll report bundle uses it and never recomputes the cost:
+  - `devise(): string` (ISO code, "JPY");
+  - `coutShift(int $acteurId, int $shiftId): ?int`: integer amount (rounded half up), or `null` when the shift has no applicable rate;
+  - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array`: shifts whose local start day is between `$du` and `$au` (Y-m-d, inclusive); returns `['devise', 'total', 'par_employe' (id => amount), 'par_magasin' (id => amount), 'sans_taux' (number of shifts without a rate, excluded from totals)]`.
+
+  The actor is an active user of the current organization holding `salaries.view` on the shift's store; over a period, only the stores where they hold it are counted (none: totals are 0). Any refusal throws `Kintai\Contract\Salaires\CalculRefuse` (`nonAutorise` is true when the right is missing or the actor is unknown; otherwise shift not found or invalid period).
 
 ### Permissions and security
 

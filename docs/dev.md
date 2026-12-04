@@ -226,8 +226,36 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
   propriétaire par migration. Le coût n'est calculé et rendu que si `salaries.view` est détenue sur le magasin affiché
   (liste des shifts) ; `ShiftPresenter` (JSON de la grille, API REST v1) n'expose volontairement **aucun** coût.
   Le formulaire utilisateur n'affiche et n'écrit que les magasins où l'acteur a `salaries.manage` (revérifié à l'enregistrement).
-- Hors périmètre, noté : majorations nuit/jour férié, taux par type de shift (tranches de `ShiftWageCalculator`), taux par défaut
-  du type, ajustement par shift, coût dans la grille et l'API.
+- **Majorations, tranches, ajustements** (même service, aucun second calcul). Sans règle applicable le coût est exactement
+  `taux × durée nette` (calcul simple, ancien comportement). Dès qu'une règle s'applique, `CoutShift::detaille` compte chaque
+  minute réelle du shift en heure locale du magasin : taux × coefficient (pourcent, 100 = aucun), puis une **seule** division
+  arrondie à la fin (jamais par tranche, pour rester égal au calcul simple). La pause (ou `minutes_ajustees`) réduit les minutes
+  au prorata, comme `ShiftWageCalculator`.
+  - *Majorations* (réglages par organisation, table tenant `settings`, clé `salaires.majorations`, `ReglagesCout`, valeur
+    `Majorations`) : plage de nuit (défaut 22:00-05:00, peut passer minuit) avec coefficient, jours fériés (liste Y-m-d de
+    l'organisation) avec coefficient. Défauts : 100 %, donc aucune majoration. Les majorations **s'additionnent**
+    (`100 + (nuit - 100) + (férié - 100)`). Un shift à cheval sur minuit est majoré **jour par jour** : le jour férié se juge sur le
+    jour local de chaque minute, pas sur `date_locale`. L'heure locale suppose aucun changement d'heure d'été dans le shift.
+    Écrire exige `salaries.manage` **global** (réglage d'organisation) et journalise `settings.updated` (`portee: salaires`).
+  - *Tranches* : table `taux_horaires_types` (employé, magasin, type de shift, `montant`, `effectif_du`, même historique que le
+    taux de base), écrite par `TauxHoraires::definirPourType` (`salaries.manage` sur le magasin, journal `salaries.type_rate_set`).
+    La tranche d'un type est sa plage horaire (`heure_debut`/`heure_fin`, peut passer minuit) ; une minute n'a qu'**un** type (le
+    premier par `ordre` puis `id`, parmi les types actifs du magasin). Minute sans taux de type : taux de base de l'employé. Pas de
+    taux de base alors qu'une minute en a besoin : coût `null`.
+  - *Ajustement par shift* : colonnes `shifts.taux_ajuste` (taux plat, remplace taux de base et de types, les majorations
+    s'y appliquent encore) et `shifts.minutes_ajustees` (remplace la durée nette), nulles par défaut ; `AjustementsShift::definir`
+    (`salaries.manage` sur le magasin, journal `salaries.shift_adjusted`). Un taux ajusté donne un coût même sans taux de base.
+  - Écarts voulus avec l'ancien `ShiftWageCalculator` : une minute hors de toute tranche est payée au taux de base (l'ancien la
+    perdait) ; des tranches qui se chevauchent ne comptent qu'une fois ; un shift du petit matin rencontre une tranche qui passe
+    minuit. L'ancien n'avait **ni** plage de nuit **ni** jours fériés (la nuit n'était qu'un type de shift à taux plus élevé) :
+    ces deux majorations sont une conception nouvelle, pas un portage.
+  - Non fait (« Suite ») : écrans de saisie des réglages, des taux par type et de l'ajustement par shift (les services existent,
+    avec droits et journal ; aucun écran ne les appelle encore), coût dans la grille et l'API.
+- **Contrat de bundle (révision 5)** : `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`, lié à
+  `CalculCoutNoyau`, simple délégation à `CoutShift` après vérification des droits) : `devise()`, `coutShift($acteurId,
+  $shiftId): ?int`, `coutPeriode($acteurId, $du, $au, $employeId = null, $magasinId = null)` (totaux, par employé, par magasin,
+  `sans_taux`). `salaries.view` est vérifiée par magasin (période : seuls les magasins visibles sont comptés) ; refus par
+  `CalculRefuse`. Un bundle `salary-report` s'en sert sans importer `App\`.
 - Journal : `TauxHoraires::definir` journalise `salaries.rate_set` (sujet : l'employé, magasin ; métadonnées : magasin, date d'effet, montant, aucun nom).
 
 ### Import Excel de shifts

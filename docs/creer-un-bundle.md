@@ -72,7 +72,7 @@ Ajouts compatibles, tous optionnels (valeur par défaut `[]`) : un bundle qui n'
 
 ### Révision 4 du contrat
 
-Ajouts compatibles, tous optionnels : un bundle qui n'en déclare aucun n'est jamais affecté. Un bundle qui en déclare (types de notification, ou type de demande qui implémente `DestinatairesSupplementaires` ou `RefusDelegue`) **doit** avoir `"contrat_revision": 4` ; un bundle qui exige la révision 5 ou plus est refusé au chargement (« Révision 5 du contrat non prise en charge (maximum : 4) »). Les services ci-dessous se résolvent par le conteneur (`app(Interface::class)`) : un bundle n'importe jamais de classe `App\`.
+Ajouts compatibles, tous optionnels : un bundle qui n'en déclare aucun n'est jamais affecté. Un bundle qui en déclare (types de notification, ou type de demande qui implémente `DestinatairesSupplementaires` ou `RefusDelegue`) **doit** avoir `"contrat_revision": 4` ; un bundle qui exige une révision supérieure à celle du noyau est refusé au chargement (« Révision 6 du contrat non prise en charge (maximum : 5) » pour la 6). Les services ci-dessous se résolvent par le conteneur (`app(Interface::class)`) : un bundle n'importe jamais de classe `App\`.
 
 - **Types de notification** : `Bundle::typesNotification()` renvoie des `Kintai\Contract\Notifications\TypeDeNotification` (`cle()` : `^[a-z][a-z0-9_]*$`, `libelle()` : clé de langue). Le type apparaît dans les préférences de l'utilisateur (canaux in-app et e-mail) tant que le bundle est actif ; son identifiant global est `<slug>:<cle>`.
 - **Notifier des destinataires précis** : `Kintai\Contract\Notifications\Notificateur` :
@@ -92,6 +92,17 @@ Ajouts compatibles, tous optionnels : un bundle qui n'en déclare aucun n'est ja
   `$donnees` : `store_id`, `user_id`, `date` (Y-m-d, jour local du début), `heure_debut`, `heure_fin` (H:i, heure du magasin), et facultatifs `shift_type_id`, `pause_minutes`, `notes`. Tout refus lève `EcritureRefusee` (`nonAutorise` vrai si l'acteur n'a pas le droit ou n'existe pas, sinon `erreurs` : champ => message). L'acteur doit être un utilisateur actif de l'organisation courante.
 - **Destinataires supplémentaires** (optionnel pour un type de demande) : le type implémente aussi `Demandes\DestinatairesSupplementaires` (`destinatairesSupplementaires(DemandeVue $demande, Statut $nouveau): array` d'identifiants). Le noyau notifie ces utilisateurs (type du noyau « Demande qui me concerne ») à chaque changement hors brouillon, en écartant le demandeur, l'acteur, les approbateurs déjà notifiés et les comptes inactifs. Typiquement : le collègue d'un échange de shifts.
 - **Refus délégué** (optionnel) : le type implémente aussi `Demandes\RefusDelegue` (`peutRefuser(DemandeVue $demande, int $acteurId): bool`). Un utilisateur ainsi désigné, sans permission d'approbation, voit la demande (hors brouillon) et peut la **refuser** tant qu'elle est en attente ; il ne peut ni l'approuver ni l'annuler, et le demandeur ne peut pas être son propre délégué. Limite : la demande n'apparaît pas pour lui dans « À traiter » (il y accède par le lien de la notification).
+
+### Révision 5 du contrat
+
+Ajout compatible : un service, rien à déclarer dans `Bundle`. Un bundle qui l'utilise **doit** avoir `"contrat_revision": 5` ; un bundle qui exige la révision 6 ou plus est refusé au chargement (« Révision 6 du contrat non prise en charge (maximum : 5) »).
+
+- **Coût des shifts** : `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`), la seule source de calcul du coût (taux de l'employé historisés par date d'effet, taux par type de shift, majorations de nuit et de jour férié de l'organisation, ajustement par shift). Un bundle de rapport de salaires s'en sert et ne refait jamais ce calcul :
+  - `devise(): string` (code ISO, « JPY ») ;
+  - `coutShift(int $acteurId, int $shiftId): ?int` : montant entier (arrondi au demi vers le haut), ou `null` si le shift n'a aucun taux applicable ;
+  - `coutPeriode(int $acteurId, string $du, string $au, ?int $employeId = null, ?int $magasinId = null): array` : shifts dont le jour local de début est entre `$du` et `$au` (Y-m-d, inclus) ; renvoie `['devise', 'total', 'par_employe' (id => montant), 'par_magasin' (id => montant), 'sans_taux' (nombre de shifts sans taux, hors totaux)]`.
+
+  L'acteur est un utilisateur actif de l'organisation courante qui détient `salaries.view` sur le magasin du shift ; sur une période, seuls les magasins où il la détient sont comptés (liste vide : totaux à 0). Tout refus lève `Kintai\Contract\Salaires\CalculRefuse` (`nonAutorise` vrai si le droit manque ou si l'acteur est inconnu ; sinon shift introuvable ou période invalide).
 
 ### Permissions et sécurité
 
