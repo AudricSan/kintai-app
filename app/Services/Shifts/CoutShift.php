@@ -9,6 +9,7 @@ use App\Models\ShiftType;
 use App\Models\TauxHoraire;
 use App\Models\TauxHoraireType;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 /**
  * Seule source du coût d'un shift. Sans majoration, tranche ni ajustement, coût = taux horaire x durée nette
@@ -77,6 +78,11 @@ final class CoutShift
         $majorations = $this->reglages->lire();
         $typesParMagasin = [];
         $couts = [];
+
+        // Fuseau des magasins chargé en une fois : le calcul détaillé en a besoin pour chaque shift.
+        if ($majorations->actives() || $historiquesTypes !== [] || array_filter($shifts, fn (Shift $s): bool => $s->taux_ajuste !== null || $s->minutes_ajustees !== null) !== []) {
+            (new EloquentCollection($shifts))->loadMissing('store');
+        }
 
         foreach ($shifts as $shift) {
             $cle = $shift->user_id.'|'.$shift->store_id;

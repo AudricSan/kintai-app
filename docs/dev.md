@@ -251,6 +251,9 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
     ces deux majorations sont une conception nouvelle, pas un portage.
   - Non fait (« Suite ») : écrans de saisie des réglages, des taux par type et de l'ajustement par shift (les services existent,
     avec droits et journal ; aucun écran ne les appelle encore), coût dans la grille et l'API.
+- Ajustements et modification d'un shift : `ShiftWriter::update` (changement d'horaire, réassignation par `EcritureShifts::reassigner`)
+  ne touche **pas** à `taux_ajuste` / `minutes_ajustees` : l'ajustement suit le shift. À décider (produit) : les effacer à la modification.
+  `Shift::$hidden` les masque ; `ShiftPresenter` (grille, API, webhooks) n'expose de toute façon aucun coût.
 - **Contrat de bundle (révision 5)** : `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`, lié à
   `CalculCoutNoyau`, simple délégation à `CoutShift` après vérification des droits) : `devise()`, `coutShift($acteurId,
   $shiftId): ?int`, `coutPeriode($acteurId, $du, $au, $employeId = null, $magasinId = null)` (totaux, par employé, par magasin,
@@ -652,6 +655,7 @@ Non rejoué à la main (couvert par les tests ci-dessus) :
 - Contrat, révision 2 : `routesApi()` (préfixe `/api/v1/extensions/<slug>`, middlewares ajoutés par le chargeur) et `evenementsWebhook()`.
 - Contrat, révision 3 : `fournisseursPointages()`, `fournisseursVentes()`, `tachesCron()` (exécuteur `App\Plugins\ExecuteurCron`, commande `kintai:bundles:cron` chaque minute), `sectionsProfil()`, `fonctionsMagasin()` et les événements `EmployeCree`, `ShiftEnregistre`, `ShiftOuvertClos` ; voir `docs/creer-un-bundle.md`.
 - Contrat, révision 4 : `typesNotification()` (registre `App\Notifications\TypesNotification`, clés `<slug>:<cle>` sans point car elles servent de chemin Livewire et tiennent dans `notification_preferences.cle`, 60 caractères), façades résolues par le conteneur et liées dans `AppServiceProvider` : `Kintai\Contract\Notifications\Notificateur` (`App\Notifications\NotificateurBundles` : garde de tenant, type d'un bundle actif seulement, chemin relatif seulement) et `Kintai\Contract\Shifts\EcritureShifts` (`App\Services\Shifts\EcritureShiftsNoyau`, délègue à `ShiftWriter`, exceptions traduites en `EcritureRefusee`), événement `Evenements\DemandeModifiee` (émis par `MoteurDemandes::annoncer`, après `DemandeChangee`, dans son propre `try`), interfaces optionnelles `Demandes\DestinatairesSupplementaires` (lue par `NotifierChangement`, type du noyau `DemandeConcernee`) et `Demandes\RefusDelegue` (lue par `MoteurDemandes::voir()`, `actions()` et `decider()` pour « refusé » seulement). `NotificationKintai::$type` vaut `TypeNotification|string` (valeur du noyau ou `<slug>:<cle>`), lu par `cle()` : un e-mail déjà en file avec l'ancienne forme (énumération) reste lisible. Voir `docs/creer-un-bundle.md`.
+- Contrat, révision 5 : service `Kintai\Contract\Salaires\CalculCout` (lié à `App\Services\Shifts\CalculCoutNoyau` dans `AppServiceProvider`), voir « Coût de shift ». Comme `EcritureShifts` (révision 4), un service ne se détecte pas au chargement : un bundle qui l'utilise sans déclarer `contrat_revision` 5 n'est pas refusé.
 - Écrans : un jeton ou un secret affiché une fois passe par une propriété `#[Locked]` du composant, effacée à l'action suivante.
 
 ### PWA

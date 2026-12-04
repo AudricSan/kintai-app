@@ -37,7 +37,7 @@ mon-bundle/
 ```
 
 - `slug`: lowercase letters, digits and hyphens, 2 to 40 characters. It prefixes everything the bundle declares (routes, permissions, tables, events).
-- `contrat_revision`: declare it as soon as you use an addition to the contract (request types and absences: 1; API routes and webhooks: 2; clock-ins, sales, cron tasks, profile sections and store features: 3). The core rejects a bundle that requires a revision it does not know; a bundle that declares none is never affected by additions.
+- `contrat_revision`: declare it as soon as you use an addition to the contract (request types and absences: 1; API routes and webhooks: 2; clock-ins, sales, cron tasks, profile sections and store features: 3; notifications, shift writing, extra recipients and delegated refusal: 4; shift costs `CalculCout`: 5). The core rejects a bundle that requires a revision it does not know; a bundle that declares none is never affected by additions.
 - `confiance` is **informational**: the actual level (official, validated, third-party) is decided by the server configuration (`KINTAI_PLUGINS_OFFICIELS`, `KINTAI_PLUGINS_VALIDES`), never by the bundle. In SaaS, only official or validated bundles are loaded; when self-hosted, every bundle present is loaded, under the administrator's responsibility.
 
 ## The bundle class

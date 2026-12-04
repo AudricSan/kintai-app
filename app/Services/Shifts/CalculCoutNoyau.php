@@ -59,7 +59,7 @@ final class CalculCoutNoyau implements CalculCout
             return $resultat;
         }
 
-        $requete = Shift::query()->whereBetween('date_locale', [$du, $au])->orderBy('id');
+        $requete = Shift::query()->with('store')->whereBetween('date_locale', [$du, $au])->orderBy('id');
 
         if ($magasinId !== null) {
             $requete->where('store_id', $magasinId);

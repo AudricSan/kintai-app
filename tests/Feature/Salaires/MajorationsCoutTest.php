@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Tests\Feature\Salaires;
 
 use App\Activite\Actions;
+use App\Auth\Permissions;
 use App\Models\ActivityLog;
 use App\Models\Organization;
+use App\Models\Role;
+use App\Models\RoleAssignment;
 use App\Models\Shift;
 use App\Models\ShiftType;
 use App\Models\Store;
@@ -358,5 +361,69 @@ final class MajorationsCoutTest extends TenancyTestCase
                 $this->addToAssertionCount(1);
             }
         }
+    }
+
+    /** Utilisateur dont le rôle `salaries.manage` est limité à un magasin. */
+    private function gestionnaireDe(Store $store): User
+    {
+        $role = Role::query()->create(['nom' => 'Compta '.$store->id, 'slug' => 'compta-'.$store->id]);
+        $role->definirPermissions(['salaries.manage', 'salaries.view']);
+        $user = User::factory()->create();
+        RoleAssignment::query()->create(['user_id' => $user->id, 'role_id' => $role->id, 'store_id' => $store->id]);
+        Permissions::flush();
+
+        return $user;
+    }
+
+    public function test_les_reglages_refusent_salaries_manage_limite_a_un_magasin(): void
+    {
+        $this->expectException(AuthorizationException::class);
+
+        app(ReglagesCout::class)->definir($this->gestionnaireDe($this->a), new Majorations(nuitPourcent: 125));
+    }
+
+    public function test_l_ajustement_et_le_taux_par_type_refusent_salaries_manage_d_un_autre_magasin(): void
+    {
+        $autreMagasin = Store::factory()->create(['fuseau' => 'Asia/Tokyo']);
+        $gestionnaireB = $this->gestionnaireDe($autreMagasin);
+        $shift = $this->shift('2027-06-14', '09:00', '10:00');
+        $type = $this->type('17:00', '22:00');
+
+        foreach ([
+            fn () => app(AjustementsShift::class)->definir($gestionnaireB, $shift, 5000, null),
+            fn () => app(TauxHoraires::class)->definirPourType($gestionnaireB, $this->employe, $this->a, $type, 1500, '2027-01-01'),
+        ] as $ecrire) {
+            try {
+                $ecrire();
+                $this->fail('Refus attendu : salaries.manage porte sur un autre magasin.');
+            } catch (AuthorizationException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        $this->assertNull($shift->fresh()->taux_ajuste);
+        $this->assertSame(0, TauxHoraireType::query()->count());
+    }
+
+    public function test_le_calcul_detaille_sans_regle_effective_egale_le_calcul_simple(): void
+    {
+        $this->taux(1234);
+        // Un taux de type hors des heures du shift force le calcul détaillé sans qu'aucune règle ne change le résultat.
+        $this->type('02:00', '03:00', 0, 9999);
+
+        foreach ([['09:00', '17:00', 45], ['22:00', '06:00', 30], ['10:00', '10:07', 0]] as $i => [$debut, $fin, $pause]) {
+            $shift = $this->shift('2027-06-'.(10 + 2 * $i), $debut, $fin, $pause);
+
+            $this->assertSame(CoutShift::calculer(1234, $shift->duree_minutes), $this->cout($shift), "$debut-$fin pause $pause");
+        }
+    }
+
+    public function test_les_ajustements_ne_sont_pas_serialises_avec_le_shift(): void
+    {
+        $shift = $this->shift('2027-06-14', '09:00', '10:00');
+        app(AjustementsShift::class)->definir($this->proprio, $shift, 5000, 30);
+
+        $this->assertArrayNotHasKey('taux_ajuste', $shift->fresh()->toArray());
+        $this->assertArrayNotHasKey('minutes_ajustees', $shift->fresh()->toArray());
     }
 }

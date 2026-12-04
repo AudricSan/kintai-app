@@ -42,6 +42,9 @@ class Shift extends Model
 
     private const FORMAT_SQL = 'Y-m-d H:i:s';
 
+    /** Ajustements du coût : jamais sérialisés avec le modèle (le coût ne sort que par CoutShift, sous `salaries.view`). */
+    protected $hidden = ['taux_ajuste', 'minutes_ajustees'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
