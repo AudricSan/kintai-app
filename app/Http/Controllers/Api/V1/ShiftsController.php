@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Api\Paginateur;
 use App\Auth\Permissions;
 use App\Models\Shift;
+use App\Services\Shifts\CoutsVisibles;
 use App\Services\Shifts\ShiftPresenter;
 use App\Services\Shifts\ShiftWriter;
 use Illuminate\Http\JsonResponse;
@@ -19,7 +20,7 @@ use Illuminate\Http\Request;
  */
 final class ShiftsController extends ApiController
 {
-    public function __construct(private readonly ShiftPresenter $presentateur) {}
+    public function __construct(private readonly ShiftPresenter $presentateur, private readonly CoutsVisibles $couts) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -41,7 +42,19 @@ final class ShiftsController extends ApiController
             ->when(isset($filtres['au']), fn ($q) => $q->where('date_locale', '<=', $filtres['au']))
             ->ordonnes();
 
-        return Paginateur::repondre($request, $requete, fn (Shift $shift): array => $this->forme($request, $shift));
+        // Coûts de la page en une passe (jamais un calcul par shift) ; absents des magasins sans `salaries.view`.
+        $couts = [];
+
+        return Paginateur::repondre(
+            $request,
+            $requete,
+            function (Shift $shift) use ($request, &$couts): array {
+                return $this->forme($request, $shift, $couts);
+            },
+            function ($page) use ($acteur, &$couts): void {
+                $couts = $this->couts->pour($acteur, $page);
+            },
+        );
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -121,12 +134,18 @@ final class ShiftsController extends ApiController
         return $shift;
     }
 
-    /** @return array<string, mixed> */
-    private function forme(Request $request, Shift $shift): array
+    /**
+     * @param  array<int, array{cout: int|null, ajuste: bool}>|null  $couts  coûts déjà calculés (index) ; null = calcul pour ce seul shift
+     * @return array<string, mixed>
+     */
+    private function forme(Request $request, Shift $shift, ?array $couts = null): array
     {
         $shift->loadMissing(['store', 'employe']);
+        $couts ??= $this->couts->pour($this->acteur($request), [$shift]);
+        $forme = $this->presentateur->toArray($shift, Permissions::allows($this->acteur($request), 'shifts.update', $shift->store_id));
 
-        return $this->presentateur->toArray($shift, Permissions::allows($this->acteur($request), 'shifts.update', $shift->store_id));
+        // Le coût n'est jamais dans ShiftPresenter (partagé avec les webhooks) : ajouté ici si `salaries.view` sur ce magasin.
+        return CoutsVisibles::ajouter($forme, $shift, $couts);
     }
 
     /** @return list<string> */

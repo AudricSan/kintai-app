@@ -4,6 +4,43 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ## Non publié (jalon 6b : finitions de la v1)
 
+### Ajouté (jalon 7, révision 6 du contrat des bundles)
+
+- `ContractVersion::REVISION` passe à 6 (ajouts compatibles seulement). Un bundle qui l'exige déclare `contrat_revision` 6, et un bundle qui exige la révision 7 est refusé avec un message clair.
+- `EcritureShifts::echanger($acteurId, $shiftIdA, $shiftIdB)` : échange atomique des employés de deux shifts, mêmes contrôles que `reassigner` mais chevauchement évalué sur l'état final ; journal, webhook et `ShiftEnregistre` après le commit, jamais en cas de refus.
+- `Kintai\Contract\Droits\DroitsMagasin` (`peut()`, `magasinsPour()`) : droits par magasin calculés par le noyau, utilisateur actif de l'organisation courante seulement.
+- `Kintai\Contract\Demandes\ClotureDemandes::clore()` et `ClotureRefusee` : refus en lot, par le moteur de demandes, des demandes en attente d'un type dont une donnée vaut une valeur.
+- Non fait : migration des bundles vers `DroitsMagasin`, contrat d'écriture de comptes, service e-mail/PDF, service de fichiers, `fonctionsMagasin`.
+
+### Ajouté (jalon 7, saisie et affichage du coût de shift)
+
+- **Écrans de saisie** : Administration > Coûts (`/administration/couts` : plage de nuit, majorations de nuit et de jour férié, jours fériés ; `salaries.manage` global), taux par type de shift dans le formulaire utilisateur (par employé et par magasin) et ajustement du taux ou des minutes dans le formulaire de shift (`salaries.manage` sur le magasin ; l'ajustement est conservé quand le shift est modifié ; repère « ajusté » dans la liste des shifts).
+- **Coût dans la grille du planning** : par shift (une seule fois pour une nuit, « Aucun taux » sans taux, « ajusté », y compris dans les blocs d'une heure ou moins) et totaux par jour (vue semaine) ou par employé (vue jour), calculés depuis les coûts visibles. Clés `cout`, `cout_libelle` et `totaux_cout` absentes sans `salaries.view` sur le magasin du shift.
+- **Coût dans l'API REST v1** : `cout` (entier, `null` sans taux) et `cout_ajuste` par shift, avec le même droit par magasin, calculés en une passe (pas de N+1). Jamais dans `ShiftPresenter` ni dans les webhooks. Détail : `docs/dev.md`.
+- Non fait : totaux de coût dans l'API REST.
+
+### Ajouté (jalon 7, tâche 0 ter : coût de shift complet et révision 5 du contrat)
+
+- **Coût de shift** (`CoutShift`, source unique, sans second calcul) : majorations de nuit (plage et coefficient) et de jour férié (liste de jours et coefficient) par organisation, taux par type de shift (tranches horaires, historisés par date d'effet), ajustement du taux ou des minutes par shift. Sans règle, le coût reste `taux x durée nette` à l'identique. Entiers, un seul arrondi au demi vers le haut. Détail et écarts avec l'ancien `ShiftWageCalculator` : `docs/dev.md`.
+- Migrations tenant : table `taux_horaires_types`, colonnes `shifts.taux_ajuste` et `shifts.minutes_ajustees`. Services avec droit `salaries.manage` et journal : `ReglagesCout`, `TauxHoraires::definirPourType`, `AjustementsShift` ; nouvelles actions de journal `salaries.type_rate_set` et `salaries.shift_adjusted`.
+- `ContractVersion::REVISION` passe à 5 : `Kintai\Contract\Salaires\CalculCout` (`devise()`, `coutShift()`, `coutPeriode()`) et `CalculRefuse`, `salaries.view` vérifiée par magasin. Un bundle qui l'exige déclare `contrat_revision` 5, et un bundle qui exige la révision 6 est refusé avec un message clair.
+- Non fait : écrans de saisie des réglages, des taux par type et de l'ajustement par shift ; coût dans la grille et l'API.
+
+### Ajouté (jalon 7, tâche 0 bis : révision 4 du contrat des bundles)
+
+- `ContractVersion::REVISION` passe à 4 (`COURANTE` reste 1). Tout est optionnel, un bundle qui n'en déclare rien n'est jamais affecté ; un bundle qui en déclare exige `contrat_revision` 4, et un bundle qui exige la révision 5 est refusé avec un message clair.
+- **Types de notification** : `Bundle::typesNotification()` (`Notifications\TypeDeNotification`), affichés dans les préférences de l'utilisateur (clé `<slug>:<cle>`, sans effet si le bundle est inactif) ; façade `Kintai\Contract\Notifications\Notificateur::envoyer()` pour notifier des utilisateurs précis (préférences et canaux respectés, garde de tenant, type d'un bundle actif seulement, chemin relatif seulement).
+- **Événement `Evenements\DemandeModifiee`** (demande, type, ancien et nouveau statut, acteur, demandeur, magasin), émis par le moteur de demandes après la transaction, en plus de `DemandeChangee`, écoutable via `ecouteurs()`.
+- **Service `Shifts\EcritureShifts`** (`creer`, `modifier`, `reassigner`, `supprimer`) : écriture de shifts pour un acteur donné par `ShiftWriter` (droits, chevauchement, journal, webhook, `ShiftEnregistre`), refus signalés par `EcritureRefusee`.
+- **Types de demande** : `Demandes\DestinatairesSupplementaires` (notifier d'autres utilisateurs, ex. le collègue d'un échange de shifts ; nouveau type de notification du noyau « Demande qui me concerne ») et `Demandes\RefusDelegue` (un utilisateur désigné sans permission d'approbation voit la demande et peut la refuser, jamais l'approuver). Non fait : la demande n'apparaît pas dans « À traiter » du délégué.
+- **Modifié** : `NotificationKintai::$type` accepte `TypeNotification|string` (clé `cle()` normalisée à la lecture) : un e-mail déjà en file d'attente avec l'ancienne forme (énumération) reste lisible. Un type de notification dont le bundle est désactivé s'affiche « Notification d'un module ».
+### Ajouté (jalon 7, tâche 0 : révision 3 du contrat des bundles)
+
+- `ContractVersion::REVISION` passe à 3. Ajouts compatibles et optionnels de `Bundle` (défaut `[]`) : `fournisseursPointages()`, `fournisseursVentes()`, `tachesCron()`, `sectionsProfil()`, `fonctionsMagasin()` ; un bundle qui n'en déclare pas n'est jamais affecté, un bundle qui en déclare exige `contrat_revision` 3, et un bundle qui exige la révision 4 est refusé avec un message clair.
+- Événements du noyau écoutables via `ecouteurs()` : `EmployeCree` (création d'un employé), `ShiftEnregistre` (émis par `ShiftWriter`, donc écrans, API et import) et `ShiftOuvertClos` (classe seule, émise par le bundle qui porte les shifts ouverts). Sans écouteur : aucun effet ; l'échec d'un écouteur est journalisé et n'annule rien.
+- Agrégateurs `App\Pointage\Pointages` et `App\Ventes\Ventes` (liste vide sans fournisseur, fournisseur en panne journalisé et ignoré) et exécuteur `App\Plugins\ExecuteurCron` : commande `kintai:bundles:cron` planifiée chaque minute, chaque organisation active x chaque bundle activé, l'échec d'une organisation n'arrête pas les autres.
+- `BundleSurface::sectionsProfilPour()` et `fonctionsMagasinPour()` (filtrées par activation et permission). Documentation : `docs/creer-un-bundle.md` (et traductions).
+
 ### Ajouté (journal d'activité)
 
 - **Journal d'activité** par organisation (table `activity_logs`, migrations tenant `2026_12_10_*`) : connexions et échecs, shifts (créés, modifiés, supprimés, par `ShiftWriter`, donc écrans, API et futur import), utilisateurs, magasins, rôles et attributions de rôle. Métadonnées minimales : jamais de secret, de note ni d'identifiant saisi ; l'IP n'est gardée que pour les connexions.
@@ -29,12 +66,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 - **Sauvegardes** : commande `kintai:backup` (bases de toutes les organisations et fichiers, archive zip, rétention), planifiée chaque nuit, écran d'administration (auto-hébergé), endpoint `POST /api/cron/sauvegarde` protégé par jeton Bearer (`KINTAI_CRON_TOKEN`), restauration documentée (`docs/sauvegardes.md`).
 - **Installateur web** `public/install.php` (sans Node) : prérequis, SQLite ou MySQL, `.env` sans exposition de secret, migrations, organisation et propriétaire, licence facultative, verrou (aussi pour les instances existantes), reprise après interruption.
 - **Tableau de bord** : widgets du noyau (shifts du jour dans le fuseau de chaque magasin, demandes à traiter, absences du jour) puis widgets des bundles.
+- **Réglages d'instance** (Administration > Réglages, permission `admin.settings`, propriétaire par migration) : page à onglets. Identité (nom de l'organisation, langue par défaut), fuseau par défaut proposé aux nouveaux magasins, mode maintenance avec message (503 pour tous sauf les détenteurs de `admin.settings`, web et API), e-mail (expéditeur, SMTP propre à l'organisation en auto-hébergé avec mot de passe chiffré en base, envoi de test à l'adresse de l'utilisateur avec erreur lisible).
 - Documentation : installation, création de bundle, API, sauvegardes, `docs/PARITE.md`.
 
 ### Modifié
 
 - **Palier gratuit** : 1 magasin, 15 utilisateurs actifs (au lieu de 10) et 5 bundles actifs simultanément au choix (au lieu d'aucun). Au plafond, seule l'activation d'un nouveau bundle est refusée ; un bundle déjà actif le reste. Écran Licence et écran des bundles affichent « x/5 ».
-- Catalogue de permissions : `admin.api`, `admin.webhooks`, `admin.backups` (attribuées au propriétaire par migration).
+- Catalogue de permissions : `admin.api`, `admin.webhooks`, `admin.backups`, `admin.settings` (attribuées au propriétaire par migration).
 - `ContractVersion::REVISION` passe à 2.
 
 ## Jalon 6a : licence, mises à jour, administration

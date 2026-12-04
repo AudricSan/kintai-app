@@ -21,7 +21,7 @@
         <a class="skip-link" href="#contenu">{{ __('ui.skip_to_content') }}</a>
 
         <header class="site-header">
-            <a class="site-header__brand" href="{{ route('home') }}">{{ config('app.name') }}</a>
+            <a class="site-header__brand" href="{{ route('home') }}">{{ tenant()?->nom ?? config('app.name') }}</a>
 
             <nav class="site-header__tools" aria-label="{{ __('ui.main_nav') }}">
                 @auth

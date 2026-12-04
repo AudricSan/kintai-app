@@ -32,4 +32,8 @@
 
         <button class="button" type="submit">{{ __('ui.save') }}</button>
     </form>
+
+    @foreach ($sectionsBundles as $section)
+        {{ $section }}
+    @endforeach
 </div>

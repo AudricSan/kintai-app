@@ -94,6 +94,39 @@ describe('grille de planning (composant)', () => {
         expect(conteneur.querySelectorAll('.bloc--suite')).toHaveLength(1);
     });
 
+    it('affiche le coût fourni par le serveur une seule fois (pas sur la suite d une nuit), avec le repère ajusté', async () => {
+        definirLangue('fr', { 'planning.shift_label': ':employe', 'planning.cost_unknown': 'Aucun taux', 'planning.cost_adjusted': 'ajusté', 'planning.continued': 'suite' });
+        const avecCout = donnees();
+        avecCout.shifts[0] = { ...avecCout.shifts[0], cout: 10000, cout_ajuste: true, cout_libelle: '10 000 JPY' };
+        avecCout.shifts[1] = { ...avecCout.shifts[1], cout: null, cout_ajuste: false, cout_libelle: null };
+        await monter((url, options) => (options.method === 'GET' ? reponse(200, avecCout) : null));
+
+        const couts = [...conteneur.querySelectorAll('.bloc__cout')].map((element) => element.textContent);
+
+        // La nuit (Bob) a commencé la veille de la fenêtre : seule sa suite est dessinée, donc aucun coût en double.
+        expect(couts).toEqual(['10 000 JPY (ajusté)']);
+    });
+
+    it('sans coût dans la réponse (pas de salaries.view), aucun coût n est dessiné', async () => {
+        await monter(() => null);
+
+        expect(conteneur.querySelectorAll('.bloc__cout')).toHaveLength(0);
+    });
+
+    it('affiche le total de coût de chaque jour sous son en-tête, seulement si le serveur le fournit', async () => {
+        definirLangue('fr', { 'planning.shift_label': ':employe', 'planning.cost_total': 'Coût' });
+        const avecTotaux = { ...donnees(), totaux_cout: { total: 10000, total_libelle: '10 000 JPY', sans_taux: 0, par_jour: { '2027-03-29': '10 000 JPY' }, par_employe: {} } };
+        await monter((url, options) => (options.method === 'GET' ? reponse(200, avecTotaux) : null));
+
+        expect([...conteneur.querySelectorAll('.grille__total')].map((element) => element.textContent.trim())).toEqual(['Coût : 10 000 JPY']);
+    });
+
+    it('sans totaux dans la réponse, aucun total n est dessiné', async () => {
+        await monter(() => null);
+
+        expect(conteneur.querySelectorAll('.grille__total')).toHaveLength(0);
+    });
+
     it('affiche les absences fournies par le serveur sous le jour concerné, avec le nom de l employé', async () => {
         const absences = [{ user_id: 10, debut: '2027-03-30', fin: '2027-03-31', libelle: 'Congé', bloquante: true }];
         await monter((url, options) => (options.method === 'GET' ? reponse(200, { ...donnees(), absences }) : null));

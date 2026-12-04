@@ -27,8 +27,8 @@ final class PermissionCatalog
         'roles' => ['manage'],
         // Taux horaires et coût des shifts : voir les coûts, fixer les taux (par magasin, jamais aux employés par défaut).
         'salaries' => ['view', 'manage'],
-        // Administration de l'installation : écran des bundles, licence, mises à jour et jetons d'API (rôle global).
-        'admin' => ['bundles', 'license', 'updates', 'api', 'webhooks', 'backups', 'appearance', 'activity'],
+        // Administration de l'installation : écran des bundles, licence, mises à jour et jetons d'API, réglages (rôle global).
+        'admin' => ['bundles', 'license', 'updates', 'api', 'webhooks', 'backups', 'appearance', 'activity', 'settings'],
     ];
 
     /** @var array<string, array<string, list<string>>> catégories par slug de bundle */

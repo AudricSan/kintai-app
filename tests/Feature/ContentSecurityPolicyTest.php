@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Tests\Feature\Tenancy\TenancyTestCase;
 
 final class ContentSecurityPolicyTest extends TenancyTestCase
@@ -69,6 +70,15 @@ final class ContentSecurityPolicyTest extends TenancyTestCase
         [$nonce] = $this->politique('/connexion');
 
         $this->assertSame($nonce, csp_nonce());
+    }
+
+    public function test_a_policy_already_set_by_the_response_is_not_overwritten(): void
+    {
+        Route::middleware('web')->get('/csp-propre', fn () => response('x')->header('Content-Security-Policy', "default-src 'none'"));
+
+        $reponse = $this->get(self::HOTE.'/csp-propre')->assertOk();
+
+        $this->assertSame("default-src 'none'", $reponse->headers->get('Content-Security-Policy'));
     }
 
     public function test_nonce_changes_on_every_request(): void

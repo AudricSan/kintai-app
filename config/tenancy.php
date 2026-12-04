@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Organization;
+use App\Tenancy\ReglagesMailBootstrapper;
 use App\Tenancy\SqliteDatabaseManager;
 use App\Tenancy\StoresTenancyBootstrapper;
 use Stancl\Tenancy\Bootstrappers\DatabaseTenancyBootstrapper;
@@ -36,6 +37,7 @@ return [
         DatabaseTenancyBootstrapper::class,
         StoresTenancyBootstrapper::class, // après la base : le cache `database` suit la connexion du tenant
         FilesystemTenancyBootstrapper::class,
+        ReglagesMailBootstrapper::class, // après la base : lit les réglages de l'organisation (expéditeur, SMTP)
         QueueTenancyBootstrapper::class,
         // Stancl\Tenancy\Bootstrappers\RedisTenancyBootstrapper::class, // Note: phpredis is needed
     ],

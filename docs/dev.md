@@ -224,10 +224,55 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
 - Devise : `config('kintai.devise')` (`KINTAI_DEVISE`, JPY), montants entiers sans décimales ; à terme à passer dans les réglages.
 - Permissions `salaries.view` (voir les coûts) et `salaries.manage` (fixer les taux), par magasin, accordées au seul
   propriétaire par migration. Le coût n'est calculé et rendu que si `salaries.view` est détenue sur le magasin affiché
-  (liste des shifts) ; `ShiftPresenter` (JSON de la grille, API REST v1) n'expose volontairement **aucun** coût.
+  (liste des shifts, JSON de la grille `PlanningApiController::donnees`, API REST v1 `Api\V1\ShiftsController`). `CoutsVisibles`
+  (`Services/Shifts`) est le helper partagé : droit vérifié par magasin du shift, coût calculé en une passe (`CoutShift::parShift`) ;
+  il ajoute `cout` (null sans taux, jamais 0) et `cout_ajuste` aux seuls shifts autorisés (clés absentes sinon) ; la grille ajoute
+  aussi `cout_libelle` (montant formaté). `ShiftPresenter` (partagé avec les webhooks) n'expose volontairement **aucun** coût.
+  Les totaux de coût dans la grille/API ne sont pas faits.
   Le formulaire utilisateur n'affiche et n'écrit que les magasins où l'acteur a `salaries.manage` (revérifié à l'enregistrement).
-- Hors périmètre, noté : majorations nuit/jour férié, taux par type de shift (tranches de `ShiftWageCalculator`), taux par défaut
-  du type, ajustement par shift, coût dans la grille et l'API.
+- **Majorations, tranches, ajustements** (même service, aucun second calcul). Sans règle applicable le coût est exactement
+  `taux × durée nette` (calcul simple, ancien comportement). Dès qu'une règle s'applique, `CoutShift::detaille` compte chaque
+  minute réelle du shift en heure locale du magasin : taux × coefficient (pourcent, 100 = aucun), puis une **seule** division
+  arrondie à la fin (jamais par tranche, pour rester égal au calcul simple). La pause (ou `minutes_ajustees`) réduit les minutes
+  au prorata, comme `ShiftWageCalculator`.
+  - *Majorations* (réglages par organisation, table tenant `settings`, clé `salaires.majorations`, `ReglagesCout`, valeur
+    `Majorations`) : plage de nuit (défaut 22:00-05:00, peut passer minuit) avec coefficient, jours fériés (liste Y-m-d de
+    l'organisation) avec coefficient. Défauts : 100 %, donc aucune majoration. Les majorations **s'additionnent**
+    (`100 + (nuit - 100) + (férié - 100)`). Un shift à cheval sur minuit est majoré **jour par jour** : le jour férié se juge sur le
+    jour local de chaque minute, pas sur `date_locale`. L'heure locale suppose aucun changement d'heure d'été dans le shift.
+    Écrire exige `salaries.manage` **global** (réglage d'organisation) et journalise `settings.updated` (`portee: salaires`).
+  - *Tranches* : table `taux_horaires_types` (employé, magasin, type de shift, `montant`, `effectif_du`, même historique que le
+    taux de base), écrite par `TauxHoraires::definirPourType` (`salaries.manage` sur le magasin, journal `salaries.type_rate_set`).
+    La tranche d'un type est sa plage horaire (`heure_debut`/`heure_fin`, peut passer minuit) ; une minute n'a qu'**un** type (le
+    premier par `ordre` puis `id`, parmi les types actifs du magasin). Minute sans taux de type : taux de base de l'employé. Pas de
+    taux de base alors qu'une minute en a besoin : coût `null`.
+  - *Ajustement par shift* : colonnes `shifts.taux_ajuste` (taux plat, remplace taux de base et de types, les majorations
+    s'y appliquent encore) et `shifts.minutes_ajustees` (remplace la durée nette), nulles par défaut ; `AjustementsShift::definir`
+    (`salaries.manage` sur le magasin, journal `salaries.shift_adjusted`). Un taux ajusté donne un coût même sans taux de base.
+  - Écarts voulus avec l'ancien `ShiftWageCalculator` : une minute hors de toute tranche est payée au taux de base (l'ancien la
+    perdait) ; des tranches qui se chevauchent ne comptent qu'une fois ; un shift du petit matin rencontre une tranche qui passe
+    minuit. L'ancien n'avait **ni** plage de nuit **ni** jours fériés (la nuit n'était qu'un type de shift à taux plus élevé) :
+    ces deux majorations sont une conception nouvelle, pas un portage.
+  - Écran des réglages (fait, lot A) : Administration > Coûts (`/administration/couts`, `App\Livewire\Admin\ReglagesCout`) saisit la
+    plage de nuit, les deux majorations et les jours fériés via `ReglagesCout::definir`. La route admet `salaries.manage` dans un
+    périmètre quelconque, le composant exige le rôle **global** à chaque action (403 sinon) ; l'entrée de menu n'apparaît qu'en global.
+  - Saisie des taux par type (fait, lot B) : section « Taux par type de shift » de `Users/Form` (employé édité seulement), action
+    `enregistrerTauxType` distincte de l'enregistrement : magasin du périmètre `salaries.manage`, type actif proposé dans ce magasin
+    (`visiblesPour`), employé affecté au magasin, puis `TauxHoraires::definirPourType` ; lecture par `historiqueParType`.
+  - Saisie de l'ajustement par shift (fait, lot C) : section « Ajustement du coût » de `Shifts/Form` (shift existant seulement, visible
+    avec `salaries.manage` sur le magasin du shift), action `enregistrerAjustement` distincte de l'enregistrement : shift rechargé en
+    base, droit réexigé (403), validation entiers >= 0 (taux <= 10 000 000, minutes <= 1440), puis `AjustementsShift::definir`. Champs
+    vides = pas d'ajustement. Le coût actuel n'est montré qu'avec `salaries.view` ; `Shifts/Index` repère les shifts ajustés (même condition).
+  - Fait : coût dans la grille du planning et l'API v1 (voir ci-dessus), jamais dans le Presenter ni les webhooks.
+- Ajustements et modification d'un shift : `ShiftWriter::update` (changement d'horaire, réassignation par `EcritureShifts::reassigner`)
+  ne touche **pas** à `taux_ajuste` / `minutes_ajustees` : l'ajustement suit le shift (décision produit : conservé, il ne s'efface que par
+  une saisie explicite ; couvert par test).
+  `Shift::$hidden` les masque ; `ShiftPresenter` (base de la grille, de l'API et des webhooks) n'expose aucun coût : grille et API l'ajoutent après coup via `CoutsVisibles`, les webhooks jamais.
+- **Contrat de bundle (révision 5)** : `Kintai\Contract\Salaires\CalculCout` (`app(CalculCout::class)`, lié à
+  `CalculCoutNoyau`, simple délégation à `CoutShift` après vérification des droits) : `devise()`, `coutShift($acteurId,
+  $shiftId): ?int`, `coutPeriode($acteurId, $du, $au, $employeId = null, $magasinId = null)` (totaux, par employé, par magasin,
+  `sans_taux`). `salaries.view` est vérifiée par magasin (période : seuls les magasins visibles sont comptés) ; refus par
+  `CalculRefuse`. Un bundle `salary-report` s'en sert sans importer `App\`.
 - Journal : `TauxHoraires::definir` journalise `salaries.rate_set` (sujet : l'employé, magasin ; métadonnées : magasin, date d'effet, montant, aucun nom).
 
 ### Import Excel de shifts
@@ -447,6 +492,7 @@ de l'utilisateur (`notification_preferences`, tout activé par défaut ; écran 
 - Le moteur annonce chaque changement par l'événement `DemandeChangee`, **après** la transaction ; `NotifierChangement` choisit
   les destinataires : soumise = approbateurs du magasin ; approuvée ou refusée = le demandeur ; annulée = approbateurs (par le
   demandeur) ou demandeur (par un tiers). Un brouillon ne notifie personne, un compte désactivé non plus.
+- Types réglables : `App\Notifications\TypesNotification` = enum du noyau (`TypeNotification`, dont `DemandeConcernee`) puis types des bundles actifs (`<slug>:<cle>`) ; `Preferences` et l'écran lisent ce registre. Un type de demande qui implémente `DestinatairesSupplementaires` fait notifier d'autres utilisateurs (type `DemandeConcernee`, hors demandeur, acteur et destinataires déjà notifiés).
 - In-app écrite tout de suite ; e-mail par la **file d'attente centrale** (`NotificationKintaiMail`, `ShouldQueue`) : le job porte
   `tenant_id`, le worker initialise l'organisation et le destinataire est relu dans sa base. Vérifié avec le vrai worker
   (`NotificationsDemandesTest`). `NotificationKintaiMail` est `RequiresTenant` : la garde de charge utile regarde aussi la notification
@@ -621,6 +667,10 @@ Non rejoué à la main (couvert par les tests ci-dessus) :
   et adresses publiques (toutes les adresses résolues, adresse contrôlée = adresse utilisée via `CURLOPT_RESOLVE`) ; auto-hébergé = réseau
   local autorisé (décision de l'administrateur). Le secret est chiffré (cast `encrypted`) : changer `APP_KEY` le rend illisible.
 - Contrat, révision 2 : `routesApi()` (préfixe `/api/v1/extensions/<slug>`, middlewares ajoutés par le chargeur) et `evenementsWebhook()`.
+- Contrat, révision 3 : `fournisseursPointages()`, `fournisseursVentes()`, `tachesCron()` (exécuteur `App\Plugins\ExecuteurCron`, commande `kintai:bundles:cron` chaque minute), `sectionsProfil()`, `fonctionsMagasin()` et les événements `EmployeCree`, `ShiftEnregistre`, `ShiftOuvertClos` ; voir `docs/creer-un-bundle.md`.
+- Contrat, révision 4 : `typesNotification()` (registre `App\Notifications\TypesNotification`, clés `<slug>:<cle>` sans point car elles servent de chemin Livewire et tiennent dans `notification_preferences.cle`, 60 caractères), façades résolues par le conteneur et liées dans `AppServiceProvider` : `Kintai\Contract\Notifications\Notificateur` (`App\Notifications\NotificateurBundles` : garde de tenant, type d'un bundle actif seulement, chemin relatif seulement) et `Kintai\Contract\Shifts\EcritureShifts` (`App\Services\Shifts\EcritureShiftsNoyau`, délègue à `ShiftWriter`, exceptions traduites en `EcritureRefusee`), événement `Evenements\DemandeModifiee` (émis par `MoteurDemandes::annoncer`, après `DemandeChangee`, dans son propre `try`), interfaces optionnelles `Demandes\DestinatairesSupplementaires` (lue par `NotifierChangement`, type du noyau `DemandeConcernee`) et `Demandes\RefusDelegue` (lue par `MoteurDemandes::voir()`, `actions()` et `decider()` pour « refusé » seulement). `NotificationKintai::$type` vaut `TypeNotification|string` (valeur du noyau ou `<slug>:<cle>`), lu par `cle()` : un e-mail déjà en file avec l'ancienne forme (énumération) reste lisible. Voir `docs/creer-un-bundle.md`.
+- Contrat, révision 5 : service `Kintai\Contract\Salaires\CalculCout` (lié à `App\Services\Shifts\CalculCoutNoyau` dans `AppServiceProvider`), voir « Coût de shift ». Comme `EcritureShifts` (révision 4), un service ne se détecte pas au chargement : un bundle qui l'utilise sans déclarer `contrat_revision` 5 n'est pas refusé.
+- Contrat, révision 6 (ajouts compatibles, voir `docs/creer-un-bundle.md`) : `EcritureShifts::echanger` (`ShiftWriter::echanger` : une transaction, verrous des deux employés dans l'ordre des identifiants, relecture sous verrou, chevauchement sur l'état final en ignorant l'autre shift de l'échange ; journal, webhook et `ShiftEnregistre` dans `DB::afterCommit`, donc après le commit de l'appelant s'il y en a un), `Droits\DroitsMagasin` (`App\Auth\DroitsMagasinNoyau`, délègue à `Permissions` après avoir relu l'utilisateur actif dans l'organisation ; inconnu = `[]`, jamais `null`) et `Demandes\ClotureDemandes` (`App\Demandes\ClotureDemandesNoyau` : `MoteurDemandes::actions()` vérifie `refuser` sur toutes les demandes visées avant d'en refuser une, puis `refuser()` une à une ; exceptions `ClotureRefusee`). Les bundles notebook, messaging, timeclock, shift-claim et rapports-rh lisent encore `role_assignments` / `role_permissions` : migration dans leurs dépôts, pas ici. Non fait : contrat d'écriture de comptes, service e-mail/PDF, service de fichiers, `fonctionsMagasin`.
 - Écrans : un jeton ou un secret affiché une fois passe par une propriété `#[Locked]` du composant, effacée à l'action suivante.
 
 ### PWA
@@ -645,6 +695,22 @@ publique). Enregistrement par `resources/js/pwa.js` (balise `<meta name="kintai-
 contient toutes les organisations : écran et téléchargement répondent 404 en SaaS. L'endpoint cron (`routes/api.php`) est une route
 centrale (listée dans `RouteGuardTest`), Bearer seulement. Limite : en SQLite la copie se fait fichier par fichier, sans arrêt
 de l'application (sauvegarde cohérente hors écriture concurrente) ; MySQL passe par `mysqldump` (non testé contre un vrai serveur).
+
+### Réglages d'instance
+
+`App\Reglages\ReglagesInstance` lit et écrit la table tenant `settings` (clés `instance.*`, `maintenance.*`, `mail.*`) ;
+à distinguer de `ReglagesCentraux` (base centrale). Écran `App\Livewire\Admin\Reglages` (onglets par `?onglet=`, liens sans
+JavaScript), permission `admin.settings` (rôle global, migration d'octroi au propriétaire).
+
+- Nom : colonne `organizations.nom`, affiché dans l'en-tête. Langue : `SetLocale` la lit avant les préférences de l'utilisateur.
+  Fuseau : seulement la valeur proposée à la création d'un magasin (`Stores\Form`) ; le fuseau reste porté par chaque magasin.
+- Maintenance : middleware `MaintenanceOrganisation` (groupe `web` et `maintenance:api` sur l'API v1). Exemptés : les détenteurs
+  de `admin.settings` ; les invités gardent connexion et Livewire ; un utilisateur connecté sans le droit est déconnecté. Sans lien
+  avec `ModeMaintenance` (mises à jour, `artisan down`, toute l'installation).
+- E-mail : `ReglagesMailBootstrapper` (bootstrapper de tenancy) appelle `ConfigMail`, qui superpose expéditeur et SMTP de
+  l'organisation à la configuration de l'installation (`kintai.mail_defaut`, capturée au démarrage) et la restaure à la sortie du
+  tenant. SMTP par organisation : **auto-hébergé seulement** (en SaaS l'hôte serait un vecteur SSRF). Mot de passe chiffré (`Crypt`, `APP_KEY`),
+  jamais relu dans le composant ni journalisé. Test d'envoi : adresse de l'utilisateur connecté uniquement, 5 par minute.
 
 ### Installateur
 

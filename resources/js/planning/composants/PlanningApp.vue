@@ -27,6 +27,7 @@ const donnees = reactive({
     types: [],
     shifts: [],
     absences: [],
+    totaux_cout: null,
     droits: { creer: false, modifier: false, supprimer: false },
 });
 
@@ -75,6 +76,17 @@ function absencesDuJour(jour, employeId, avecNom) {
         });
 }
 
+/** Total de coût d'une colonne (libellé serveur), « Aucun » si rien ; null si le coût n'est pas visible pour l'utilisateur. */
+function coutColonne(cle, parJour) {
+    const totaux = donnees.totaux_cout;
+
+    if (!totaux) {
+        return null;
+    }
+
+    return (parJour ? totaux.par_jour : totaux.par_employe)[cle] ?? null;
+}
+
 const colonnes = computed(() => {
     if (vue.value === 'jour') {
         return employesAffiches.value.map((employe) => ({
@@ -84,6 +96,7 @@ const colonnes = computed(() => {
             titre: employe.nom,
             sousTitre: '',
             absences: absencesDuJour(date.value, employe.id, false),
+            total: coutColonne(employe.id, false),
         }));
     }
 
@@ -94,6 +107,7 @@ const colonnes = computed(() => {
         titre: formaterDate(jour, { weekday: 'short' }),
         sousTitre: formaterDate(jour, { day: 'numeric', month: 'short' }),
         absences: absencesDuJour(jour, null, true),
+        total: coutColonne(jour, true),
     }));
 });
 
@@ -143,7 +157,8 @@ async function charger() {
         return;
     }
 
-    Object.assign(donnees, reponse.donnees);
+    // `totaux_cout` est absent de la réponse sans `salaries.view` : on repart de null pour ne jamais garder ceux d'un autre magasin.
+    Object.assign(donnees, { totaux_cout: null }, reponse.donnees);
     magasinId.value = donnees.magasin.id;
     memoriserUrl();
 }

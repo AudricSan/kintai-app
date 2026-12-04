@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\ContentSecurityPolicy;
 use App\Http\Middleware\EspaceCentral;
+use App\Http\Middleware\MaintenanceOrganisation;
 use App\Http\Middleware\RefuserEcritureLectureSeule;
 use App\Http\Middleware\RequireBundle;
 use App\Http\Middleware\RequirePermission;
@@ -30,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'organization' => ResolveOrganization::class,
             'permission' => RequirePermission::class,
             'bundle' => RequireBundle::class,
+            'maintenance' => MaintenanceOrganisation::class,
             'central' => EspaceCentral::class,
             'super-admin' => SuperAdminConnecte::class,
             'jeton.ecriture' => RefuserEcritureLectureSeule::class,
@@ -45,6 +47,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // La langue dépend de la session et de l'utilisateur : après StartSession et l'authentification.
         $middleware->appendToGroup('web', SetLocale::class);
         $middleware->appendToPriorityList(SubstituteBindings::class, SetLocale::class);
+
+        // Maintenance de l'organisation : après la session (utilisateur connu) et la langue (message traduit).
+        $middleware->appendToGroup('web', MaintenanceOrganisation::class);
 
         // Auto-hébergé : seul l'hôte d'APP_URL est accepté (pas d'empoisonnement par en-tête Host forgé).
         // SaaS : les hôtes sont les domaines des organisations, déjà filtrés par ResolveOrganization (404).

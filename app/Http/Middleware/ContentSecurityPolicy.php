@@ -26,7 +26,11 @@ final class ContentSecurityPolicy
         Vite::useCspNonce($nonce);
 
         $response = $next($request);
-        $response->headers->set('Content-Security-Policy', $this->politique($nonce));
+
+        // Une réponse peut poser sa propre politique (ex. image servie avec `default-src 'none'`) : on la respecte.
+        if (! $response->headers->has('Content-Security-Policy')) {
+            $response->headers->set('Content-Security-Policy', $this->politique($nonce));
+        }
 
         return $response;
     }
