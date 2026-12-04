@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Api\Paginateur;
 use App\Auth\Permissions;
 use App\Models\Shift;
+use App\Services\Shifts\CoutShift;
 use App\Services\Shifts\CoutsVisibles;
 use App\Services\Shifts\ShiftPresenter;
 use App\Services\Shifts\ShiftWriter;
@@ -55,6 +56,36 @@ final class ShiftsController extends ApiController
                 $couts = $this->couts->pour($acteur, $page);
             },
         );
+    }
+
+    /**
+     * Totaux de coût d'une fenêtre (`du` et `au` obligatoires, bornes incluses) : total, par jour, par employé, `sans_taux`.
+     * Mêmes filtres que l'index, mais seuls les shifts des magasins où le jeton détient `salaries.view` sont comptés
+     * (jamais d'erreur 403 : sans ce droit nulle part, les totaux sont vides). Calcul en une passe, sans pagination.
+     */
+    public function couts(Request $request, CoutShift $coutShift): JsonResponse
+    {
+        $acteur = $this->acteur($request);
+        $filtres = $request->validate([
+            'store_id' => ['sometimes', 'integer'],
+            'user_id' => ['sometimes', 'integer'],
+            'du' => ['required', 'date_format:Y-m-d'],
+            'au' => ['required', 'date_format:Y-m-d', 'after_or_equal:du'],
+        ]);
+
+        $perimetre = Permissions::storeIdsFor($acteur, 'shifts.view');
+
+        $shifts = Shift::query()
+            ->when($perimetre !== null, fn ($q) => $q->whereIn('store_id', $perimetre))
+            ->when(isset($filtres['store_id']), fn ($q) => $q->where('store_id', (int) $filtres['store_id']))
+            ->when(isset($filtres['user_id']), fn ($q) => $q->where('user_id', (int) $filtres['user_id']))
+            ->where('date_locale', '>=', $filtres['du'])
+            ->where('date_locale', '<=', $filtres['au'])
+            ->get();
+
+        $totaux = CoutsVisibles::totaux($shifts, $this->couts->pour($acteur, $shifts), $filtres['du'], $filtres['au']);
+
+        return response()->json(['data' => ['devise' => $coutShift->devise(), ...$totaux]]);
     }
 
     public function show(Request $request, int $id): JsonResponse
