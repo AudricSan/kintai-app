@@ -94,6 +94,32 @@ final class CoutApiTest extends TenancyTestCase
             ->assertOk()->assertJsonMissingPath('data.cout');
     }
 
+    public function test_totaux_de_cout_limites_aux_magasins_avec_salaries_view(): void
+    {
+        $this->shift('00:00', $this->a);
+        $this->shift('02:00', $this->a);
+        $this->shift('04:00', $this->b);
+        $owner = $this->jetonPour($this->dans(fn () => $this->donnerRole(User::factory()->create(), 'owner')));
+        $url = '/api/v1/shifts/couts?du=2027-06-14&au=2027-06-14';
+
+        $this->getJson($url, $this->entete($owner))->assertOk()
+            ->assertJsonPath('data.total', 2500)->assertJsonPath('data.sans_taux', 1)
+            ->assertJsonPath('data.par_jour.2027-06-14', 2500)->assertJsonPath('data.devise', 'JPY');
+        // Seul B (sans taux) est visible : rien n'est compté de A.
+        $this->getJson($url, $this->entete($this->jetonCoutSurB()))->assertOk()
+            ->assertJsonPath('data.total', 0)->assertJsonPath('data.sans_taux', 1);
+        $this->getJson($url, $this->entete($this->jetonSansCout()))->assertOk()
+            ->assertJsonPath('data.total', 0)->assertJsonPath('data.sans_taux', 0);
+    }
+
+    public function test_totaux_de_cout_exigent_une_fenetre_valide(): void
+    {
+        $jeton = $this->jetonPour($this->dans(fn () => $this->donnerRole(User::factory()->create(), 'owner')));
+
+        $this->getJson('/api/v1/shifts/couts', $this->entete($jeton))->assertStatus(422);
+        $this->getJson('/api/v1/shifts/couts?du=2027-06-15&au=2027-06-14', $this->entete($jeton))->assertStatus(422);
+    }
+
     public function test_cout_null_sans_taux_et_cout_ajuste(): void
     {
         $sansTaux = $this->shift('02:00', $this->b);

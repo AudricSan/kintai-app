@@ -228,7 +228,8 @@ Ce parcours n'a pas été rejoué à la main : les tests automatisés (isolation
   (`Services/Shifts`) est le helper partagé : droit vérifié par magasin du shift, coût calculé en une passe (`CoutShift::parShift`) ;
   il ajoute `cout` (null sans taux, jamais 0) et `cout_ajuste` aux seuls shifts autorisés (clés absentes sinon) ; la grille ajoute
   aussi `cout_libelle` (montant formaté). `ShiftPresenter` (partagé avec les webhooks) n'expose volontairement **aucun** coût.
-  Les totaux de coût dans la grille/API ne sont pas faits.
+  Totaux de coût : grille (`totaux_cout`) et API v1 `GET /api/v1/shifts/couts?du=&au=` (`du` et `au` obligatoires, filtres `store_id`/`user_id` ;
+  `devise`, `total`, `par_jour`, `par_employe`, `sans_taux`), mêmes règles de droit par magasin, jamais de 403 (sans droit, totaux vides).
   Le formulaire utilisateur n'affiche et n'écrit que les magasins où l'acteur a `salaries.manage` (revérifié à l'enregistrement).
 - **Majorations, tranches, ajustements** (même service, aucun second calcul). Sans règle applicable le coût est exactement
   `taux × durée nette` (calcul simple, ancien comportement). Dès qu'une règle s'applique, `CoutShift::detaille` compte chaque

@@ -31,6 +31,7 @@ Route::prefix('v1')->name('api.v1.')->middleware([ResolveOrganization::class, 'a
     Route::get('/types-de-shift/{id}', [TypesDeShiftController::class, 'show'])->middleware('permission:shift_types.view')->whereNumber('id')->name('shift-types.show');
 
     Route::get('/shifts', [ShiftsController::class, 'index'])->middleware('permission:shifts.view')->name('shifts.index');
+    Route::get('/shifts/couts', [ShiftsController::class, 'couts'])->middleware('permission:shifts.view')->name('shifts.couts');
     Route::post('/shifts', [ShiftsController::class, 'store'])->middleware('permission:shifts.create')->name('shifts.store');
     Route::get('/shifts/{id}', [ShiftsController::class, 'show'])->middleware('permission:shifts.view')->whereNumber('id')->name('shifts.show');
     Route::patch('/shifts/{id}', [ShiftsController::class, 'update'])->middleware('permission:shifts.update')->whereNumber('id')->name('shifts.update');

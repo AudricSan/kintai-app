@@ -17,7 +17,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 - **Écrans de saisie** : Administration > Coûts (`/administration/couts` : plage de nuit, majorations de nuit et de jour férié, jours fériés ; `salaries.manage` global), taux par type de shift dans le formulaire utilisateur (par employé et par magasin) et ajustement du taux ou des minutes dans le formulaire de shift (`salaries.manage` sur le magasin ; l'ajustement est conservé quand le shift est modifié ; repère « ajusté » dans la liste des shifts).
 - **Coût dans la grille du planning** : par shift (une seule fois pour une nuit, « Aucun taux » sans taux, « ajusté », y compris dans les blocs d'une heure ou moins) et totaux par jour (vue semaine) ou par employé (vue jour), calculés depuis les coûts visibles. Clés `cout`, `cout_libelle` et `totaux_cout` absentes sans `salaries.view` sur le magasin du shift.
 - **Coût dans l'API REST v1** : `cout` (entier, `null` sans taux) et `cout_ajuste` par shift, avec le même droit par magasin, calculés en une passe (pas de N+1). Jamais dans `ShiftPresenter` ni dans les webhooks. Détail : `docs/dev.md`.
-- Non fait : totaux de coût dans l'API REST.
+- **Totaux de coût dans l'API REST v1** : `GET /api/v1/shifts/couts?du=&au=` (filtres `store_id`, `user_id`) renvoie `devise`, `total`, `par_jour`, `par_employe`, `sans_taux`, limités aux magasins où le jeton détient `salaries.view` (jamais de 403, totaux vides sinon).
 
 ### Ajouté (jalon 7, tâche 0 ter : coût de shift complet et révision 5 du contrat)
 
