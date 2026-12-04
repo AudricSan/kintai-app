@@ -29,13 +29,13 @@ final class Revision5Test extends TestCase
         $this->assertSame(Etat::Charge, $resultat->etat);
     }
 
-    public function test_un_bundle_exigeant_la_revision_8_est_refuse(): void
+    public function test_un_bundle_exigeant_la_revision_9_est_refuse(): void
     {
         $this->autoriser('futur');
-        $resultat = $this->app->make(BundleLoader::class)->chargerUn($this->creerBundle('futur', ['contrat_revision' => 8]));
+        $resultat = $this->app->make(BundleLoader::class)->chargerUn($this->creerBundle('futur', ['contrat_revision' => 9]));
 
         $this->assertSame(Etat::Invalide, $resultat->etat);
-        $this->assertStringContainsString('Révision 8', (string) $resultat->raison);
-        $this->assertStringContainsString('maximum : 7', (string) $resultat->raison);
+        $this->assertStringContainsString('Révision 9', (string) $resultat->raison);
+        $this->assertStringContainsString('maximum : 8', (string) $resultat->raison);
     }
 }

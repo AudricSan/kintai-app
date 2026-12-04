@@ -6,6 +6,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). La vers
 
 ### Ajouté (jalon 7, révision 6 du contrat des bundles)
 
+- `ContractVersion::REVISION` passe à 8 : `CalculCout` expose `par_devise` (ajout compatible). Un bundle qui s'en sert déclare `contrat_revision` 8 ; la révision 9 est refusée.
 - `ContractVersion::REVISION` passe à 6 (ajouts compatibles seulement). Un bundle qui l'exige déclare `contrat_revision` 6, et un bundle qui exige la révision 7 est refusé avec un message clair.
 - `EcritureShifts::echanger($acteurId, $shiftIdA, $shiftIdB)` : échange atomique des employés de deux shifts, mêmes contrôles que `reassigner` mais chevauchement évalué sur l'état final ; journal, webhook et `ShiftEnregistre` après le commit, jamais en cas de refus.
 - `Kintai\Contract\Droits\DroitsMagasin` (`peut()`, `magasinsPour()`) : droits par magasin calculés par le noyau, utilisateur actif de l'organisation courante seulement.

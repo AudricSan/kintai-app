@@ -24,10 +24,11 @@ namespace Kintai\Contract;
  * utilisateur par magasin, calculés par le noyau) et le service `Demandes\ClotureDemandes` (refus en lot de demandes en attente par le moteur) avec
  * son exception `Demandes\ClotureRefusee`.
  * Révision 7 : le service `Droits\DetenteursMagasin` (utilisateurs actifs qui détiennent une clé sur un magasin, recherche inverse de `DroitsMagasin`).
+ * Révision 8 : le champ `par_devise` du résultat de `Salaires\CalculCout` (totaux d'une période par devise du magasin ; les champs à devise unique restent).
  */
 final class ContractVersion
 {
     public const COURANTE = 1;
 
-    public const REVISION = 7;
+    public const REVISION = 8;
 }
