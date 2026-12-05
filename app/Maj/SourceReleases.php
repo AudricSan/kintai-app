@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Maj;
 
+use App\Onboarding\ReglagesOperations;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -20,6 +21,9 @@ class SourceReleases
     /** Dernière release retenue (la plus haute en semver), même si elle n'est pas plus récente que la version installée. */
     public function derniere(): ?Release
     {
+        // Canal (préversions) réglé dans l'assistant d'initialisation, y compris pour la commande planifiée.
+        ReglagesOperations::appliquer();
+
         $url = $this->urlApi();
 
         if ($url === null) {

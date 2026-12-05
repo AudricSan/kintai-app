@@ -81,7 +81,7 @@ final class EtapesBaseTest extends TenancyTestCase
     {
         $ids = array_map(static fn (EtapeOnboarding $e): string => $e->id(), Etapes::toutes());
 
-        $this->assertSame(['organisation', 'magasin'], $ids);
+        $this->assertSame(['organisation', 'magasin', 'mail', 'notifications', 'operations'], $ids);
         $this->assertTrue((new EtapeOrganisation)->disponible());
         $this->assertTrue((new EtapeMagasin)->disponible());
     }
@@ -323,6 +323,8 @@ final class EtapesBaseTest extends TenancyTestCase
 
     public function test_le_composant_parcourt_organisation_puis_magasin_jusqu_au_recapitulatif(): void
     {
+        // Seules ces deux étapes : les suivantes ont leurs propres tests.
+        Etapes::remplacer([EtapeOrganisation::class, EtapeMagasin::class]);
         $this->proprietaire();
 
         Livewire::test(Onboarding::class)
@@ -345,6 +347,7 @@ final class EtapesBaseTest extends TenancyTestCase
             ->assertSet('etape', 'recap')
             ->assertSee('Acme KK')
             ->assertSee('Boutique Shibuya');
+        Etapes::remplacer(null);
 
         $this->assertSame('Acme KK', Organization::query()->findOrFail($this->alpha->id)->nom);
         $this->assertSame(1, Store::query()->count());

@@ -8,6 +8,7 @@ use App\Maj\ExecuteurCommandes;
 use App\Maj\FabriqueSauvegarde;
 use App\Maj\SauvegardeBase;
 use App\Models\Organization;
+use App\Onboarding\ReglagesOperations;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use ZipArchive;
@@ -122,6 +123,8 @@ final class Sauvegardes
     /** Garde les N archives les plus récentes (`kintai.sauvegardes.conserver`, au moins 1). */
     public function purger(): void
     {
+        // Rétention réglée dans l'assistant d'initialisation : reportée dans la configuration, même hors organisation (cron).
+        ReglagesOperations::appliquer();
         $conserver = max(1, (int) config('kintai.sauvegardes.conserver'));
 
         foreach (array_slice($this->liste(), $conserver) as $ancienne) {

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Onboarding;
 
 use App\Onboarding\Etapes\EtapeMagasin;
+use App\Onboarding\Etapes\EtapeMail;
+use App\Onboarding\Etapes\EtapeNotifications;
+use App\Onboarding\Etapes\EtapeOperations;
 use App\Onboarding\Etapes\EtapeOrganisation;
 
 /**
@@ -21,6 +24,9 @@ final class Etapes
     private const CLASSES = [
         EtapeOrganisation::class,
         EtapeMagasin::class,
+        EtapeMail::class,
+        EtapeNotifications::class,
+        EtapeOperations::class,
     ];
 
     /**

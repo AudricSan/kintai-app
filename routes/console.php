@@ -1,5 +1,6 @@
 <?php
 
+use App\Onboarding\ReglagesOperations;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -18,7 +19,8 @@ Schedule::command('kintai:maj:appliquer')->everyMinute()->withoutOverlapping(120
 
 // Sauvegardes : chaque nuit (bases de toutes les organisations + fichiers, rétention). Un ordonnanceur externe peut
 // aussi appeler POST /api/cron/sauvegarde avec le jeton KINTAI_CRON_TOKEN.
-Schedule::command('kintai:backup')->dailyAt('02:30')->withoutOverlapping();
+// L'assistant d'initialisation peut la désactiver (auto-hébergé) ; le déclenchement externe et l'écran restent possibles.
+Schedule::command('kintai:backup')->dailyAt('02:30')->withoutOverlapping()->when(fn (): bool => ReglagesOperations::sauvegardeAuto());
 
 // Journal d'activité : purge nocturne des lignes au-delà de la rétention (KINTAI_ACTIVITE_RETENTION_JOURS), organisation par organisation.
 Schedule::command('kintai:activite:purger')->dailyAt('03:10')->withoutOverlapping();

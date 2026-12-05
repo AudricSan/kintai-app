@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Http\Middleware\EspaceCentral;
 use App\Http\Middleware\ResolveOrganization;
+use App\Onboarding\ReglagesMail;
 use App\Tenancy\IsolationGuard;
 use App\Tenancy\RequiresTenant;
 use Illuminate\Contracts\Http\Kernel;
@@ -45,13 +46,22 @@ class TenancyServiceProvider extends ServiceProvider
                     return $event->tenant;
                 })->shouldBeQueued(false),
             ],
+            // Après BootstrapTenancy : les réglages mail se lisent dans la base de l'organisation.
             Events\TenancyInitialized::class => [
                 Listeners\BootstrapTenancy::class,
+                [ReglagesMail::class, 'appliquer'],
             ],
             Events\TenancyEnded::class => [
                 Listeners\RevertToCentralContext::class,
+                [ReglagesMail::class, 'restaurer'],
             ],
         ];
+    }
+
+    public function register(): void
+    {
+        // Singleton : il garde la configuration mail d'origine le temps qu'une organisation est initialisée.
+        $this->app->singleton(ReglagesMail::class);
     }
 
     public function boot(): void
