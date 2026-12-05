@@ -35,6 +35,7 @@ final class MenuAdministration
                 $this->entree($utilisateur, 'shift_types', 'shift-types.index', 'shift_types.manage'),
                 $this->entree($utilisateur, 'costs', 'admin.costs', 'salaries.manage', global: true),
                 $this->entree($utilisateur, 'appearance', 'admin.appearance', 'admin.appearance', global: true),
+                $this->entree($utilisateur, 'onboarding', 'admin.onboarding', 'admin.onboarding', global: true),
             )],
             ['cle' => 'extensions', 'entrees' => $this->retenues(
                 $this->entree($utilisateur, 'bundles', 'admin.bundles', 'admin.bundles', global: true),
