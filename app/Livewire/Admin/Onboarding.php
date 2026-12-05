@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Livewire\Admin;
 
 use App\Livewire\Concerns\AutorisePermissions;
+use App\Onboarding\EtapeAvecEssai;
+use App\Onboarding\EtapeAvecSecrets;
 use App\Onboarding\EtapeOnboarding;
 use App\Onboarding\Etapes;
 use App\Onboarding\EtatOnboarding;
@@ -30,6 +32,11 @@ class Onboarding extends Component
 
     /** @var array<string, string> clés de traduction par champ */
     public array $erreurs = [];
+
+    /** Clé de traduction du résultat du dernier essai de l'étape courante (vide sans essai). */
+    public string $retour = '';
+
+    public bool $retourErreur = false;
 
     public function mount(EtatOnboarding $etat): void
     {
@@ -78,12 +85,34 @@ class Onboarding extends Component
 
         $this->erreurs = $etape->enregistrer($this->saisie);
 
+        // Un secret saisi (mot de passe) ne reste pas dans l'état renvoyé au navigateur, même si la saisie est refusée.
+        if ($etape instanceof EtapeAvecSecrets) {
+            foreach ($etape->champsSecrets() as $champ) {
+                if (array_key_exists($champ, $this->saisie)) {
+                    $this->saisie[$champ] = '';
+                }
+            }
+        }
+
         if ($this->erreurs !== []) {
             return;
         }
 
         $etat->marquer($etape->id(), EtatOnboarding::FAITE);
         $this->avancer();
+    }
+
+    /** Essai réel de l'étape courante, si elle en propose un (envoi d'une notification de test, par exemple). */
+    public function essayer(): void
+    {
+        $this->autoriser('admin.onboarding');
+        $etape = $this->etapeConcrete();
+
+        if (! $etape instanceof EtapeAvecEssai) {
+            return;
+        }
+
+        ['message' => $this->retour, 'erreur' => $this->retourErreur] = $etape->essayer();
     }
 
     public function terminer(EtatOnboarding $etat): void
@@ -162,6 +191,7 @@ class Onboarding extends Component
     {
         $this->etape = $id;
         $this->erreurs = [];
+        $this->retour = '';
         $this->saisie = Etapes::trouver($id)?->donnees() ?? [];
     }
 }

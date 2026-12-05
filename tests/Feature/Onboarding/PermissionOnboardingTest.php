@@ -40,7 +40,9 @@ final class PermissionOnboardingTest extends TenancyTestCase
 
     public function test_le_registre_renvoie_des_listes_coherentes(): void
     {
-        $this->assertSame(['organisation', 'magasin'], array_map(static fn ($e): string => $e->id(), Etapes::toutes()));
+        // L'étape Opérations n'existe qu'en auto-hébergé.
+        config(['kintai.mode' => 'selfhosted']);
+        $this->assertSame(['organisation', 'magasin', 'mail', 'notifications', 'operations'], array_map(static fn ($e): string => $e->id(), Etapes::toutes()));
         $this->assertEquals(Etapes::toutes(), Etapes::disponibles());
         $this->assertNull(Etapes::trouver('inexistante'));
         $this->assertLessThanOrEqual(count(Etapes::toutes()), count(Etapes::disponibles()));
