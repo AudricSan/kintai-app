@@ -22,8 +22,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $devise
  * @property int $semaine_debut 1 (lundi) à 7 (dimanche)
  * @property bool $actif
+ * @property string|null $adresse_rue
+ * @property string|null $adresse_ville
+ * @property string|null $adresse_code_postal
+ * @property string|null $adresse_pays
  */
-#[Fillable(['nom', 'code', 'fuseau', 'devise', 'semaine_debut', 'actif'])]
+#[Fillable(['nom', 'code', 'fuseau', 'devise', 'semaine_debut', 'actif', 'adresse_rue', 'adresse_ville', 'adresse_code_postal', 'adresse_pays'])]
 class Store extends Model
 {
     /** @use HasFactory<StoreFactory> */

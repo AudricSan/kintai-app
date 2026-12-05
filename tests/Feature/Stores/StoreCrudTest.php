@@ -78,6 +78,23 @@ final class StoreCrudTest extends TenancyTestCase
         $this->assertSame('Renommé', $store->fresh()?->nom);
     }
 
+    public function test_une_devise_hors_liste_est_refusee_a_la_creation(): void
+    {
+        $this->remplir()->set('devise', 'XXX')->call('enregistrer')->assertHasErrors(['devise']);
+    }
+
+    public function test_un_magasin_a_la_devise_hors_liste_reste_modifiable(): void
+    {
+        $store = Store::factory()->create(['code' => 'OLD01', 'devise' => 'ZAR']);
+
+        Livewire::test(Form::class, ['store' => $store])
+            ->set('nom', 'Ancien')
+            ->call('enregistrer')
+            ->assertHasNoErrors();
+
+        $this->assertSame('ZAR', $store->fresh()?->devise);
+    }
+
     public function test_deux_organisations_peuvent_avoir_le_meme_code_de_magasin(): void
     {
         Store::factory()->create(['code' => 'PAR01']);

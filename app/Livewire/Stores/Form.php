@@ -6,12 +6,10 @@ namespace App\Livewire\Stores;
 
 use App\Activite\Actions;
 use App\Activite\Journal;
-use App\Licence\QuotaDepasse;
 use App\Livewire\Concerns\AutorisePermissions;
 use App\Models\Store;
-use App\Rules\FuseauHoraire;
+use App\Stores\RegleMagasin;
 use Illuminate\Contracts\View\View;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -67,21 +65,15 @@ class Form extends Component
         }
 
         $donnees = $this->validate([
-            'nom' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:50', Rule::unique('stores', 'code')->ignore($store->exists ? $store->id : null)],
-            'fuseau' => ['required', 'string', new FuseauHoraire],
-            'devise' => ['required', 'string', 'size:3', 'alpha'],
+            ...RegleMagasin::regles($store->exists ? $store->id : null, $store->exists ? $store->devise : null),
             'semaine_debut' => ['required', 'integer', 'between:1,7'],
             'actif' => ['boolean'],
         ]);
 
-        $donnees['devise'] = strtoupper($donnees['devise']);
         $creation = ! $store->exists;
 
-        try {
-            $store->fill($donnees)->save();
-        } catch (QuotaDepasse $e) {
-            $this->addError('quota', $e->getMessage());
+        if (($quota = RegleMagasin::enregistrer($store, $donnees)) !== null) {
+            $this->addError('quota', $quota);
 
             return;
         }
