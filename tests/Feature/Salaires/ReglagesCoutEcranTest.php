@@ -14,6 +14,7 @@ use App\Models\Role;
 use App\Models\RoleAssignment;
 use App\Models\Store;
 use App\Models\User;
+use App\Onboarding\EtatOnboarding;
 use App\Services\Shifts\Majorations;
 use App\Services\Shifts\ReglagesCout;
 use Livewire\Livewire;
@@ -222,6 +223,9 @@ final class ReglagesCoutEcranTest extends TenancyTestCase
 
     public function test_le_proprietaire_accede_a_l_ecran_par_la_route(): void
     {
+        // Sans cela, la première navigation de l'Owner est orientée vers l'assistant d'initialisation.
+        (new EtatOnboarding)->ignorer();
+
         $this->get($this->url())->assertOk()->assertSee(__('cost_settings.title'));
     }
 

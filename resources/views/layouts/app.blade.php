@@ -41,6 +41,13 @@
             </nav>
         @endauth
 
+        @if (! request()->routeIs('admin.onboarding') && \App\Http\Middleware\OrientVersOnboarding::configurationAFinir(auth()->user()))
+            <aside class="onboarding-banner" role="status" aria-label="{{ __('onboarding.banner_label') }}">
+                <p class="onboarding-banner__text">{{ __('onboarding.banner_text') }}</p>
+                <a class="button onboarding-banner__action" href="{{ route('admin.onboarding') }}">{{ __('onboarding.banner_action') }}</a>
+            </aside>
+        @endif
+
         <main id="contenu" class="site-main{{ ($large ?? false) ? ' site-main--large' : '' }}">
             {{ $slot }}
         </main>

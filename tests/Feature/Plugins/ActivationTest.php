@@ -7,6 +7,7 @@ namespace Tests\Feature\Plugins;
 use App\Http\Middleware\ResolveOrganization;
 use App\Models\Organization;
 use App\Models\User;
+use App\Onboarding\EtatOnboarding;
 use App\Plugins\BundleActivations;
 use App\Plugins\BundleActivator;
 use App\Plugins\BundleIndisponible;
@@ -102,6 +103,8 @@ final class ActivationTest extends TenancyTestCase
         });
         $this->withoutMiddleware(ResolveOrganization::class);
         tenancy()->initialize($this->alpha);
+        // Hors sujet ici : on évite la redirection initiale vers l’assistant.
+        (new EtatOnboarding)->ignorer();
         $proprietaire = $this->donnerRole(User::factory()->create(), 'owner');
         $journal = Log::spy();
 

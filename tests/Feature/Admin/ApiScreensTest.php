@@ -14,6 +14,7 @@ use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
 use App\Models\WebhookEndpoint;
+use App\Onboarding\EtatOnboarding;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\DonneRoles;
@@ -34,6 +35,8 @@ final class ApiScreensTest extends TenancyTestCase
 
         $this->alpha = $this->organisation('alpha', 'alpha.example.test');
         tenancy()->initialize($this->alpha);
+        // Ces écrans ne testent pas l’assistant : on évite sa redirection initiale.
+        (new EtatOnboarding)->ignorer();
         config(['kintai.mode' => 'selfhosted']);
         $this->withoutMiddleware(ResolveOrganization::class);
     }

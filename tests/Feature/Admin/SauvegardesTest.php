@@ -9,6 +9,7 @@ use App\Livewire\Admin\SauvegardesEcran;
 use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
+use App\Onboarding\EtatOnboarding;
 use App\Sauvegardes\Sauvegardes;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -151,6 +152,7 @@ final class SauvegardesTest extends TenancyTestCase
         $nom = basename(app(Sauvegardes::class)->creer());
         tenancy()->initialize($this->alpha);
         $this->withoutMiddleware(ResolveOrganization::class);
+        (new EtatOnboarding)->ignorer();
         $proprietaire = $this->donnerRole(User::factory()->create(), 'owner');
         $manager = $this->donnerRole(User::factory()->create(), 'manager', Store::factory()->create());
 
@@ -174,6 +176,7 @@ final class SauvegardesTest extends TenancyTestCase
         $nom = basename(app(Sauvegardes::class)->creer());
         tenancy()->initialize($this->alpha);
         $this->withoutMiddleware(ResolveOrganization::class);
+        (new EtatOnboarding)->ignorer();
         $this->actingAs($this->donnerRole(User::factory()->create(), 'owner'));
 
         $this->get(route('admin.backups'))->assertNotFound();
@@ -186,6 +189,7 @@ final class SauvegardesTest extends TenancyTestCase
         config(['kintai.mode' => 'selfhosted']);
         tenancy()->initialize($this->alpha);
         $this->withoutMiddleware(ResolveOrganization::class);
+        (new EtatOnboarding)->ignorer();
         $this->actingAs($this->donnerRole(User::factory()->create(), 'owner'));
         $service = app(Sauvegardes::class);
 
