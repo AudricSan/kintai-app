@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\ContentSecurityPolicy;
 use App\Http\Middleware\EspaceCentral;
+use App\Http\Middleware\OrientVersOnboarding;
 use App\Http\Middleware\RefuserEcritureLectureSeule;
 use App\Http\Middleware\RequireBundle;
 use App\Http\Middleware\RequirePermission;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'central' => EspaceCentral::class,
             'super-admin' => SuperAdminConnecte::class,
             'jeton.ecriture' => RefuserEcritureLectureSeule::class,
+            'onboarding' => OrientVersOnboarding::class,
         ]);
 
         // Proxys de confiance : configurables (KINTAI_TRUSTED_PROXIES), aucun par défaut.

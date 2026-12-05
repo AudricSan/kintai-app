@@ -12,6 +12,7 @@ use App\Livewire\Admin\Bundles as Ecran;
 use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
+use App\Onboarding\EtatOnboarding;
 use App\Plugins\BundleActivations;
 use App\Plugins\BundleLoader;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,8 @@ final class BundlesScreenTest extends TenancyTestCase
         $this->beta = $this->organisation('beta', 'beta.example.test');
         $this->chargerExemple();
         tenancy()->initialize($this->alpha);
+        // Ces écrans ne testent pas l’assistant : on évite sa redirection initiale.
+        (new EtatOnboarding)->ignorer();
         $this->withoutMiddleware(ResolveOrganization::class);
     }
 

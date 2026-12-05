@@ -11,6 +11,7 @@ use App\Livewire\Admin\Licence as Ecran;
 use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
+use App\Onboarding\EtatOnboarding;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -37,6 +38,8 @@ final class LicenceScreenTest extends TenancyTestCase
 
         $this->alpha = $this->organisation('alpha', 'alpha.example.test');
         tenancy()->initialize($this->alpha);
+        // Ces écrans ne testent pas l’assistant : on évite sa redirection initiale.
+        (new EtatOnboarding)->ignorer();
 
         config([
             'kintai.mode' => 'selfhosted',

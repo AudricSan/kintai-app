@@ -13,6 +13,7 @@ use App\Models\ActivityLog;
 use App\Models\Organization;
 use App\Models\Store;
 use App\Models\User;
+use App\Onboarding\EtatOnboarding;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,6 +35,8 @@ final class ApparenceTest extends TenancyTestCase
 
         $this->alpha = $this->organisation('alpha', 'alpha.example.test');
         tenancy()->initialize($this->alpha);
+        // Ces écrans ne testent pas l’assistant : on évite sa redirection initiale.
+        (new EtatOnboarding)->ignorer();
         $this->withoutMiddleware(ResolveOrganization::class);
     }
 

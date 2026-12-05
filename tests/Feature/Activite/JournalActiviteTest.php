@@ -18,6 +18,7 @@ use App\Models\Role;
 use App\Models\Shift;
 use App\Models\Store;
 use App\Models\User;
+use App\Onboarding\EtatOnboarding;
 use App\Services\RoleAssigner;
 use App\Services\Shifts\ShiftWriter;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -38,6 +39,8 @@ final class JournalActiviteTest extends TenancyTestCase
 
         $this->preparerApi();
         tenancy()->initialize($this->alpha);
+        // Hors sujet ici : on évite la redirection initiale vers l’assistant.
+        (new EtatOnboarding)->ignorer();
         $this->withoutMiddleware(ResolveOrganization::class);
     }
 

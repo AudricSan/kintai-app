@@ -19,6 +19,8 @@ use Stancl\Tenancy\Database\Models\Tenant;
  * @property string $slug
  * @property string|null $domaine
  * @property string $statut
+ * @property string|null $email_support Coordonnée de support (colonne JSON `data`)
+ * @property string|null $url_publique Adresse du site public (colonne JSON `data`)
  */
 class Organization extends Tenant implements TenantWithDatabase
 {

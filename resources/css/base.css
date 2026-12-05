@@ -117,6 +117,32 @@ a {
     margin-bottom: var(--space-4);
 }
 
+/* Bannière pleine largeur de l'assistant d'initialisation : texte à gauche, action à droite, empilés sur mobile. */
+.onboarding-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-6);
+    background: var(--color-surface-alt);
+    border-bottom: 1px solid var(--color-primary);
+    color: var(--color-text);
+}
+
+.onboarding-banner__text {
+    flex: 1 1 16rem;
+    margin: 0;
+}
+
+.onboarding-banner__action {
+    display: inline-block;
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-medium);
+    text-decoration: none;
+}
+
 .field {
     display: flex;
     flex-direction: column;

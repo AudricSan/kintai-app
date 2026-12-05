@@ -7,6 +7,7 @@ namespace Tests\Feature\Plugins;
 use App\Http\Middleware\ResolveOrganization;
 use App\Models\Organization;
 use App\Models\User;
+use App\Onboarding\EtatOnboarding;
 use App\Plugins\BundleActivator;
 use App\Plugins\BundleLoader;
 use App\Plugins\Etat;
@@ -41,6 +42,8 @@ final class BundleSurfaceTest extends TenancyTestCase
     {
         tenancy()->end();
         tenancy()->initialize($organisation);
+        // Hors sujet ici : on évite la redirection initiale vers l’assistant.
+        (new EtatOnboarding)->ignorer();
         $user = $this->donnerRole(User::factory()->create(), $role);
 
         return $this->actingAs($user)->get('http://'.$organisation->domaine.'/');

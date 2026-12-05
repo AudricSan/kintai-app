@@ -12,6 +12,7 @@ use App\Maj\Release;
 use App\Maj\VerificateurSignature;
 use App\Models\Store;
 use App\Models\User;
+use App\Onboarding\EtatOnboarding;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -35,6 +36,10 @@ final class MisesAJourScreenTest extends TenancyTestCase
         parent::setUp();
 
         tenancy()->initialize($this->organisation('alpha', 'alpha.example.test'));
+
+        // Ces écrans ne testent pas l’assistant : on évite sa redirection initiale.
+
+        (new EtatOnboarding)->ignorer();
         config([
             'kintai.mode' => 'selfhosted', 'kintai.version' => '1.0.0',
             'kintai.maj.depot' => 'acme/kintai', 'kintai.maj.url' => '',

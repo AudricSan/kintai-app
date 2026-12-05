@@ -17,6 +17,7 @@ use App\Livewire\Admin\JetonsApi as AdminJetonsApi;
 use App\Livewire\Admin\JournalActivite as AdminJournalActivite;
 use App\Livewire\Admin\Licence as AdminLicence;
 use App\Livewire\Admin\MisesAJour as AdminMisesAJour;
+use App\Livewire\Admin\Onboarding as AdminOnboarding;
 use App\Livewire\Admin\ReglagesCout as AdminReglagesCout;
 use App\Livewire\Admin\SauvegardesEcran as AdminSauvegardes;
 use App\Livewire\Admin\Webhooks as AdminWebhooks;
@@ -67,7 +68,8 @@ Route::get('/manifest.webmanifest', [PwaController::class, 'manifeste'])->name('
 Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->name('pwa.sw');
 Route::get('/hors-ligne', [PwaController::class, 'horsLigne'])->name('pwa.offline');
 
-Route::view('/', 'welcome')->name('home');
+// L'accueil est public mais c'est l'arrivée après la connexion (redirectIntended('/')) : il oriente aussi vers l'assistant.
+Route::view('/', 'welcome')->middleware('onboarding')->name('home');
 Route::post('/langue', [LocaleController::class, 'update'])->name('locale.update');
 
 Route::middleware('guest')->group(function (): void {
@@ -76,7 +78,7 @@ Route::middleware('guest')->group(function (): void {
     Route::livewire('/reinitialisation/{token}', ResetPassword::class)->name('password.reset');
 });
 
-Route::middleware('auth')->group(function (): void {
+Route::middleware(['auth', 'onboarding'])->group(function (): void {
     // `permission:` = détenue dans au moins un périmètre ; chaque composant revérifie par magasin.
     Route::livewire('/magasins', StoresIndex::class)->middleware('permission:stores.view')->name('stores.index');
     Route::livewire('/magasins/creer', StoresForm::class)->middleware('permission:stores.create')->name('stores.create');
@@ -149,6 +151,7 @@ Route::middleware('auth')->group(function (): void {
         });
         // Réglage d'organisation : la route admet `salaries.manage` n'importe où, le composant exige le rôle global.
         Route::livewire('/couts', AdminReglagesCout::class)->middleware('permission:salaries.manage')->name('costs');
+        Route::livewire('/onboarding', AdminOnboarding::class)->middleware('permission:admin.onboarding')->name('onboarding');
         Route::livewire('/bundles', AdminBundles::class)->middleware('permission:admin.bundles')->name('bundles');
         Route::livewire('/sauvegardes', AdminSauvegardes::class)->middleware('permission:admin.backups')->name('backups');
         Route::get('/sauvegardes/{nom}/telecharger', SauvegardeTelechargementController::class)->middleware('permission:admin.backups')->name('backups.download');

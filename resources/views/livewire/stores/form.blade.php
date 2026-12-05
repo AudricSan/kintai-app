@@ -29,7 +29,11 @@
 
         <div class="field">
             <label for="devise">{{ __('stores.currency') }}</label>
-            <input id="devise" type="text" maxlength="3" wire:model="devise">
+            <select id="devise" wire:model="devise">
+                @foreach (\App\Stores\Devises::codes($devise) as $code_devise)
+                    <option value="{{ $code_devise }}">{{ $code_devise }}</option>
+                @endforeach
+            </select>
             @error('devise') <p role="alert">{{ $message }}</p> @enderror
         </div>
 
