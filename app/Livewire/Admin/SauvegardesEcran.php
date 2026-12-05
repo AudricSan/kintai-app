@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Admin;
 
 use App\Livewire\Concerns\AutorisePermissions;
+use App\Onboarding\ReglagesOperations;
 use App\Sauvegardes\Sauvegardes;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
@@ -68,6 +69,7 @@ class SauvegardesEcran extends Component
     public function render(Sauvegardes $sauvegardes): View
     {
         $this->verifierAcces();
+        ReglagesOperations::appliquer();
 
         return view('livewire.admin.sauvegardes', [
             'archives' => $sauvegardes->liste(),
