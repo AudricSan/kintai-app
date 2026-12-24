@@ -263,7 +263,7 @@ final class NotificationsDemandesTest extends TenancyTestCase
 
         // Le worker tourne hors organisation, comme en production.
         tenancy()->end();
-        $this->assertSame(0, Artisan::call('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--tries' => 1]));
+        $this->assertSame(0, Artisan::call('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--tries' => 1, '--memory' => 1024]));
 
         $this->assertSame(0, DB::connection($central)->table('failed_jobs')->count());
         $this->assertFalse(tenancy()->initialized);

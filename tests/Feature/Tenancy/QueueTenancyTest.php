@@ -38,9 +38,10 @@ final class QueueTenancyTest extends TenancyTestCase
         $this->assertSame($alpha->getTenantKey(), $payload['tenant_id']);
         $alpha->run(fn () => $this->assertFalse(Schema::hasTable('jobs')));
 
-        // Le worker tourne hors tenant, comme en production.
+        // Le worker tourne hors tenant, comme en production. Sa limite mémoire porte sur tout le processus
+        // PHPUnit : celle par défaut (128 Mo) l'arrête (code 12) quand la suite complète a déjà beaucoup chargé.
         $this->assertFalse(tenancy()->initialized);
-        $code = Artisan::call('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--tries' => 1]);
+        $code = Artisan::call('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--tries' => 1, '--memory' => 1024]);
 
         $this->assertSame(0, $code);
         $this->assertSame(0, DB::connection($central)->table('jobs')->count());
@@ -110,7 +111,7 @@ final class QueueTenancyTest extends TenancyTestCase
             RecordTenantJob::dispatch();
         });
 
-        Artisan::call('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--tries' => 1]);
+        Artisan::call('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--tries' => 1, '--memory' => 1024]);
 
         $tenants = array_column(RecordTenantJob::$executions, 'tenant');
         sort($tenants);
