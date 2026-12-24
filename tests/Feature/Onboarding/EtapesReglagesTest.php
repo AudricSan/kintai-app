@@ -54,7 +54,10 @@ final class EtapesReglagesTest extends TenancyTestCase
         return $owner;
     }
 
-    /** @param  array<string, string>  $surcharge */
+    /**
+     * @param  array<string, string>  $surcharge
+     * @return array<string, string>
+     */
     private function saisie(array $surcharge = []): array
     {
         return [...['sauvegarde_auto' => '1', 'retention' => '30', 'canal' => 'stable'], ...$surcharge];

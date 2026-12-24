@@ -65,7 +65,10 @@ final class EtapeMailTest extends TenancyTestCase
         return $owner;
     }
 
-    /** @param  array<string, string>  $surcharge */
+    /**
+     * @param  array<string, string>  $surcharge
+     * @return array<string, string>
+     */
     private function saisieSmtp(array $surcharge = []): array
     {
         return [...[
@@ -80,7 +83,11 @@ final class EtapeMailTest extends TenancyTestCase
         ], ...$surcharge];
     }
 
-    /** Remplace la résolution DNS par une table fixe : aucun test n'interroge un vrai serveur DNS. */
+    /**
+     * Remplace la résolution DNS par une table fixe : aucun test n'interroge un vrai serveur DNS.
+     *
+     * @param  array<string, list<string>>  $table
+     */
     private function fauxDns(array $table): void
     {
         $this->app->instance(ResolveurDns::class, new class($table) extends ResolveurDns

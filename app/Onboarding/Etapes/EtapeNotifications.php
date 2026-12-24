@@ -56,7 +56,7 @@ final class EtapeNotifications implements EtapeAvecEssai
         return ['in_app' => 'actif', 'email' => $courrier, 'web_push' => 'indisponible', 'mobile' => 'indisponible'];
     }
 
-    public function resume(): ?string
+    public function resume(): string
     {
         $actifs = array_keys(array_filter($this->canaux(), static fn (string $etat): bool => $etat === 'actif'));
 

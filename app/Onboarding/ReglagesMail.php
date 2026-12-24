@@ -406,6 +406,8 @@ final class ReglagesMail
     /** Oublie les mailers déjà construits : sans cela ils garderaient l'ancienne configuration. */
     private function purger(): void
     {
+        // Typé large : Larastan voit toujours un MailManager, mais Mail::fake() lie un MailFake à sa place.
+        /** @var object $gestionnaire */
         $gestionnaire = app('mail.manager');
 
         // Mail::fake() remplace le gestionnaire par un faux sans purge : rien à faire alors.
